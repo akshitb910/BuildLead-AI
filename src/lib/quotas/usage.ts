@@ -8,6 +8,7 @@ export type PlanLimits = {
   monthlyAiEnrichments: number;
   monthlyAiEmails: number;
   maxProductsPerBusiness: number;
+  monthlyPriceUsd: number;
 };
 
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
@@ -17,6 +18,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 50,
     monthlyAiEmails: 50,
     maxProductsPerBusiness: 25,
+    monthlyPriceUsd: 0,
   },
   PRO: {
     tier: "PRO",
@@ -24,6 +26,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 500,
     monthlyAiEmails: 500,
     maxProductsPerBusiness: 200,
+    monthlyPriceUsd: 79,
   },
   ENTERPRISE: {
     tier: "ENTERPRISE",
@@ -31,6 +34,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 5000,
     monthlyAiEmails: 5000,
     maxProductsPerBusiness: 1000,
+    monthlyPriceUsd: 249,
   },
 };
 
@@ -44,12 +48,21 @@ export type QuotaMetric = {
 
 export type BusinessUsageSummary = {
   plan: PlanTier;
+  subscriptionStatus: string;
   periodStart: string;
   discoveryRuns: QuotaMetric;
   aiEnrichments: QuotaMetric;
   aiEmails: QuotaMetric;
   products: QuotaMetric;
 };
+
+export function normalizePlanTier(value: string | null | undefined): PlanTier {
+  const upper = (value || "FREE").trim().toUpperCase();
+  if (upper === "PRO" || upper === "ENTERPRISE") {
+    return upper;
+  }
+  return "FREE";
+}
 
 export function computeQuotaMetric(used: number, limit: number): QuotaMetric {
   const safeUsed = Math.max(0, Math.floor(used));
@@ -66,20 +79,67 @@ export function computeQuotaMetric(used: number, limit: number): QuotaMetric {
   };
 }
 
-export function resolvePlanTier(): PlanTier {
-  const envTier = (process.env.BUILDLEAD_PLAN_TIER || "FREE").toUpperCase();
-  if (envTier === "PRO" || envTier === "ENTERPRISE") {
-    return envTier;
+export function resolveDefaultPlanTier(): PlanTier {
+  return normalizePlanTier(process.env.BUILDLEAD_PLAN_TIER);
+}
+
+export async function getBusinessSubscription(businessId: number): Promise<{
+  plan: PlanTier;
+  status: string;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
+  currentPeriodEnd: string | null;
+}> {
+  try {
+    const res = await pool.query<{
+      plan: string;
+      status: string;
+      stripeCustomerId: string | null;
+      stripeSubscriptionId: string | null;
+      currentPeriodEnd: string | null;
+    }>(
+      `
+      SELECT "plan", "status", "stripeCustomerId", "stripeSubscriptionId", "currentPeriodEnd"
+      FROM "subscription"
+      WHERE "businessId" = $1
+      LIMIT 1
+      `,
+      [businessId]
+    );
+
+    const row = res.rows[0];
+    if (row) {
+      const effectivePlan =
+        row.status === "ACTIVE" || row.status === "TRIALING"
+          ? normalizePlanTier(row.plan)
+          : "FREE";
+      return {
+        plan: effectivePlan,
+        status: row.status,
+        stripeCustomerId: row.stripeCustomerId,
+        stripeSubscriptionId: row.stripeSubscriptionId,
+        currentPeriodEnd: row.currentPeriodEnd,
+      };
+    }
+  } catch {
+    // Gracefully fall back if subscription table hasn't been migrated yet
   }
-  return "FREE";
+
+  return {
+    plan: resolveDefaultPlanTier(),
+    status: "ACTIVE",
+    stripeCustomerId: null,
+    stripeSubscriptionId: null,
+    currentPeriodEnd: null,
+  };
 }
 
 export async function getBusinessUsageSummary(
   businessId: number,
   userId: number
 ): Promise<BusinessUsageSummary> {
-  const plan = resolvePlanTier();
-  const limits = PLAN_LIMITS[plan];
+  const sub = await getBusinessSubscription(businessId);
+  const limits = PLAN_LIMITS[sub.plan];
 
   const now = new Date();
   const periodStart = new Date(
@@ -130,7 +190,8 @@ export async function getBusinessUsageSummary(
   ]);
 
   return {
-    plan,
+    plan: sub.plan,
+    subscriptionStatus: sub.status,
     periodStart: periodStart.toISOString(),
     discoveryRuns: computeQuotaMetric(
       Number(discoveryRes.rows[0]?.count ?? 0),

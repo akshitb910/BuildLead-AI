@@ -90,6 +90,21 @@ export default function AnalyticsPage() {
   const businessId = String(params.businessId);
 
   const [data, setData] = useState<AnalyticsData | null>(null);
+  const [schedule, setSchedule] = useState<{
+    enabled: boolean;
+    frequency: "DAILY" | "WEEKLY";
+    minNotifyScore: number;
+    lastRunAt: string | null;
+    nextRunAt: string | null;
+  }>({
+    enabled: false,
+    frequency: "WEEKLY",
+    minNotifyScore: 70,
+    lastRunAt: null,
+    nextRunAt: null,
+  });
+  const [savingSchedule, setSavingSchedule] = useState(false);
+  const [scheduleNotice, setScheduleNotice] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -97,13 +112,31 @@ export default function AnalyticsPage() {
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`/api/businesses/${businessId}/analytics`, {
-          cache: "no-store",
-        });
+        const [res, schedRes] = await Promise.all([
+          fetch(`/api/businesses/${businessId}/analytics`, {
+            cache: "no-store",
+          }),
+          fetch(`/api/businesses/${businessId}/schedule`, {
+            cache: "no-store",
+          }),
+        ]);
         const json = await res.json();
         if (!active) return;
         if (!res.ok) throw new Error(json.error || "Failed to load analytics");
         setData(json as AnalyticsData);
+        if (schedRes.ok) {
+          const schedJson = await schedRes.json();
+          if (schedJson.schedule) {
+            setSchedule({
+              enabled: Boolean(schedJson.schedule.enabled),
+              frequency:
+                schedJson.schedule.frequency === "DAILY" ? "DAILY" : "WEEKLY",
+              minNotifyScore: Number(schedJson.schedule.minNotifyScore ?? 70),
+              lastRunAt: schedJson.schedule.lastRunAt ?? null,
+              nextRunAt: schedJson.schedule.nextRunAt ?? null,
+            });
+          }
+        }
         setError("");
       } catch (err) {
         if (active) {
@@ -117,6 +150,35 @@ export default function AnalyticsPage() {
       active = false;
     };
   }, [businessId]);
+
+  async function saveSchedule() {
+    setSavingSchedule(true);
+    setScheduleNotice("");
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/schedule`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          enabled: schedule.enabled,
+          frequency: schedule.frequency,
+          minNotifyScore: schedule.minNotifyScore,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Could not save schedule");
+      if (json.schedule) {
+        setSchedule((prev) => ({
+          ...prev,
+          nextRunAt: json.schedule.nextRunAt ?? null,
+        }));
+      }
+      setScheduleNotice("Auto-discovery schedule saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save schedule");
+    } finally {
+      setSavingSchedule(false);
+    }
+  }
 
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
@@ -268,6 +330,100 @@ export default function AnalyticsPage() {
                   </div>
                 </div>
               </div>
+            </section>
+
+            {/* SCHEDULED AUTO-DISCOVERY */}
+            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">
+                    Scheduled Auto-Discovery &amp; High-Match Alerts
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Automatically run Firecrawl project discovery on a schedule
+                    and alert you when high-fit leads appear.
+                  </p>
+                </div>
+                <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={schedule.enabled}
+                    onChange={(e) =>
+                      setSchedule((s) => ({ ...s, enabled: e.target.checked }))
+                    }
+                    className="h-4 w-4 rounded border-slate-300 text-blue-600"
+                  />
+                  Enable Auto-Discovery
+                </label>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-600">
+                    Frequency
+                  </span>
+                  <select
+                    value={schedule.frequency}
+                    onChange={(e) =>
+                      setSchedule((s) => ({
+                        ...s,
+                        frequency:
+                          e.target.value === "DAILY" ? "DAILY" : "WEEKLY",
+                      }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                  >
+                    <option value="DAILY">Daily (6:00 AM UTC)</option>
+                    <option value="WEEKLY">Weekly</option>
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-600">
+                    Alert Threshold (Min Match Score %)
+                  </span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={schedule.minNotifyScore}
+                    onChange={(e) =>
+                      setSchedule((s) => ({
+                        ...s,
+                        minNotifyScore: Number(e.target.value) || 0,
+                      }))
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm"
+                  />
+                </label>
+
+                <div className="flex items-end">
+                  <button
+                    type="button"
+                    onClick={saveSchedule}
+                    disabled={savingSchedule}
+                    className="w-full rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {savingSchedule ? "Saving..." : "Save Schedule"}
+                  </button>
+                </div>
+              </div>
+
+              {schedule.nextRunAt && schedule.enabled && (
+                <p className="mt-3 text-xs text-slate-500">
+                  Next scheduled run:{" "}
+                  {new Date(schedule.nextRunAt).toLocaleString("en-IN")}
+                </p>
+              )}
+
+              {scheduleNotice && (
+                <p
+                  role="status"
+                  className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-700"
+                >
+                  {scheduleNotice}
+                </p>
+              )}
             </section>
 
             {/* RECENT AGENT RUNS & AUDIT LOG */}

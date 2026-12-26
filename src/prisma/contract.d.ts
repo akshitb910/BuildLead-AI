@@ -34,7 +34,7 @@ import type {
 } from '@prisma/orm-postgres/contract/types';
 
 export type StorageHash =
-  StorageHashBase<'c530066552696b4ccee9847d00a07948dd5867ccd528262525226ec6a78e5138'>;
+  StorageHashBase<'468b8dad0cb9c29795f1e39c63a69ec0d44d3256c4eaede59b119d7c2fa6052a'>;
 export type ExecutionHash = ExecutionHashBase<string>;
 export type ProfileHash =
   ProfileHashBase<'3916f444a8a17ad749191acf9e08dad97d1a327b88c2f1d45d12f240296aa8b2'>;
@@ -323,6 +323,17 @@ export type FieldOutputTypes = {
       readonly metadata: CodecTypes['pg/json@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
+    readonly DiscoverySchedule: {
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly businessId: CodecTypes['pg/int4@1']['output'];
+      readonly enabled: CodecTypes['pg/bool@1']['output'];
+      readonly frequency: CodecTypes['pg/text@1']['output'];
+      readonly minNotifyScore: CodecTypes['pg/int4@1']['output'];
+      readonly lastRunAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly nextRunAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
     readonly Email: {
       readonly id: CodecTypes['pg/int4@1']['output'];
       readonly emailAccountId: CodecTypes['pg/int4@1']['output'];
@@ -436,6 +447,17 @@ export type FieldOutputTypes = {
       readonly excerpt: CodecTypes['pg/text@1']['output'] | null;
       readonly metadata: CodecTypes['pg/json@1']['output'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
+    readonly Subscription: {
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly businessId: CodecTypes['pg/int4@1']['output'];
+      readonly plan: CodecTypes['pg/text@1']['output'];
+      readonly status: CodecTypes['pg/text@1']['output'];
+      readonly stripeCustomerId: CodecTypes['pg/text@1']['output'] | null;
+      readonly stripeSubscriptionId: CodecTypes['pg/text@1']['output'] | null;
+      readonly currentPeriodEnd: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly TargetRule: {
       readonly id: CodecTypes['pg/int4@1']['output'];
@@ -539,6 +561,17 @@ export type FieldInputTypes = {
       readonly metadata: CodecTypes['pg/json@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly DiscoverySchedule: {
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly businessId: CodecTypes['pg/int4@1']['input'];
+      readonly enabled: CodecTypes['pg/bool@1']['input'];
+      readonly frequency: CodecTypes['pg/text@1']['input'];
+      readonly minNotifyScore: CodecTypes['pg/int4@1']['input'];
+      readonly lastRunAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly nextRunAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly Email: {
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly emailAccountId: CodecTypes['pg/int4@1']['input'];
@@ -653,6 +686,17 @@ export type FieldInputTypes = {
       readonly metadata: CodecTypes['pg/json@1']['input'] | null;
       readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
+    readonly Subscription: {
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly businessId: CodecTypes['pg/int4@1']['input'];
+      readonly plan: CodecTypes['pg/text@1']['input'];
+      readonly status: CodecTypes['pg/text@1']['input'];
+      readonly stripeCustomerId: CodecTypes['pg/text@1']['input'] | null;
+      readonly stripeSubscriptionId: CodecTypes['pg/text@1']['input'] | null;
+      readonly currentPeriodEnd: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly TargetRule: {
       readonly id: CodecTypes['pg/int4@1']['input'];
       readonly businessId: CodecTypes['pg/int4@1']['input'];
@@ -754,6 +798,17 @@ export type StorageColumnTypes = {
       readonly retrievedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
       readonly sourceType: CodecTypes['pg/text@1']['output'];
       readonly url: CodecTypes['pg/text@1']['output'];
+    };
+    readonly discoverySchedule: {
+      readonly businessId: CodecTypes['pg/int4@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly enabled: CodecTypes['pg/bool@1']['output'];
+      readonly frequency: CodecTypes['pg/text@1']['output'];
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly lastRunAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly minNotifyScore: CodecTypes['pg/int4@1']['output'];
+      readonly nextRunAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
     };
     readonly email: {
       readonly body: CodecTypes['pg/text@1']['output'];
@@ -869,6 +924,17 @@ export type StorageColumnTypes = {
       readonly title: CodecTypes['pg/text@1']['output'] | null;
       readonly url: CodecTypes['pg/text@1']['output'];
     };
+    readonly subscription: {
+      readonly businessId: CodecTypes['pg/int4@1']['output'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+      readonly currentPeriodEnd: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+      readonly id: CodecTypes['pg/int4@1']['output'];
+      readonly plan: CodecTypes['pg/text@1']['output'];
+      readonly status: CodecTypes['pg/text@1']['output'];
+      readonly stripeCustomerId: CodecTypes['pg/text@1']['output'] | null;
+      readonly stripeSubscriptionId: CodecTypes['pg/text@1']['output'] | null;
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    };
     readonly targetRule: {
       readonly businessId: CodecTypes['pg/int4@1']['output'];
       readonly companyTypes: ReadonlyArray<CodecTypes['pg/text@1']['output']>;
@@ -970,6 +1036,17 @@ export type StorageColumnInputTypes = {
       readonly retrievedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
       readonly sourceType: CodecTypes['pg/text@1']['input'];
       readonly url: CodecTypes['pg/text@1']['input'];
+    };
+    readonly discoverySchedule: {
+      readonly businessId: CodecTypes['pg/int4@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly enabled: CodecTypes['pg/bool@1']['input'];
+      readonly frequency: CodecTypes['pg/text@1']['input'];
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly lastRunAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly minNotifyScore: CodecTypes['pg/int4@1']['input'];
+      readonly nextRunAt: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
     };
     readonly email: {
       readonly body: CodecTypes['pg/text@1']['input'];
@@ -1085,6 +1162,17 @@ export type StorageColumnInputTypes = {
       readonly title: CodecTypes['pg/text@1']['input'] | null;
       readonly url: CodecTypes['pg/text@1']['input'];
     };
+    readonly subscription: {
+      readonly businessId: CodecTypes['pg/int4@1']['input'];
+      readonly createdAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+      readonly currentPeriodEnd: CodecTypes['pg/timestamptz-temporal@1']['input'] | null;
+      readonly id: CodecTypes['pg/int4@1']['input'];
+      readonly plan: CodecTypes['pg/text@1']['input'];
+      readonly status: CodecTypes['pg/text@1']['input'];
+      readonly stripeCustomerId: CodecTypes['pg/text@1']['input'] | null;
+      readonly stripeSubscriptionId: CodecTypes['pg/text@1']['input'] | null;
+      readonly updatedAt: CodecTypes['pg/timestamptz-temporal@1']['input'];
+    };
     readonly targetRule: {
       readonly businessId: CodecTypes['pg/int4@1']['input'];
       readonly companyTypes: ReadonlyArray<CodecTypes['pg/text@1']['input']>;
@@ -1130,18 +1218,22 @@ export namespace Models {
     agentRuns: public_AgentRun[];
     auditLogs: public_AuditLog[];
     campaigns: public_Campaign[];
+    discoverySchedule: public_DiscoverySchedule | null;
     emailAccounts: public_EmailAccount[];
     opportunities: public_Opportunity[];
     products: public_Product[];
+    subscription: public_Subscription | null;
     targetRule: public_TargetRule | null;
     user: public_User;
     readonly [RelationKeys]?:
       | 'agentRuns'
       | 'auditLogs'
       | 'campaigns'
+      | 'discoverySchedule'
       | 'emailAccounts'
       | 'opportunities'
       | 'products'
+      | 'subscription'
       | 'targetRule'
       | 'user';
   };
@@ -1410,6 +1502,32 @@ export namespace Models {
     user: public_User | null;
     readonly [RelationKeys]?: 'business' | 'user';
   };
+  export type public_Subscription = {
+    id: CodecTypes['pg/int4@1']['output'];
+    businessId: CodecTypes['pg/int4@1']['output'];
+    plan: CodecTypes['pg/text@1']['output'];
+    status: CodecTypes['pg/text@1']['output'];
+    stripeCustomerId: CodecTypes['pg/text@1']['output'] | null;
+    stripeSubscriptionId: CodecTypes['pg/text@1']['output'] | null;
+    currentPeriodEnd: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    business: public_Business;
+    readonly [RelationKeys]?: 'business';
+  };
+  export type public_DiscoverySchedule = {
+    id: CodecTypes['pg/int4@1']['output'];
+    businessId: CodecTypes['pg/int4@1']['output'];
+    enabled: CodecTypes['pg/bool@1']['output'];
+    frequency: CodecTypes['pg/text@1']['output'];
+    minNotifyScore: CodecTypes['pg/int4@1']['output'];
+    lastRunAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    nextRunAt: CodecTypes['pg/timestamptz-temporal@1']['output'] | null;
+    createdAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    updatedAt: CodecTypes['pg/timestamptz-temporal@1']['output'];
+    business: public_Business;
+    readonly [RelationKeys]?: 'business';
+  };
 }
 
 export declare const models: {
@@ -1434,6 +1552,8 @@ export declare const models: {
     AgentRun: Models.public_AgentRun;
     Notification: Models.public_Notification;
     AuditLog: Models.public_AuditLog;
+    Subscription: Models.public_Subscription;
+    DiscoverySchedule: Models.public_DiscoverySchedule;
   };
 };
 
@@ -2149,6 +2269,90 @@ type ContractBase = Omit<
                   readonly target: {
                     readonly namespaceId: 'public' & NamespaceId;
                     readonly tableName: 'contact';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
+            readonly discoverySchedule: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
+                readonly businessId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly enabled: {
+                  readonly nativeType: 'bool';
+                  readonly codecId: 'pg/bool@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/bool@1', false>;
+                  };
+                };
+                readonly frequency: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'WEEKLY'>;
+                  };
+                };
+                readonly minNotifyScore: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/int4@1', 70>;
+                  };
+                };
+                readonly lastRunAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly nextRunAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly updatedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['businessId'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'discoverySchedule';
+                    readonly columns: readonly ['businessId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'business';
                     readonly columns: readonly ['id'];
                   };
                 },
@@ -3043,6 +3247,86 @@ type ContractBase = Omit<
                 },
               ];
             };
+            readonly subscription: {
+              columns: {
+                readonly id: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'function';
+                    readonly expression: 'autoincrement()';
+                  };
+                };
+                readonly businessId: {
+                  readonly nativeType: 'int4';
+                  readonly codecId: 'pg/int4@1';
+                  readonly nullable: false;
+                };
+                readonly plan: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'FREE'>;
+                  };
+                };
+                readonly status: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: false;
+                  readonly default: {
+                    readonly kind: 'literal';
+                    readonly value: DefaultLiteralValue<'pg/text@1', 'ACTIVE'>;
+                  };
+                };
+                readonly stripeCustomerId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly stripeSubscriptionId: {
+                  readonly nativeType: 'text';
+                  readonly codecId: 'pg/text@1';
+                  readonly nullable: true;
+                };
+                readonly currentPeriodEnd: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: true;
+                };
+                readonly createdAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+                readonly updatedAt: {
+                  readonly nativeType: 'timestamptz';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                  readonly nullable: false;
+                  readonly default: { readonly kind: 'function'; readonly expression: 'now()' };
+                };
+              };
+              primaryKey: { readonly columns: readonly ['id'] };
+              uniques: readonly [{ readonly columns: readonly ['businessId'] }];
+              indexes: readonly [];
+              foreignKeys: readonly [
+                {
+                  readonly source: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'subscription';
+                    readonly columns: readonly ['businessId'];
+                  };
+                  readonly target: {
+                    readonly namespaceId: 'public' & NamespaceId;
+                    readonly tableName: 'business';
+                    readonly columns: readonly ['id'];
+                  };
+                },
+              ];
+            };
             readonly targetRule: {
               columns: {
                 readonly id: {
@@ -3206,6 +3490,14 @@ type ContractBase = Omit<
       readonly model: 'Notification';
     };
     readonly auditLog: { readonly namespace: 'public' & NamespaceId; readonly model: 'AuditLog' };
+    readonly subscription: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'Subscription';
+    };
+    readonly discoverySchedule: {
+      readonly namespace: 'public' & NamespaceId;
+      readonly model: 'DiscoverySchedule';
+    };
   };
   readonly domain: {
     readonly namespaces: {
@@ -3529,6 +3821,18 @@ type ContractBase = Omit<
                   readonly targetFields: readonly ['businessId'];
                 };
               };
+              readonly discoverySchedule: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'DiscoverySchedule';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['businessId'];
+                };
+              };
               readonly emailAccounts: {
                 readonly to: {
                   readonly namespace: 'public' & NamespaceId;
@@ -3557,6 +3861,18 @@ type ContractBase = Omit<
                   readonly model: 'Product';
                 };
                 readonly cardinality: '1:N';
+                readonly on: {
+                  readonly localFields: readonly ['id'];
+                  readonly targetFields: readonly ['businessId'];
+                };
+              };
+              readonly subscription: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Subscription';
+                };
+                readonly cardinality: '1:1';
+                readonly nullable: true;
                 readonly on: {
                   readonly localFields: readonly ['id'];
                   readonly targetFields: readonly ['businessId'];
@@ -3947,6 +4263,87 @@ type ContractBase = Omit<
                 readonly excerpt: { readonly column: 'excerpt' };
                 readonly metadata: { readonly column: 'metadata' };
                 readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly DiscoverySchedule: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly businessId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly enabled: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/bool@1' };
+              };
+              readonly frequency: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly minNotifyScore: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly lastRunAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly nextRunAt: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly business: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Business';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['businessId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'discoverySchedule';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly businessId: { readonly column: 'businessId' };
+                readonly enabled: { readonly column: 'enabled' };
+                readonly frequency: { readonly column: 'frequency' };
+                readonly minNotifyScore: { readonly column: 'minNotifyScore' };
+                readonly lastRunAt: { readonly column: 'lastRunAt' };
+                readonly nextRunAt: { readonly column: 'nextRunAt' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };
@@ -4876,6 +5273,84 @@ type ContractBase = Omit<
                 readonly excerpt: { readonly column: 'excerpt' };
                 readonly metadata: { readonly column: 'metadata' };
                 readonly createdAt: { readonly column: 'createdAt' };
+              };
+            };
+          };
+          readonly Subscription: {
+            readonly fields: {
+              readonly id: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly businessId: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/int4@1' };
+              };
+              readonly plan: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly status: {
+                readonly nullable: false;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly stripeCustomerId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly stripeSubscriptionId: {
+                readonly nullable: true;
+                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
+              };
+              readonly currentPeriodEnd: {
+                readonly nullable: true;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly createdAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+              readonly updatedAt: {
+                readonly nullable: false;
+                readonly type: {
+                  readonly kind: 'scalar';
+                  readonly codecId: 'pg/timestamptz-temporal@1';
+                };
+              };
+            };
+            readonly relations: {
+              readonly business: {
+                readonly to: {
+                  readonly namespace: 'public' & NamespaceId;
+                  readonly model: 'Business';
+                };
+                readonly cardinality: 'N:1';
+                readonly nullable: false;
+                readonly on: {
+                  readonly localFields: readonly ['businessId'];
+                  readonly targetFields: readonly ['id'];
+                };
+              };
+            };
+            readonly storage: {
+              readonly table: 'subscription';
+              readonly namespaceId: 'public';
+              readonly fields: {
+                readonly id: { readonly column: 'id' };
+                readonly businessId: { readonly column: 'businessId' };
+                readonly plan: { readonly column: 'plan' };
+                readonly status: { readonly column: 'status' };
+                readonly stripeCustomerId: { readonly column: 'stripeCustomerId' };
+                readonly stripeSubscriptionId: { readonly column: 'stripeSubscriptionId' };
+                readonly currentPeriodEnd: { readonly column: 'currentPeriodEnd' };
+                readonly createdAt: { readonly column: 'createdAt' };
+                readonly updatedAt: { readonly column: 'updatedAt' };
               };
             };
           };

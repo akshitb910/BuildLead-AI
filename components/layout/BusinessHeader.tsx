@@ -44,6 +44,11 @@ export default function BusinessHeader({
       href: `${base}/analytics`,
       match: (p: string) => p.startsWith(`${base}/analytics`),
     },
+    {
+      label: "Billing",
+      href: `${base}/billing`,
+      match: (p: string) => p.startsWith(`${base}/billing`),
+    },
   ];
 
   return (
