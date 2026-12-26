@@ -1,0 +1,559 @@
+import { pool } from "@/src/lib/db/pool";
+import {
+  completeAgentRun,
+  createNotification,
+  recordAuditLog,
+  startAgentRun,
+} from "@/src/lib/audit/log";
+import {
+  isFirecrawlConfigured,
+  scrapeUrl,
+  searchWeb,
+} from "@/src/lib/firecrawl/client";
+import { buildDiscoveryQueries } from "@/src/lib/discovery/build-queries";
+import {
+  normalizeSourceUrl,
+  parseProjectFromSource,
+  type ParsedProject,
+} from "@/src/lib/discovery/parse-project";
+import {
+  scoreOpportunity,
+  type MatchingProduct,
+  type MatchingRules,
+} from "@/src/lib/matching/score-opportunity";
+import { getBusinessUsageSummary } from "@/src/lib/quotas/usage";
+
+export type DiscoveryRequestOptions = {
+  businessId: number;
+  userId: number;
+  customQuery?: string;
+  targetUrl?: string;
+  limit?: number;
+};
+
+export type DiscoveredOpportunityItem = {
+  opportunityId: number;
+  projectId: number;
+  projectName: string;
+  location: string | null;
+  projectType: string | null;
+  stage: string | null;
+  estimatedBudget: string | null;
+  relevanceScore: number | null;
+  sourceUrl: string;
+  reused: boolean;
+};
+
+export type DiscoveryRunResult = {
+  runId: number;
+  queriesUsed: string[];
+  discoveredCount: number;
+  reusedCount: number;
+  skippedDuplicateCount: number;
+  cachedSourceCount: number;
+  opportunities: DiscoveredOpportunityItem[];
+  quotaRemaining: number;
+};
+
+type BusinessRow = {
+  id: number;
+  name: string;
+  industry: string;
+  location: string;
+};
+
+type ProductRow = MatchingProduct & { id: number };
+
+async function persistParsedProject(
+  businessId: number,
+  parsed: ParsedProject,
+  products: ProductRow[],
+  rules: MatchingRules,
+  sourceType: string
+): Promise<
+  | { outcome: "DUPLICATE" }
+  | { outcome: "CREATED" | "REUSED"; item: DiscoveredOpportunityItem }
+> {
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    await client.query(
+      `SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))`,
+      ["BUILDLEAD_SOURCE", parsed.sourceUrl]
+    );
+
+    // 1. Source URL caching & reuse check
+    const existingSource = await client.query<{ id: number; projectId: number }>(
+      `
+      SELECT "id", "projectId"
+      FROM "projectSource"
+      WHERE "url" = $1
+      ORDER BY "id" ASC
+      LIMIT 1
+      `,
+      [parsed.sourceUrl]
+    );
+
+    let projectId: number;
+    let reused = false;
+
+    if (existingSource.rows[0]) {
+      projectId = existingSource.rows[0].projectId;
+      reused = true;
+
+      const existingOpp = await client.query<{ id: number }>(
+        `
+        SELECT "id"
+        FROM "opportunity"
+        WHERE "businessId" = $1 AND "projectId" = $2
+        LIMIT 1
+        `,
+        [businessId, projectId]
+      );
+
+      if (existingOpp.rows[0]) {
+        await client.query("ROLLBACK");
+        return { outcome: "DUPLICATE" };
+      }
+    } else {
+      // 2. Name + Location duplicate check within the business
+      const nameDup = await client.query<{ id: number }>(
+        `
+        SELECT o."id"
+        FROM "opportunity" o
+        INNER JOIN "project" p ON p."id" = o."projectId"
+        WHERE o."businessId" = $1
+          AND lower(trim(p."name")) = lower(trim($2::text))
+          AND lower(trim(COALESCE(p."location", ''))) = lower(trim(COALESCE($3::text, '')))
+        LIMIT 1
+        `,
+        [businessId, parsed.name, parsed.location]
+      );
+
+      if (nameDup.rows[0]) {
+        await client.query("ROLLBACK");
+        return { outcome: "DUPLICATE" };
+      }
+
+      // 3. Create new Project with Phase 3 intelligence columns
+      const projectInsert = await client.query<{ id: number }>(
+        `
+        INSERT INTO "project" (
+          "name",
+          "description",
+          "location",
+          "projectType",
+          "stage",
+          "estimatedBudget",
+          "timeline",
+          "confidenceScore",
+          "extractedMetadata"
+        )
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb)
+        RETURNING "id"
+        `,
+        [
+          parsed.name,
+          parsed.description,
+          parsed.location,
+          parsed.projectType,
+          parsed.stage,
+          parsed.estimatedBudget,
+          parsed.timeline,
+          parsed.confidenceScore,
+          JSON.stringify({
+            stakeholders: parsed.stakeholders,
+            inferredMaterials: parsed.inferredMaterials,
+            extractedBy: "RULE_PARSER_V2",
+          }),
+        ]
+      );
+
+      projectId = projectInsert.rows[0].id;
+
+      // 4. Persist cached ProjectSource
+      await client.query(
+        `
+        INSERT INTO "projectSource" (
+          "projectId",
+          "url",
+          "title",
+          "sourceType",
+          "excerpt",
+          "metadata"
+        )
+        VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+        `,
+        [
+          projectId,
+          parsed.sourceUrl,
+          parsed.sourceTitle,
+          sourceType,
+          parsed.excerpt,
+          JSON.stringify({
+            confidenceScore: parsed.confidenceScore,
+            stakeholders: parsed.stakeholders,
+          }),
+        ]
+      );
+    }
+
+    // 5. Optionally create/link primary stakeholder Organization
+    let organizationId: number | null = null;
+    if (parsed.stakeholders.length > 0) {
+      const primaryOrg = parsed.stakeholders[0];
+      const existingOrg = await client.query<{ id: number }>(
+        `
+        SELECT "id"
+        FROM "organization"
+        WHERE lower(trim("name")) = lower(trim($1))
+        LIMIT 1
+        `,
+        [primaryOrg.name]
+      );
+
+      if (existingOrg.rows[0]) {
+        organizationId = existingOrg.rows[0].id;
+      } else {
+        const orgInsert = await client.query<{ id: number }>(
+          `
+          INSERT INTO "organization" ("name", "industry", "location", "description")
+          VALUES ($1, $2, $3, $4)
+          RETURNING "id"
+          `,
+          [
+            primaryOrg.name,
+            primaryOrg.role,
+            parsed.location,
+            `Identified as ${primaryOrg.role} for ${parsed.name}`,
+          ]
+        );
+        organizationId = orgInsert.rows[0].id;
+      }
+    }
+
+    // 6. Score opportunity immediately using upgraded matching engine
+    const match = scoreOpportunity(
+      {
+        name: parsed.name,
+        description: parsed.description,
+        location: parsed.location,
+        projectType: parsed.projectType,
+        stage: parsed.stage,
+      },
+      products,
+      rules
+    );
+
+    const status =
+      match.score !== null && match.score >= 65 ? "QUALIFIED" : "DISCOVERED";
+
+    const qualificationReason = JSON.stringify({
+      reasons: match.reasons,
+      unknowns: match.unknowns,
+      matchedPoints: match.matchedPoints,
+      availablePoints: match.availablePoints,
+      matchedProducts: match.matchedProducts,
+      matchedCustomerSegments: match.matchedCustomerSegments,
+      algorithm: match.algorithm,
+    });
+
+    const oppInsert = await client.query<{ id: number }>(
+      `
+      INSERT INTO "opportunity" (
+        "businessId",
+        "projectId",
+        "organizationId",
+        "status",
+        "relevanceScore",
+        "qualificationReason"
+      )
+      VALUES ($1, $2, $3, $4, $5, $6)
+      RETURNING "id"
+      `,
+      [
+        businessId,
+        projectId,
+        organizationId,
+        status,
+        match.score,
+        qualificationReason,
+      ]
+    );
+
+    await client.query("COMMIT");
+
+    return {
+      outcome: reused ? "REUSED" : "CREATED",
+      item: {
+        opportunityId: oppInsert.rows[0].id,
+        projectId,
+        projectName: parsed.name,
+        location: parsed.location,
+        projectType: parsed.projectType,
+        stage: parsed.stage,
+        estimatedBudget: parsed.estimatedBudget,
+        relevanceScore: match.score,
+        sourceUrl: parsed.sourceUrl,
+        reused,
+      },
+    };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+export async function runProjectDiscovery(
+  options: DiscoveryRequestOptions
+): Promise<DiscoveryRunResult> {
+  if (!isFirecrawlConfigured()) {
+    throw new Error(
+      "FIRECRAWL_API_KEY is not configured. Set FIRECRAWL_API_KEY in your environment variables to run live project discovery."
+    );
+  }
+
+  const usage = await getBusinessUsageSummary(options.businessId, options.userId);
+  if (usage.discoveryRuns.exceeded) {
+    throw new Error(
+      `Monthly project discovery quota reached (${usage.discoveryRuns.used}/${usage.discoveryRuns.limit} on ${usage.plan} plan).`
+    );
+  }
+
+  const [businessRes, productsRes, rulesRes] = await Promise.all([
+    pool.query<BusinessRow>(
+      `SELECT "id", "name", "industry", "location" FROM "business" WHERE "id" = $1 LIMIT 1`,
+      [options.businessId]
+    ),
+    pool.query<ProductRow>(
+      `
+      SELECT "id", "name", "category", "description", "applications", "customerSegments"
+      FROM "product"
+      WHERE "businessId" = $1
+      `,
+      [options.businessId]
+    ),
+    pool.query<MatchingRules>(
+      `
+      SELECT "locations", "projectTypes", "keywords"
+      FROM "targetRule"
+      WHERE "businessId" = $1
+      LIMIT 1
+      `,
+      [options.businessId]
+    ),
+  ]);
+
+  const business = businessRes.rows[0];
+  if (!business) {
+    throw new Error("Business not found");
+  }
+
+  const products = productsRes.rows;
+  const rules: MatchingRules = rulesRes.rows[0] ?? {
+    locations: [],
+    projectTypes: [],
+    keywords: [],
+  };
+
+  const queriesUsed = options.targetUrl
+    ? [`URL: ${options.targetUrl}`]
+    : buildDiscoveryQueries(business, products, rules, options.customQuery);
+
+  const runId = await startAgentRun({
+    userId: options.userId,
+    businessId: options.businessId,
+    type: "PROJECT_DISCOVERY",
+    metadata: {
+      queriesUsed,
+      targetUrl: options.targetUrl ?? null,
+    },
+  });
+
+  try {
+    const candidates: Array<{
+      url: string;
+      title?: string;
+      description?: string;
+      markdown?: string;
+      sourceType: string;
+    }> = [];
+
+    let cachedSourceCount = 0;
+
+    if (options.targetUrl) {
+      const normalized = normalizeSourceUrl(options.targetUrl);
+      if (!normalized) {
+        throw new Error("Please provide a valid HTTP or HTTPS URL.");
+      }
+
+      // Check source cache before calling Firecrawl scrape
+      const cached = await pool.query<{
+        projectId: number;
+        title: string | null;
+        excerpt: string | null;
+      }>(
+        `SELECT "projectId", "title", "excerpt" FROM "projectSource" WHERE "url" = $1 LIMIT 1`,
+        [normalized]
+      );
+
+      if (cached.rows[0]) {
+        cachedSourceCount += 1;
+        candidates.push({
+          url: normalized,
+          title: cached.rows[0].title ?? undefined,
+          description: cached.rows[0].excerpt ?? undefined,
+          sourceType: "FIRECRAWL_SCRAPE",
+        });
+      } else {
+        const scraped = await scrapeUrl(normalized);
+        candidates.push({
+          url: normalized,
+          title: scraped.title,
+          description: scraped.description,
+          markdown: scraped.markdown,
+          sourceType: "FIRECRAWL_SCRAPE",
+        });
+      }
+    } else {
+      const limitPerQuery = Math.min(Math.max(options.limit ?? 4, 1), 8);
+      const seenUrls = new Set<string>();
+
+      for (const query of queriesUsed) {
+        const searchResults = await searchWeb(query, { limit: limitPerQuery });
+
+        for (const item of searchResults) {
+          const normalized = normalizeSourceUrl(item.url);
+          if (!normalized || seenUrls.has(normalized)) continue;
+          seenUrls.add(normalized);
+
+          // Check cache in DB to avoid redundant scraping
+          const cached = await pool.query<{ id: number }>(
+            `SELECT "id" FROM "projectSource" WHERE "url" = $1 LIMIT 1`,
+            [normalized]
+          );
+
+          if (cached.rows[0]) {
+            cachedSourceCount += 1;
+            candidates.push({
+              url: normalized,
+              title: item.title,
+              description: item.description,
+              markdown: item.markdown,
+              sourceType: "FIRECRAWL_SEARCH",
+            });
+            continue;
+          }
+
+          let markdown = item.markdown;
+          let title = item.title;
+          let description = item.description;
+
+          if (!markdown || markdown.length < 150) {
+            try {
+              const scraped = await scrapeUrl(normalized, { timeoutMs: 15_000 });
+              markdown = scraped.markdown || markdown;
+              title = scraped.title || title;
+              description = scraped.description || description;
+            } catch {
+              // Fall back to search snippet if individual page scrape fails
+            }
+          }
+
+          candidates.push({
+            url: normalized,
+            title,
+            description,
+            markdown,
+            sourceType: "FIRECRAWL_SEARCH",
+          });
+        }
+      }
+    }
+
+    let discoveredCount = 0;
+    let reusedCount = 0;
+    let skippedDuplicateCount = 0;
+    const opportunities: DiscoveredOpportunityItem[] = [];
+
+    for (const candidate of candidates) {
+      const parsed = parseProjectFromSource(candidate);
+      if (!parsed) continue;
+
+      const persisted = await persistParsedProject(
+        options.businessId,
+        parsed,
+        products,
+        rules,
+        candidate.sourceType
+      );
+
+      if (persisted.outcome === "DUPLICATE") {
+        skippedDuplicateCount += 1;
+      } else if (persisted.outcome === "REUSED") {
+        reusedCount += 1;
+        opportunities.push(persisted.item);
+      } else {
+        discoveredCount += 1;
+        opportunities.push(persisted.item);
+      }
+    }
+
+    await completeAgentRun({
+      runId,
+      status: "COMPLETED",
+      metadata: {
+        queriesUsed,
+        discoveredCount,
+        reusedCount,
+        skippedDuplicateCount,
+        cachedSourceCount,
+      },
+    });
+
+    await recordAuditLog({
+      userId: options.userId,
+      businessId: options.businessId,
+      action: "PROJECT_DISCOVERY_COMPLETED",
+      entityType: "AgentRun",
+      entityId: runId,
+      metadata: {
+        discoveredCount,
+        reusedCount,
+        skippedDuplicateCount,
+        cachedSourceCount,
+      },
+    });
+
+    if (discoveredCount + reusedCount > 0) {
+      await createNotification({
+        userId: options.userId,
+        type: "DISCOVERY_COMPLETE",
+        title: `Discovered ${discoveredCount + reusedCount} new project opportunities`,
+        message: `Discovery run #${runId} for ${business.name} found ${discoveredCount} new and ${reusedCount} reused opportunities.`,
+      });
+    }
+
+    return {
+      runId,
+      queriesUsed,
+      discoveredCount,
+      reusedCount,
+      skippedDuplicateCount,
+      cachedSourceCount,
+      opportunities,
+      quotaRemaining: Math.max(0, usage.discoveryRuns.remaining - 1),
+    };
+  } catch (error) {
+    await completeAgentRun({
+      runId,
+      status: "FAILED",
+      error: error instanceof Error ? error.message : "Discovery failed",
+    });
+    throw error;
+  }
+}

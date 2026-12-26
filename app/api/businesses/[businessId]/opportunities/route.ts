@@ -1,12 +1,7 @@
-
 import { auth } from "@/auth";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
+import { pool } from "@/src/lib/db/pool";
 import { NextResponse } from "next/server";
-import { Pool } from "pg";
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 type RouteContext = {
   params: Promise<{ businessId: string }>;
@@ -34,7 +29,7 @@ function optionalText(
 }
 
 export async function GET(
-  request: Request,
+  _request: Request,
   { params }: RouteContext
 ) {
   const session = await auth();
@@ -77,11 +72,19 @@ export async function GET(
         o."relevanceScore",
         o."qualificationReason",
         o."discoveredAt",
+        o."organizationId",
+        o."contactId",
         p."name" AS "projectName",
         p."description" AS "projectDescription",
         p."location" AS "projectLocation",
         p."projectType" AS "projectType",
         p."stage" AS "projectStage",
+        p."estimatedBudget" AS "estimatedBudget",
+        p."timeline" AS "timeline",
+        p."confidenceScore" AS "confidenceScore",
+        org."name" AS "organizationName",
+        c."fullName" AS "contactName",
+        c."email" AS "contactEmail",
         s."url" AS "sourceUrl",
         s."title" AS "sourceTitle"
       FROM "opportunity" o
@@ -89,6 +92,10 @@ export async function GET(
         ON b."id" = o."businessId"
       INNER JOIN "project" p
         ON p."id" = o."projectId"
+      LEFT JOIN "organization" org
+        ON org."id" = o."organizationId"
+      LEFT JOIN "contact" c
+        ON c."id" = o."contactId"
       LEFT JOIN LATERAL (
         SELECT "url", "title"
         FROM "projectSource"
@@ -98,7 +105,7 @@ export async function GET(
       ) s ON TRUE
       WHERE b."id" = $1
         AND b."userId" = $2
-      ORDER BY o."discoveredAt" DESC, o."id" DESC
+      ORDER BY o."relevanceScore" DESC NULLS LAST, o."discoveredAt" DESC, o."id" DESC
       `,
       [id, user.id]
     );
