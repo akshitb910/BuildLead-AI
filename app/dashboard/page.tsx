@@ -9,6 +9,10 @@ import {
   parseBusinessBlueprint,
 } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import {
+  getUserDailyEmailQuota,
+  getUserEffectivePlan,
+} from "@/src/lib/quotas/usage";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -187,12 +191,17 @@ export default async function DashboardPage() {
     redirect("/login");
   }
 
-  const [businesses, products, opportunities, outreach] = await Promise.all([
-    getUserBusinesses(user.id),
-    getUserProducts(user.id),
-    getUserOpportunities(user.id),
-    getOutreachCounts(user.id),
-  ]);
+  const [businesses, products, opportunities, outreach, userPlan, dailyQuota] =
+    await Promise.all([
+      getUserBusinesses(user.id),
+      getUserProducts(user.id),
+      getUserOpportunities(user.id),
+      getOutreachCounts(user.id),
+      getUserEffectivePlan(user.id),
+      getUserDailyEmailQuota(user.id),
+    ]);
+
+  const canAddBusiness = businesses.length < userPlan.limits.maxBusinesses;
 
   const scored = opportunities.filter((item) => item.relevanceScore !== null);
   const highMatches = scored.filter(
@@ -384,13 +393,21 @@ export default async function DashboardPage() {
           <div className="my-2 hidden border-t border-slate-800 lg:block" />
 
           <Link
-            href="/onboarding"
+            href={
+              canAddBusiness && primaryBusiness
+                ? "/onboarding?mode=new"
+                : primaryBusiness
+                  ? `/onboarding?businessId=${primaryBusiness.id}`
+                  : "/onboarding"
+            }
             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-blue-400 transition hover:bg-blue-500/10 hover:text-blue-300"
           >
             <span>
-              {primaryBusiness
-                ? "Edit AI Blueprint"
-                : "+ Setup Business & AI"}
+              {!primaryBusiness
+                ? "+ Setup Business & AI"
+                : canAddBusiness
+                  ? `+ Add Business (${businesses.length}/${userPlan.limits.maxBusinesses})`
+                  : "Edit AI Blueprint"}
             </span>
           </Link>
         </nav>
@@ -433,24 +450,48 @@ export default async function DashboardPage() {
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-400">
-                Single-Business AI Command Center
+                {userPlan.limits.displayName} Plan ·{" "}
+                {userPlan.limits.dailyEmailLimit} Emails/Day · Up to{" "}
+                {userPlan.limits.maxBusinesses} Business
+                {userPlan.limits.maxBusinesses === 1 ? "" : "es"}
               </p>
               <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
                 Welcome back, {session.user.name?.split(" ")[0] || "there"}
               </h1>
               <p className="mt-1.5 text-sm text-slate-400">
-                Autonomous Firecrawl project discovery, responsible contact
-                finding, Gemini intelligence, and customized outreach.
+                Autonomous Firecrawl project discovery, LinkedIn &amp; web
+                decision-maker lookup, Gemini intelligence, and 30-day daily
+                follow-up outreach.
               </p>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex flex-wrap items-center gap-2.5">
               <NotificationsPanel />
+              {primaryBusiness && canAddBusiness ? (
+                <Link
+                  href="/onboarding?mode=new"
+                  className="rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition hover:brightness-110"
+                >
+                  + Add Business ({businesses.length}/
+                  {userPlan.limits.maxBusinesses})
+                </Link>
+              ) : primaryBusiness && userPlan.plan !== "ENTERPRISE" ? (
+                <Link
+                  href={`/businesses/${primaryBusiness.id}/billing`}
+                  className="rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-4 py-2.5 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+                >
+                  Upgrade Plan (50 or 100/day) →
+                </Link>
+              ) : null}
               <Link
-                href="/onboarding"
+                href={
+                  primaryBusiness
+                    ? `/onboarding?businessId=${primaryBusiness.id}`
+                    : "/onboarding"
+                }
                 className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
               >
                 {primaryBusiness
-                  ? "Edit Business & AI Blueprint"
+                  ? "Edit AI Blueprint"
                   : "+ Setup Your Business"}
               </Link>
             </div>
@@ -463,18 +504,16 @@ export default async function DashboardPage() {
           >
             {[
               {
-                label: "License",
-                value: businesses.length > 0 ? "1 / 1" : "0 / 1",
-                hint: "Single-business ID",
+                label: "Businesses",
+                value: `${businesses.length} / ${userPlan.limits.maxBusinesses}`,
+                hint: `${userPlan.limits.displayName} Plan`,
                 bar: "from-blue-500 to-indigo-500",
               },
               {
-                label: "Products",
-                value: products.length,
-                hint: `${
-                  new Set(products.flatMap((p) => p.customerSegments ?? [])).size
-                } customer segments`,
-                bar: "from-violet-500 to-fuchsia-500",
+                label: "Today's Emails",
+                value: `${dailyQuota.dailyEmailsSent.used} / ${dailyQuota.dailyEmailsSent.limit}`,
+                hint: `${dailyQuota.dailyEmailsSent.remaining} left today · ${outreach.sent} total sent`,
+                bar: "from-emerald-400 to-cyan-500",
               },
               {
                 label: "Opportunities",
@@ -486,13 +525,15 @@ export default async function DashboardPage() {
                 label: "Avg. Relevance",
                 value: averageScore === null ? "—" : `${averageScore}%`,
                 hint: `${highMatches} scored 70%+`,
-                bar: "from-emerald-400 to-teal-500",
+                bar: "from-teal-400 to-emerald-500",
               },
               {
-                label: "Outreach",
-                value: outreach.sent,
-                hint: `${outreach.drafts} drafts ready`,
-                bar: "from-cyan-400 to-blue-500",
+                label: "Products",
+                value: products.length,
+                hint: `${outreach.drafts} drafts ready · ${
+                  new Set(products.flatMap((p) => p.customerSegments ?? [])).size
+                } segments`,
+                bar: "from-violet-500 to-fuchsia-500",
               },
             ].map((stat) => (
               <div
@@ -605,18 +646,32 @@ export default async function DashboardPage() {
             </section>
           )}
 
-          {/* DEDICATED BUSINESS PROFILE */}
+          {/* BUSINESS PROFILES ON THIS PLAN */}
           <section className="mt-9">
             <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
               <div>
                 <h2 className="text-xl font-extrabold tracking-tight text-white">
-                  Your dedicated business profile
+                  Your Business Profiles ({businesses.length} /{" "}
+                  {userPlan.limits.maxBusinesses})
                 </h2>
                 <p className="mt-1 text-sm text-slate-400">
-                  Each subscription ID powers 1 dedicated business profile with
-                  set-and-forget AI discovery, contact finding, and outreach.
+                  {userPlan.limits.displayName} Plan includes{" "}
+                  {userPlan.limits.dailyEmailLimit} emails/day and up to{" "}
+                  {userPlan.limits.maxBusinesses} business
+                  {userPlan.limits.maxBusinesses === 1 ? "" : "es"}. Upgrade
+                  anytime for Growth Pro (50/day · 2 biz) or Scale Enterprise
+                  (100/day · 4 biz).
                 </p>
               </div>
+              {canAddBusiness && businesses.length > 0 && (
+                <Link
+                  href="/onboarding?mode=new"
+                  className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-200 transition hover:bg-emerald-500/25"
+                >
+                  + Add Another Business ({businesses.length}/
+                  {userPlan.limits.maxBusinesses})
+                </Link>
+              )}
             </div>
 
             {businesses.length === 0 ? (
@@ -638,7 +693,7 @@ export default async function DashboardPage() {
               </div>
             ) : (
               <div className="grid gap-6">
-                {businesses.slice(0, 1).map((business) => {
+                {businesses.map((business) => {
                   const businessProducts = products.filter(
                     (p) => p.businessId === business.id
                   );
@@ -676,10 +731,17 @@ export default async function DashboardPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Link
+                            href={`/onboarding?businessId=${business.id}`}
+                            className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                          >
+                            Edit Blueprint
+                          </Link>
                           <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
                             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
-                            Active Single-ID License
+                            {userPlan.limits.displayName} ·{" "}
+                            {userPlan.limits.dailyEmailLimit}/day
                           </span>
                         </div>
                       </div>
@@ -760,20 +822,26 @@ export default async function DashboardPage() {
                           Opportunities ({businessOpportunities.length}) →
                         </Link>
                         <Link
+                          href={`/businesses/${business.id}/contacts`}
+                          className="rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2.5 text-sm font-semibold text-emerald-200 transition hover:bg-emerald-500/25"
+                        >
+                          Find Person &amp; Mail
+                        </Link>
+                        <Link
+                          href={`/businesses/${business.id}/emails`}
+                          className="rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-3.5 py-2.5 text-sm font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+                        >
+                          Outbox &amp; Replies
+                        </Link>
+                        <Link
                           href={`/businesses/${business.id}/products`}
                           className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-3.5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
                         >
                           Products
                         </Link>
                         <Link
-                          href={`/businesses/${business.id}/campaigns`}
-                          className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-3.5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
-                        >
-                          Campaigns
-                        </Link>
-                        <Link
                           href={`/businesses/${business.id}/targets`}
-                          className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-sm font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
+                          className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-3.5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
                         >
                           Client ICP
                         </Link>

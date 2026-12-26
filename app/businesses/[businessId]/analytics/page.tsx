@@ -21,7 +21,10 @@ type AnalyticsData = {
   };
   usage: {
     plan: string;
+    planDisplayName?: string;
     periodStart: string;
+    dailyEmailsSent?: QuotaMetric;
+    businesses?: QuotaMetric;
     discoveryRuns: QuotaMetric;
     aiEnrichments: QuotaMetric;
     aiEmails: QuotaMetric;
@@ -219,21 +222,33 @@ export default function AnalyticsPage() {
                     </p>
                   </div>
                   <span className="rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-300">
-                    {data.usage.plan} PLAN
+                    {data.usage.planDisplayName || data.usage.plan} PLAN
                   </span>
                 </div>
 
                 <div className="mt-5 space-y-4">
+                  {data.usage.dailyEmailsSent && (
+                    <QuotaBar
+                      label="Today's Email Send Quota (UTC Day)"
+                      metric={data.usage.dailyEmailsSent}
+                    />
+                  )}
+                  {data.usage.businesses && (
+                    <QuotaBar
+                      label="Active Businesses on Account"
+                      metric={data.usage.businesses}
+                    />
+                  )}
                   <QuotaBar
-                    label="Project Discovery Runs"
+                    label="Project Discovery Runs (Monthly)"
                     metric={data.usage.discoveryRuns}
                   />
                   <QuotaBar
-                    label="AI Lead Enrichments"
+                    label="AI Lead Enrichments (Monthly)"
                     metric={data.usage.aiEnrichments}
                   />
                   <QuotaBar
-                    label="AI Outreach Emails"
+                    label="AI Outreach Emails (Monthly)"
                     metric={data.usage.aiEmails}
                   />
                   <QuotaBar

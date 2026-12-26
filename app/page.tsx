@@ -94,22 +94,22 @@ export default async function HomePage() {
           <div className="lg:col-span-6">
             <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold text-blue-300">
               <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" />
-              Single-ID Subscription · Hands-Free B2B AI Autopilot
+              Universal Multi-Industry B2B AI · 20 / 50 / 100 Emails Per Day
             </span>
 
             <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
               Explain your business once.{" "}
               <span className="bg-gradient-to-r from-blue-400 via-indigo-400 to-cyan-300 bg-clip-text text-transparent">
-                Our AI finds clients &amp; sends emails.
+                Our AI finds decision-makers &amp; sends emails daily.
               </span>
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
-              One subscription ID powers one dedicated business autopilot. Tell
-              BuildLead AI your industry, who you aspire to be like, your exact
-              target clients, goals, and email demands — and our AI
-              automatically discovers projects, pulls responsible decision-maker
-              emails, writes custom pitches, and sends outreach hands-free.
+              Choose your daily sending scale — from 1 business (20 emails/day)
+              up to 4 businesses (100 emails/day). BuildLead AI discovers active
+              projects, finds the exact responsible leader on LinkedIn &amp;
+              company websites, writes custom pitches, and runs 30-day daily
+              follow-ups automatically until they reply.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -122,17 +122,17 @@ export default async function HomePage() {
                   : "Activate Your AI Autopilot →"}
               </Link>
               <a
-                href="#workflow"
+                href="#pricing"
                 className="rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
               >
-                See how it works
+                View 20 / 50 / 100 Daily Plans
               </a>
             </div>
 
             <div className="mt-8 flex flex-wrap gap-5 text-xs font-semibold text-slate-400">
-              <span className="text-emerald-400">✓ 1 dedicated business per ID</span>
-              <span className="text-blue-400">✓ Auto decision-maker emails</span>
-              <span className="text-violet-400">✓ Set-and-forget AI outreach</span>
+              <span className="text-emerald-400">✓ 20 / 50 / 100 emails per day</span>
+              <span className="text-blue-400">✓ LinkedIn &amp; Web Person Finder</span>
+              <span className="text-violet-400">✓ 30-day auto follow-ups</span>
             </div>
           </div>
 
@@ -217,7 +217,7 @@ export default async function HomePage() {
             {
               step: "01",
               title: "Complete Your Business Blueprint",
-              desc: "Elaborate your industry, role-model benchmarks, products, customer segments, target cities, goals, and custom email demands once.",
+              desc: "Works for any B2B industry: define your role-model benchmarks, products/services, customer segments, target cities, goals, and custom email demands.",
             },
             {
               step: "02",
@@ -226,13 +226,13 @@ export default async function HomePage() {
             },
             {
               step: "03",
-              title: "Auto-Find Responsible Contacts",
-              desc: "AI enriches project budgets & stakeholders, then automatically discovers official procurement and project decision-maker emails.",
+              title: "LinkedIn & Web Person Finder",
+              desc: "Enter any brand and department — 3-pass AI lookup discovers the responsible decision-maker on LinkedIn plus verified public emails and phone numbers.",
             },
             {
               step: "04",
-              title: "Custom AI Emails on Autopilot",
-              desc: "Gemini writes tailored outreach following your exact offers and tone, then auto-sends on schedule or saves drafts per your preference.",
+              title: "30-Day Daily Follow-Up Autopilot",
+              desc: "Gemini writes tailored pitches and follows up every day for up to 30 days, automatically pausing the instant the recipient replies.",
             },
           ].map((item) => (
             <div key={item.step} className="card-elevated rounded-2xl p-6">
@@ -256,7 +256,7 @@ export default async function HomePage() {
         <div className="mx-auto max-w-7xl px-5 sm:px-8">
           <div className="max-w-2xl">
             <p className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-              Built for Manufacturers &amp; B2B Suppliers
+              Built for Every B2B Industry
             </p>
             <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
               Everything your commercial sales team needs in one command center
@@ -270,24 +270,24 @@ export default async function HomePage() {
                 body: "Capture exact client types, deal sizes, preferred stages, decision-maker roles, and separate product applications from customer segments.",
               },
               {
-                title: "Automated Contact Finder",
-                body: "Search official company websites with Firecrawl to pull published procurement, sales, and project office contacts with full source URLs.",
+                title: "Brand Decision-Maker Finder",
+                body: "Search LinkedIn profiles, official company pages, and public web sources to locate the exact responsible person, email ID, and phone number.",
               },
               {
-                title: "Scheduled Auto-Discovery",
-                body: "Configure daily or weekly discovery schedules and get notified automatically when high-relevance projects (70%+ fit) appear.",
+                title: "30-Day Daily Follow-Ups",
+                body: "Automatically sends fresh, non-repetitive daily follow-ups for up to 30 days and stops immediately when the buyer replies.",
               },
               {
-                title: "Human-in-the-Loop AI Emails",
-                body: "Generate personalized Gemini drafts referencing project budget, stage, and matching products — always reviewed before sending.",
+                title: "Outbox & Reply Analytics Board",
+                body: "Inspect complete copies of every sent email, delivery status, reply rate, follow-up progress (Day X/30), and inbound replies.",
               },
               {
-                title: "Campaigns & CRM CSV Export",
-                body: "Group qualified leads into targeted outreach campaigns, generate drafts in bulk, or export clean CSVs into your CRM.",
+                title: "Multi-Business Scale Plans",
+                body: "Run 1 business (20 emails/day), 2 businesses (50 emails/day), or 4 businesses (100 emails/day) seamlessly from a single account.",
               },
               {
                 title: "Multi-Tenant Security & Audit Logs",
-                body: "Strict per-business data isolation, Google OAuth, per-business plan quotas, and complete audit trails for every run.",
+                body: "Strict per-business data isolation, Google OAuth, daily email quota enforcement, and complete audit trails for every run.",
               },
             ].map((feat) => (
               <div key={feat.title} className="card-elevated rounded-2xl p-6">
@@ -305,14 +305,15 @@ export default async function HomePage() {
       <section id="pricing" className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
         <div className="text-center">
           <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
-            Simple SaaS Pricing
+            Simple Daily-Volume SaaS Pricing
           </p>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
-            Start free, scale as your pipeline grows
+            Scale by daily emails &amp; businesses on your account
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-slate-400">
-            Every plan includes Google OAuth, detailed Client ICP matching,
-            source traceability, and CSV exports.
+            Every plan includes LinkedIn &amp; web decision-maker search, 30-day
+            daily follow-ups, full email analytics board, and hands-free AI
+            Autopilot.
           </p>
         </div>
 
@@ -321,24 +322,21 @@ export default async function HomePage() {
             [
               {
                 tier: "FREE" as const,
-                name: "Starter",
-                badge: "Free Forever",
+                badge: "20 Emails/Day · 1 Biz",
                 highlight: false,
-                cta: "Start Free",
+                cta: "Start Free (20/day)",
               },
               {
                 tier: "PRO" as const,
-                name: "Growth Pro",
-                badge: "Most Popular",
+                badge: "Most Popular · 50/Day",
                 highlight: true,
-                cta: "Start with Pro",
+                cta: "Upgrade to Growth Pro",
               },
               {
                 tier: "ENTERPRISE" as const,
-                name: "Enterprise",
-                badge: "High Volume",
+                badge: "Max Scale · 100/Day",
                 highlight: false,
-                cta: "Upgrade to Enterprise",
+                cta: "Upgrade to Scale Enterprise",
               },
             ] as const
           ).map((card) => {
@@ -351,7 +349,9 @@ export default async function HomePage() {
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-bold text-white">{card.name}</h3>
+                  <h3 className="text-lg font-bold text-white">
+                    {limits.displayName}
+                  </h3>
                   <span
                     className={`rounded-full px-3 py-1 text-xs font-bold ${
                       card.highlight
@@ -370,9 +370,46 @@ export default async function HomePage() {
                   <span className="text-sm text-slate-400">/ month</span>
                 </p>
 
+                <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-center">
+                  <div>
+                    <p className="text-xl font-extrabold text-cyan-300">
+                      {limits.dailyEmailLimit}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-400">
+                      Emails / Day
+                    </p>
+                  </div>
+                  <div className="border-l border-slate-800">
+                    <p className="text-xl font-extrabold text-emerald-300">
+                      {limits.maxBusinesses}
+                    </p>
+                    <p className="text-[11px] font-semibold text-slate-400">
+                      Business{limits.maxBusinesses === 1 ? "" : "es"}
+                    </p>
+                  </div>
+                </div>
+
                 <ul className="mt-6 flex-1 space-y-3 text-sm text-slate-300">
                   <li>
-                    ✓ <strong>1 dedicated business</strong> per subscription ID
+                    ✓{" "}
+                    <strong className="text-white">
+                      {limits.dailyEmailLimit} emails / day
+                    </strong>{" "}
+                    ({limits.monthlyAiEmails.toLocaleString()} / month)
+                  </li>
+                  <li>
+                    ✓{" "}
+                    <strong className="text-white">
+                      Up to {limits.maxBusinesses} business
+                      {limits.maxBusinesses === 1 ? "" : "es"}
+                    </strong>{" "}
+                    per subscription ID
+                  </li>
+                  <li>
+                    ✓ LinkedIn &amp; web Brand Decision-Maker Finder
+                  </li>
+                  <li>
+                    ✓ 30-day automatic daily follow-ups (stops on reply)
                   </li>
                   <li>
                     ✓ <strong>{limits.monthlyDiscoveryRuns}</strong> automated
@@ -381,15 +418,6 @@ export default async function HomePage() {
                   <li>
                     ✓ <strong>{limits.monthlyAiEnrichments}</strong> Gemini lead
                     enrichments / mo
-                  </li>
-                  <li>
-                    ✓ <strong>{limits.monthlyAiEmails}</strong> customized AI
-                    outreach emails / mo
-                  </li>
-                  <li>✓ Auto decision-maker email finder &amp; hands-free Autopilot</li>
-                  <li>
-                    ✓ Up to <strong>{limits.maxProductsPerBusiness}</strong>{" "}
-                    catalog products &amp; CSV exports
                   </li>
                 </ul>
 
@@ -401,7 +429,7 @@ export default async function HomePage() {
                       : "border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
                   }`}
                 >
-                  {isSignedIn ? "Manage in Dashboard" : card.cta}
+                  {isSignedIn ? "Manage Plan in Dashboard" : card.cta}
                 </Link>
               </div>
             );

@@ -1,5 +1,6 @@
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { pool } from "@/src/lib/db/pool";
+import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 
 export function isEmailDeliveryConfigured(): boolean {
   return Boolean(
@@ -20,6 +21,13 @@ export async function sendApprovedEmailDraft(params: {
   if (!params.confirmed) {
     throw new Error(
       "Explicit user approval (confirmed: true) is required before sending any outreach email."
+    );
+  }
+
+  const dailyQuota = await getUserDailyEmailQuota(params.userId);
+  if (dailyQuota.dailyEmailsSent.exceeded) {
+    throw new Error(
+      `Daily email limit reached (${dailyQuota.dailyEmailsSent.used}/${dailyQuota.dailyEmailsSent.limit} emails today on ${dailyQuota.limits.displayName} plan). Upgrade your plan for 50 or 100 emails/day.`
     );
   }
 

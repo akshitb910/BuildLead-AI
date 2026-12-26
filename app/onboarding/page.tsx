@@ -1,13 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import type { AutopilotMode, BrandVoice } from "@/src/lib/business/blueprint";
 import {
   getIndustryPresetPack,
   INDUSTRY_PACKS,
 } from "@/src/lib/business/industry-presets";
+
+type PlanLimitsBadge = {
+  tier: "FREE" | "PRO" | "ENTERPRISE";
+  displayName: string;
+  dailyEmailLimit: number;
+  maxBusinesses: number;
+};
 
 const BENCHMARK_TRAIT_PRESETS = [
   "Market-Leading Quality & Reliability",
@@ -107,8 +114,12 @@ function appendCsvValues(list: string[], csv: string): string[] {
   return next;
 }
 
-export default function OnboardingPage() {
+function OnboardingContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const modeParam = searchParams.get("mode");
+  const businessIdParam = searchParams.get("businessId");
+
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1);
   const [initializing, setInitializing] = useState(true);
   const [existingBusinessId, setExistingBusinessId] = useState<number | null>(
@@ -117,6 +128,13 @@ export default function OnboardingPage() {
   const [existingProducts, setExistingProducts] = useState<ExistingProduct[]>(
     []
   );
+  const [planLimits, setPlanLimits] = useState<PlanLimitsBadge>({
+    tier: "FREE",
+    displayName: "Starter",
+    dailyEmailLimit: 20,
+    maxBusinesses: 1,
+  });
+  const [businessCount, setBusinessCount] = useState(0);
 
   // Step 1: Business Identity & Industry Role Models
   const [name, setName] = useState("");
@@ -197,15 +215,41 @@ export default function OnboardingPage() {
   // Dynamic presets tailored to whichever industry the user selects or types!
   const pack = useMemo(() => getIndustryPresetPack(industry), [industry]);
 
-  // Load existing single business if this subscription ID already has one
+  // Load account plan limits and existing business (unless ?mode=new with available slot)
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const res = await fetch("/api/businesses", { cache: "no-store" });
+        const url = businessIdParam
+          ? `/api/businesses?businessId=${encodeURIComponent(businessIdParam)}`
+          : "/api/businesses";
+        const res = await fetch(url, { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
-        if (!active || !data.business) return;
+        if (!active) return;
+
+        if (data.planLimits) {
+          setPlanLimits(data.planLimits as PlanLimitsBadge);
+        }
+        const totalBiz = Array.isArray(data.businesses)
+          ? data.businesses.length
+          : data.business
+            ? 1
+            : 0;
+        setBusinessCount(totalBiz);
+
+        // If user explicitly clicked "+ Add Business" and has a free slot on their plan, start blank!
+        if (modeParam === "new") {
+          if (data.canAddBusiness) {
+            setExistingBusinessId(null);
+            return;
+          }
+          setError(
+            `Your ${data.planLimits?.displayName || "current"} plan allows up to ${data.planLimits?.maxBusinesses ?? 1} business${data.planLimits?.maxBusinesses === 1 ? "" : "es"}. Upgrade to Growth Pro (2 businesses · 50 emails/day) or Scale Enterprise (4 businesses · 100 emails/day) in Plans & Billing to add more.`
+          );
+        }
+
+        if (!data.business) return;
 
         const biz = data.business;
         const bp = data.blueprint || {};
@@ -267,7 +311,7 @@ export default function OnboardingPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [businessIdParam, modeParam]);
 
   function selectIndustryPreset(selectedLabel: string) {
     setIndustry(selectedLabel);
@@ -503,7 +547,8 @@ export default function OnboardingPage() {
           </Link>
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-bold text-cyan-300">
-              Universal Multi-Industry · 1 Business per ID
+              {planLimits.displayName}: {businessCount}/{planLimits.maxBusinesses}{" "}
+              Biz · {planLimits.dailyEmailLimit} Emails/Day
             </span>
             <Link
               href="/dashboard"
@@ -1707,7 +1752,7 @@ export default function OnboardingPage() {
                       ? "Saving & Activating..."
                       : existingBusinessId
                         ? "Update Business Blueprint & 30-Day Autopilot"
-                        : "Activate Single-Business 30-Day AI Autopilot →"}
+                        : "Save Business Blueprint & Activate 30-Day AI Autopilot →"}
                   </button>
                 )}
               </div>
@@ -1716,5 +1761,19 @@ export default function OnboardingPage() {
         )}
       </div>
     </main>
+  );
+}
+
+export default function OnboardingPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#080d18] py-16 text-center text-sm text-slate-400">
+          Loading business blueprint setup...
+        </div>
+      }
+    >
+      <OnboardingContent />
+    </Suspense>
   );
 }

@@ -11,7 +11,7 @@ import {
 import { pool } from "@/src/lib/db/pool";
 import {
   getBusinessSubscription,
-  resolveDefaultPlanTier,
+  getUserEffectivePlan,
 } from "@/src/lib/quotas/usage";
 
 function cleanList(value: unknown, maxItems = 40): string[] {
@@ -36,10 +36,10 @@ function cleanList(value: unknown, maxItems = 40): string[] {
 }
 
 /**
- * Returns the authenticated user's single business profile, parsed AI Blueprint,
- * products, target rules, discovery/autopilot schedule, and subscription status.
+ * Returns the user's businesses (up to their plan's maxBusinesses: 1 / 2 / 4),
+ * active plan limits, and detailed Blueprint for the requested (or primary) business.
  */
-export async function GET() {
+export async function GET(request: Request) {
   try {
     const session = await auth();
     if (!session?.user?.email) {
@@ -51,35 +51,50 @@ export async function GET() {
       return NextResponse.json({ error: "User not found" }, { status: 403 });
     }
 
-    const bizRes = await pool.query<{
-      id: number;
-      name: string;
-      website: string | null;
-      description: string | null;
-      location: string;
-      industry: string;
-      createdAt: string;
-    }>(
-      `
-      SELECT "id", "name", "website", "description", "location", "industry", "createdAt"
-      FROM "business"
-      WHERE "userId" = $1
-      ORDER BY "createdAt" ASC, "id" ASC
-      LIMIT 1
-      `,
-      [user.id]
-    );
+    const url = new URL(request.url);
+    const requestedBizId = Number(url.searchParams.get("businessId") || "0");
 
-    const business = bizRes.rows[0] ?? null;
-    if (!business) {
+    const [bizRes, userPlan] = await Promise.all([
+      pool.query<{
+        id: number;
+        name: string;
+        website: string | null;
+        description: string | null;
+        location: string;
+        industry: string;
+        createdAt: string;
+      }>(
+        `
+        SELECT "id", "name", "website", "description", "location", "industry", "createdAt"
+        FROM "business"
+        WHERE "userId" = $1
+        ORDER BY "createdAt" ASC, "id" ASC
+        `,
+        [user.id]
+      ),
+      getUserEffectivePlan(user.id),
+    ]);
+
+    const businesses = bizRes.rows;
+    const selectedBusiness =
+      (requestedBizId > 0
+        ? businesses.find((b) => b.id === requestedBizId)
+        : null) ??
+      businesses[0] ??
+      null;
+
+    if (!selectedBusiness) {
       return NextResponse.json({
         business: null,
+        businesses: [],
         blueprint: null,
         products: [],
         targetRule: null,
         schedule: null,
         subscription: null,
-        singleBusinessEnforced: true,
+        plan: userPlan.plan,
+        planLimits: userPlan.limits,
+        canAddBusiness: true,
       });
     }
 
@@ -91,7 +106,7 @@ export async function GET() {
         WHERE "businessId" = $1
         ORDER BY "id" ASC
         `,
-        [business.id]
+        [selectedBusiness.id]
       ),
       pool.query(
         `
@@ -100,7 +115,7 @@ export async function GET() {
         WHERE "businessId" = $1
         LIMIT 1
         `,
-        [business.id]
+        [selectedBusiness.id]
       ),
       pool.query(
         `
@@ -109,21 +124,24 @@ export async function GET() {
         WHERE "businessId" = $1
         LIMIT 1
         `,
-        [business.id]
+        [selectedBusiness.id]
       ),
-      getBusinessSubscription(business.id),
+      getBusinessSubscription(selectedBusiness.id),
     ]);
 
-    const blueprint = parseBusinessBlueprint(business.description);
+    const blueprint = parseBusinessBlueprint(selectedBusiness.description);
 
     return NextResponse.json({
-      business,
+      business: selectedBusiness,
+      businesses,
       blueprint,
       products: productsRes.rows,
       targetRule: rulesRes.rows[0] ?? null,
       schedule: schedRes.rows[0] ?? null,
       subscription,
-      singleBusinessEnforced: true,
+      plan: userPlan.plan,
+      planLimits: userPlan.limits,
+      canAddBusiness: businesses.length < userPlan.limits.maxBusinesses,
     });
   } catch (error) {
     console.error("Failed to fetch business profile:", error);
@@ -151,17 +169,16 @@ export async function POST(request: Request) {
       );
     }
 
-    // Enforce single-business-per-account subscription license
-    const existingBiz = await pool.query<{ id: number; name: string }>(
-      `SELECT "id", "name" FROM "business" WHERE "userId" = $1 ORDER BY "id" ASC LIMIT 1`,
-      [user.id]
-    );
-    if (existingBiz.rows[0]) {
+    // Enforce plan-based business limit (Starter: 1, Growth Pro: 2, Scale Enterprise: 4)
+    const userPlan = await getUserEffectivePlan(user.id);
+    if (userPlan.businessCount >= userPlan.limits.maxBusinesses) {
       return NextResponse.json(
         {
-          error:
-            "Each subscription ID is limited to 1 business profile. Please edit your existing business blueprint instead.",
-          existingBusinessId: existingBiz.rows[0].id,
+          error: `Your ${userPlan.limits.displayName} plan allows up to ${userPlan.limits.maxBusinesses} business${
+            userPlan.limits.maxBusinesses === 1 ? "" : "es"
+          } (${userPlan.limits.dailyEmailLimit} emails/day). Upgrade to Growth Pro (2 businesses · 50 emails/day) or Scale Enterprise (4 businesses · 100 emails/day) to add more.`,
+          maxBusinesses: userPlan.limits.maxBusinesses,
+          plan: userPlan.plan,
         },
         { status: 409 }
       );
@@ -200,7 +217,6 @@ export async function POST(request: Request) {
         ? body.website.trim().slice(0, 500)
         : null;
 
-    // Build structured AI Business Blueprint (supports both new `blueprint` object and legacy top-level fields)
     const rawBlueprint =
       body.blueprint &&
       typeof body.blueprint === "object" &&
@@ -247,18 +263,16 @@ export async function POST(request: Request) {
     try {
       await client.query("BEGIN");
 
-      // Double-check inside transaction to prevent concurrent second-business race
-      const txExisting = await client.query<{ id: number }>(
-        `SELECT "id" FROM "business" WHERE "userId" = $1 LIMIT 1`,
+      // Re-verify count inside transaction to prevent concurrent race
+      const txCountRes = await client.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM "business" WHERE "userId" = $1`,
         [user.id]
       );
-      if (txExisting.rows[0]) {
+      if (Number(txCountRes.rows[0]?.count ?? 0) >= userPlan.limits.maxBusinesses) {
         await client.query("ROLLBACK");
         return NextResponse.json(
           {
-            error:
-              "Each subscription ID is limited to 1 business profile. Please edit your existing business blueprint instead.",
-            existingBusinessId: txExisting.rows[0].id,
+            error: `Business limit reached (${userPlan.limits.maxBusinesses} on ${userPlan.limits.displayName} plan). Upgrade your subscription to add another business.`,
           },
           { status: 409 }
         );
@@ -275,7 +289,6 @@ export async function POST(request: Request) {
 
       const business = businessRes.rows[0];
 
-      // Support either `products: [...]` array or single `product: {...}`
       const rawProducts: Array<Record<string, unknown>> = [];
       if (Array.isArray(body.products)) {
         for (const item of body.products.slice(0, 10)) {
@@ -318,7 +331,6 @@ export async function POST(request: Request) {
         createdProducts.push(prodRes.rows[0]);
       }
 
-      // Detailed Client ICP / TargetRule saved atomically
       let targetRule = null;
       if (
         body.targetRules &&
@@ -358,7 +370,6 @@ export async function POST(request: Request) {
         targetRule = ruleRes.rows[0];
       }
 
-      // Initialize Autopilot / DiscoverySchedule automatically
       const nextRunAt = new Date();
       nextRunAt.setUTCHours(nextRunAt.getUTCHours() + 1);
       await client.query(
@@ -383,14 +394,14 @@ export async function POST(request: Request) {
         ]
       );
 
-      // Ensure subscription row exists for this single-business license
+      // Sync subscription row to the user's active plan
       await client.query(
         `
         INSERT INTO "subscription" ("businessId", "plan", "status")
         VALUES ($1, $2, 'ACTIVE')
         ON CONFLICT ("businessId") DO NOTHING
         `,
-        [business.id, resolveDefaultPlanTier()]
+        [business.id, userPlan.plan]
       );
 
       await client.query("COMMIT");
@@ -402,11 +413,10 @@ export async function POST(request: Request) {
         entityType: "Business",
         entityId: business.id,
         metadata: {
+          plan: userPlan.plan,
           productsCount: createdProducts.length,
           hasTargetRule: Boolean(targetRule),
           autopilotEnabled: blueprint.autopilotEnabled,
-          autopilotMode: blueprint.autopilotMode,
-          autoSendAuthorized: blueprint.autoSendAuthorized,
         },
       });
 

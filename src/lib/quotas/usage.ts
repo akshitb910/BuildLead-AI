@@ -4,6 +4,9 @@ export type PlanTier = "FREE" | "PRO" | "ENTERPRISE";
 
 export type PlanLimits = {
   tier: PlanTier;
+  displayName: string;
+  dailyEmailLimit: number;
+  maxBusinesses: number;
   monthlyDiscoveryRuns: number;
   monthlyAiEnrichments: number;
   monthlyAiEmails: number;
@@ -14,28 +17,43 @@ export type PlanLimits = {
 export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
   FREE: {
     tier: "FREE",
-    monthlyDiscoveryRuns: 25,
-    monthlyAiEnrichments: 50,
-    monthlyAiEmails: 50,
+    displayName: "Starter",
+    dailyEmailLimit: 20,
+    maxBusinesses: 1,
+    monthlyDiscoveryRuns: 60,
+    monthlyAiEnrichments: 200,
+    monthlyAiEmails: 600,
     maxProductsPerBusiness: 25,
     monthlyPriceUsd: 0,
   },
   PRO: {
     tier: "PRO",
+    displayName: "Growth Pro",
+    dailyEmailLimit: 50,
+    maxBusinesses: 2,
     monthlyDiscoveryRuns: 250,
-    monthlyAiEnrichments: 500,
-    monthlyAiEmails: 500,
-    maxProductsPerBusiness: 200,
+    monthlyAiEnrichments: 750,
+    monthlyAiEmails: 1500,
+    maxProductsPerBusiness: 150,
     monthlyPriceUsd: 79,
   },
   ENTERPRISE: {
     tier: "ENTERPRISE",
-    monthlyDiscoveryRuns: 2500,
-    monthlyAiEnrichments: 5000,
-    monthlyAiEmails: 5000,
-    maxProductsPerBusiness: 1000,
-    monthlyPriceUsd: 249,
+    displayName: "Scale Enterprise",
+    dailyEmailLimit: 100,
+    maxBusinesses: 4,
+    monthlyDiscoveryRuns: 1000,
+    monthlyAiEnrichments: 2500,
+    monthlyAiEmails: 3000,
+    maxProductsPerBusiness: 500,
+    monthlyPriceUsd: 199,
   },
+};
+
+const TIER_RANK: Record<PlanTier, number> = {
+  FREE: 0,
+  PRO: 1,
+  ENTERPRISE: 2,
 };
 
 export type QuotaMetric = {
@@ -48,8 +66,13 @@ export type QuotaMetric = {
 
 export type BusinessUsageSummary = {
   plan: PlanTier;
+  planDisplayName: string;
   subscriptionStatus: string;
   periodStart: string;
+  dailyEmailLimit: number;
+  maxBusinesses: number;
+  dailyEmailsSent: QuotaMetric;
+  businesses: QuotaMetric;
   discoveryRuns: QuotaMetric;
   aiEnrichments: QuotaMetric;
   aiEmails: QuotaMetric;
@@ -81,6 +104,54 @@ export function computeQuotaMetric(used: number, limit: number): QuotaMetric {
 
 export function resolveDefaultPlanTier(): PlanTier {
   return normalizePlanTier(process.env.BUILDLEAD_PLAN_TIER);
+}
+
+/**
+ * Resolves the highest active subscription tier across a user's businesses
+ * (so a Growth subscriber can add up to 2 businesses, and Scale up to 4).
+ */
+export async function getUserEffectivePlan(userId: number): Promise<{
+  plan: PlanTier;
+  limits: PlanLimits;
+  businessCount: number;
+}> {
+  let highestPlan: PlanTier = resolveDefaultPlanTier();
+  let businessCount = 0;
+
+  try {
+    const [bizCountRes, subsRes] = await Promise.all([
+      pool.query<{ count: string }>(
+        `SELECT COUNT(*)::text AS count FROM "business" WHERE "userId" = $1`,
+        [userId]
+      ),
+      pool.query<{ plan: string; status: string }>(
+        `
+        SELECT s."plan", s."status"
+        FROM "subscription" s
+        INNER JOIN "business" b ON b."id" = s."businessId"
+        WHERE b."userId" = $1
+          AND s."status" IN ('ACTIVE', 'TRIALING')
+        `,
+        [userId]
+      ),
+    ]);
+
+    businessCount = Number(bizCountRes.rows[0]?.count ?? 0);
+    for (const row of subsRes.rows) {
+      const normalized = normalizePlanTier(row.plan);
+      if (TIER_RANK[normalized] > TIER_RANK[highestPlan]) {
+        highestPlan = normalized;
+      }
+    }
+  } catch {
+    // Graceful fallback if subscription table isn't ready
+  }
+
+  return {
+    plan: highestPlan,
+    limits: PLAN_LIMITS[highestPlan],
+    businessCount,
+  };
 }
 
 export async function getBusinessSubscription(businessId: number): Promise<{
@@ -134,12 +205,53 @@ export async function getBusinessSubscription(businessId: number): Promise<{
   };
 }
 
+export async function getUserDailyEmailQuota(userId: number): Promise<{
+  plan: PlanTier;
+  limits: PlanLimits;
+  dailyEmailsSent: QuotaMetric;
+}> {
+  const userPlan = await getUserEffectivePlan(userId);
+  const now = new Date();
+  const dayStart = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)
+  );
+
+  const sentTodayRes = await pool.query<{ count: string }>(
+    `
+    SELECT COUNT(*)::text AS count
+    FROM "email" e
+    INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+    INNER JOIN "business" b ON b."id" = ea."businessId"
+    WHERE b."userId" = $1
+      AND e."status" = 'SENT'
+      AND COALESCE(e."sentAt", e."createdAt") >= $2
+    `,
+    [userId, dayStart.toISOString()]
+  );
+
+  return {
+    plan: userPlan.plan,
+    limits: userPlan.limits,
+    dailyEmailsSent: computeQuotaMetric(
+      Number(sentTodayRes.rows[0]?.count ?? 0),
+      userPlan.limits.dailyEmailLimit
+    ),
+  };
+}
+
 export async function getBusinessUsageSummary(
   businessId: number,
   userId: number
 ): Promise<BusinessUsageSummary> {
-  const sub = await getBusinessSubscription(businessId);
-  const limits = PLAN_LIMITS[sub.plan];
+  const [sub, userPlan, dailyQuota] = await Promise.all([
+    getBusinessSubscription(businessId),
+    getUserEffectivePlan(userId),
+    getUserDailyEmailQuota(userId),
+  ]);
+
+  const effectivePlan =
+    TIER_RANK[userPlan.plan] >= TIER_RANK[sub.plan] ? userPlan.plan : sub.plan;
+  const limits = PLAN_LIMITS[effectivePlan];
 
   const now = new Date();
   const periodStart = new Date(
@@ -190,9 +302,14 @@ export async function getBusinessUsageSummary(
   ]);
 
   return {
-    plan: sub.plan,
+    plan: effectivePlan,
+    planDisplayName: limits.displayName,
     subscriptionStatus: sub.status,
     periodStart: periodStart.toISOString(),
+    dailyEmailLimit: limits.dailyEmailLimit,
+    maxBusinesses: limits.maxBusinesses,
+    dailyEmailsSent: dailyQuota.dailyEmailsSent,
+    businesses: computeQuotaMetric(userPlan.businessCount, limits.maxBusinesses),
     discoveryRuns: computeQuotaMetric(
       Number(discoveryRes.rows[0]?.count ?? 0),
       limits.monthlyDiscoveryRuns

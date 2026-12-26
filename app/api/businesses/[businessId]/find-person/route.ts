@@ -9,10 +9,94 @@ import {
   isEmailDeliveryConfigured,
   sendApprovedEmailDraft,
 } from "@/src/lib/outreach/send-email";
+import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 
 type RouteContext = {
   params: Promise<{ businessId: string }>;
 };
+
+export async function GET(_request: Request, { params }: RouteContext) {
+  try {
+    const { businessId } = await params;
+    const access = await requireOwnedBusiness(businessId);
+    if (!access.ok) {
+      return NextResponse.json(
+        { error: access.error },
+        { status: access.status }
+      );
+    }
+
+    const [quota, contactsRes] = await Promise.all([
+      getUserDailyEmailQuota(access.user.id),
+      pool.query<{
+        contactId: number;
+        opportunityId: number;
+        organizationName: string;
+        fullName: string;
+        role: string | null;
+        email: string | null;
+        phone: string | null;
+        linkedinUrl: string | null;
+        website: string | null;
+        opportunityStatus: string;
+        emailsSent: number;
+        repliesCount: number;
+        lastSentAt: string | null;
+      }>(
+        `
+        SELECT
+          c."id" AS "contactId",
+          o."id" AS "opportunityId",
+          COALESCE(org."name", p."name") AS "organizationName",
+          c."fullName",
+          c."role",
+          c."email",
+          c."phone",
+          c."linkedinUrl",
+          org."website",
+          o."status" AS "opportunityStatus",
+          (
+            SELECT COUNT(*)::int FROM "email" e
+            WHERE e."opportunityId" = o."id" AND e."status" = 'SENT'
+          ) AS "emailsSent",
+          (
+            SELECT COUNT(*)::int
+            FROM "emailReply" r
+            INNER JOIN "email" e ON e."id" = r."emailId"
+            WHERE e."opportunityId" = o."id"
+          ) AS "repliesCount",
+          (
+            SELECT MAX(COALESCE(e."sentAt", e."createdAt"))
+            FROM "email" e
+            WHERE e."opportunityId" = o."id" AND e."status" = 'SENT'
+          ) AS "lastSentAt"
+        FROM "opportunity" o
+        INNER JOIN "contact" c ON c."id" = o."contactId"
+        INNER JOIN "project" p ON p."id" = o."projectId"
+        LEFT JOIN "organization" org ON org."id" = COALESCE(o."organizationId", c."organizationId")
+        WHERE o."businessId" = $1
+        ORDER BY o."updatedAt" DESC NULLS LAST, o."id" DESC
+        LIMIT 40
+        `,
+        [access.business.id]
+      ),
+    ]);
+
+    return NextResponse.json({
+      plan: quota.plan,
+      planLimits: quota.limits,
+      dailyQuota: quota.dailyEmailsSent,
+      deliveryConfigured: isEmailDeliveryConfigured(),
+      savedContacts: contactsRes.rows,
+    });
+  } catch (error) {
+    console.error("Failed to load saved decision-makers:", error);
+    return NextResponse.json(
+      { error: "Failed to load saved decision-makers" },
+      { status: 500 }
+    );
+  }
+}
 
 export async function POST(request: Request, { params }: RouteContext) {
   try {
@@ -348,6 +432,8 @@ export async function POST(request: Request, { params }: RouteContext) {
         }
       }
 
+      const refreshedQuota = await getUserDailyEmailQuota(access.user.id);
+
       return NextResponse.json(
         {
           opportunityId,
@@ -359,6 +445,7 @@ export async function POST(request: Request, { params }: RouteContext) {
           sent,
           messageId,
           sendError,
+          dailyQuota: refreshedQuota.dailyEmailsSent,
         },
         { status: 201 }
       );

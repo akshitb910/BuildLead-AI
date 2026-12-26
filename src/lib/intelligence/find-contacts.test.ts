@@ -1,8 +1,27 @@
 import { describe, expect, it } from "vitest";
 import {
+  expandResponsibilitySynonyms,
   extractLinkedInPersonFromResult,
   extractPublishedContactsFromText,
 } from "./find-contacts";
+
+describe("expandResponsibilitySynonyms", () => {
+  it("expands procurement keywords into up to 4 deduplicated corporate title synonyms", () => {
+    const roles = expandResponsibilitySynonyms("Vendor Procurement", [
+      "Purchase Manager",
+    ]);
+    expect(roles[0]).toBe("Vendor Procurement");
+    expect(roles.length).toBeLessThanOrEqual(4);
+    expect(roles).toContain("Procurement");
+    expect(roles).toContain("Purchase");
+  });
+
+  it("expands technology and IT queries for SaaS / enterprise sales", () => {
+    const roles = expandResponsibilitySynonyms("Cloud IT Infrastructure");
+    expect(roles).toContain("CTO");
+    expect(roles).toContain("Technology");
+  });
+});
 
 describe("extractPublishedContactsFromText", () => {
   it("extracts and prioritizes published procurement/project emails, phone, and LinkedIn", () => {

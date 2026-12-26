@@ -319,10 +319,12 @@ export async function runDailyFollowUpSequence(params: {
   let stoppedByReply = 0;
   let completedSequences = 0;
   let waitingInterval = 0;
+  let dailySendRemaining = usage.dailyEmailsSent.remaining;
 
   const maxThisCycle = Math.min(
     blueprint.maxEmailsPerRun,
     usage.aiEmails.remaining,
+    Math.max(1, dailySendRemaining),
     12
   );
 
@@ -480,6 +482,7 @@ Return strictly JSON: { "subject": string, "body": string }.`,
       blueprint.autopilotMode === "FULL_AUTOPILOT" &&
       blueprint.autoSendAuthorized &&
       deliveryConfigured &&
+      dailySendRemaining > 0 &&
       Boolean(lead.toEmail) &&
       lead.toEmail !== "recipient@example.com";
 
@@ -492,6 +495,7 @@ Return strictly JSON: { "subject": string, "body": string }.`,
           confirmed: true,
         });
         followUpsSent += 1;
+        dailySendRemaining = Math.max(0, dailySendRemaining - 1);
       } catch (err) {
         console.warn("Follow-up auto-send failed:", err);
       }

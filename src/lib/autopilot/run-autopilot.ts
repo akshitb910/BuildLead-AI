@@ -124,6 +124,7 @@ export async function runAutopilotForBusiness(params: {
 
     // 2. Select highest-scoring opportunities that have NOT been emailed yet
     const usage = await getBusinessUsageSummary(business.id, params.userId);
+    let dailySendRemaining = usage.dailyEmailsSent.remaining;
     const maxToProcess = Math.min(
       blueprint.maxEmailsPerRun,
       Math.max(1, usage.aiEmails.remaining),
@@ -233,11 +234,12 @@ export async function runAutopilotForBusiness(params: {
         emailStatus = "DRAFT";
         emailsDrafted += 1;
 
-        // 3d. Auto-Send if Full Autopilot + Owner explicitly authorized + verified email + Resend configured
+        // 3d. Auto-Send if Full Autopilot + Owner explicitly authorized + verified email + Resend configured + within daily cap
         const canAutoSend =
           blueprint.autopilotMode === "FULL_AUTOPILOT" &&
           blueprint.autoSendAuthorized &&
           deliveryConfigured &&
+          dailySendRemaining > 0 &&
           isValidDeliverableEmail(draftResult.email.toEmail);
 
         if (canAutoSend) {
@@ -250,6 +252,7 @@ export async function runAutopilotForBusiness(params: {
             });
             emailStatus = "SENT";
             emailsSent += 1;
+            dailySendRemaining = Math.max(0, dailySendRemaining - 1);
             notes.push(`Auto-sent to ${draftResult.email.toEmail}`);
           } catch (sendErr) {
             notes.push(
@@ -258,6 +261,10 @@ export async function runAutopilotForBusiness(params: {
               })`
             );
           }
+        } else if (dailySendRemaining <= 0) {
+          notes.push(
+            `Saved as draft (daily send cap of ${usage.dailyEmailsSent.limit}/day reached)`
+          );
         } else if (!isValidDeliverableEmail(draftResult.email.toEmail)) {
           notes.push("Saved custom draft (awaiting recipient email)");
         } else if (!deliveryConfigured) {

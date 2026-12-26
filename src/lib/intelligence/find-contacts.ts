@@ -308,13 +308,87 @@ export function extractPublishedContactsFromText(params: {
   });
 }
 
+const RESPONSIBILITY_SYNONYM_GROUPS: Array<{
+  match: RegExp;
+  synonyms: string[];
+}> = [
+  {
+    match: /\b(procure|purchase|vendor|sourcing|supply|buyer|material)\b/i,
+    synonyms: ["Procurement", "Purchase", "Sourcing", "Vendor"],
+  },
+  {
+    match: /\b(project|construct|architect|interior|design|civil|infra)\b/i,
+    synonyms: ["Projects", "Engineering", "Development", "Design"],
+  },
+  {
+    match: /\b(market|brand|growth|advertis|digital|pr|media)\b/i,
+    synonyms: ["Marketing", "Brand", "Growth", "Partnerships"],
+  },
+  {
+    match: /\b(sales|business dev|commercial|dealer|distribut|retail|channel|partner)\b/i,
+    synonyms: ["Business Development", "Commercial", "Sales", "Partnerships"],
+  },
+  {
+    match: /\b(it|tech|software|cloud|cyber|security|cto|cio|data|ai)\b/i,
+    synonyms: ["CTO", "Technology", "IT", "Engineering"],
+  },
+  {
+    match: /\b(hr|human|talent|people|recruit|hiring)\b/i,
+    synonyms: ["HR", "People", "Talent"],
+  },
+  {
+    match: /\b(finance|account|cfo|treasury|audit|billing)\b/i,
+    synonyms: ["CFO", "Finance", "Commercial"],
+  },
+  {
+    match: /\b(operat|logistic|warehouse|manufactur|plant|factory|fleet)\b/i,
+    synonyms: ["Operations", "Supply Chain", "Logistics"],
+  },
+];
+
+/**
+ * Expands a user-entered responsibility phrase into up to 4 high-signal
+ * corporate title synonyms for broader LinkedIn & web search coverage.
+ */
+export function expandResponsibilitySynonyms(
+  responsibility: string,
+  extraRoles: string[] = []
+): string[] {
+  const base = responsibility.trim() || "Procurement";
+  const candidates: string[] = [base];
+
+  for (const group of RESPONSIBILITY_SYNONYM_GROUPS) {
+    if (group.match.test(base)) {
+      candidates.push(...group.synonyms);
+    }
+  }
+
+  for (const extra of extraRoles.slice(0, 2)) {
+    if (extra.trim()) candidates.push(extra.trim());
+  }
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const item of candidates) {
+    const key = item.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      unique.push(item);
+    }
+    if (unique.length >= 4) break;
+  }
+
+  return unique;
+}
+
 /**
  * Multi-source public intelligence search for the exact responsible person in a
  * brand/company:
- * 1. Searches LinkedIn public profiles for named decision-makers in that role.
+ * 1. Searches LinkedIn public profiles for named decision-makers using role synonyms.
  * 2. Searches & scrapes the brand's official website & contact/team pages for
  *    verified published emails, phone numbers, and leadership details.
- * 3. Searches public web/directories/press releases for published direct emails.
+ * 3. Runs a Pass 3 person-specific public web search for the top named LinkedIn
+ *    leaders to catch direct emails published in press releases, directories, or bios.
  * 4. Uses Gemini AI to rank and pair verified public emails/phones/LinkedIn URLs
  *    with the named responsible person(s) — strictly grounded in scraped pages.
  */
@@ -327,6 +401,7 @@ export async function searchBrandDecisionMakers(params: {
   brandName: string;
   responsibility: string;
   officialWebsite: string | null;
+  officialDomain: string | null;
   verifiedEmailsFound: string[];
   contacts: DiscoveredBusinessContact[];
   sourcesScanned: number;
@@ -341,26 +416,23 @@ export async function searchBrandDecisionMakers(params: {
   const responsibility = params.responsibility.trim() || "Procurement";
   const locationHint = params.location?.trim() ? ` ${params.location.trim()}` : "";
 
-  const rolesList = [
+  const uniqueRoles = expandResponsibilitySynonyms(
     responsibility,
-    ...(params.targetRoles ?? []).slice(0, 3),
-  ].filter(Boolean);
-
-  const uniqueRoles = [...new Set(rolesList.map((r) => r.trim()))].slice(0, 3);
+    params.targetRoles ?? []
+  );
   const roleOrClause = uniqueRoles.map((r) => `"${r}"`).join(" OR ");
 
   const linkedinQuery = `site:linkedin.com/in "${brandName}" (${roleOrClause})${locationHint}`;
   const officialEmailQuery = `"${brandName}"${locationHint} (contact OR procurement OR vendor OR "${responsibility}") email official website`;
-  const webPersonEmailQuery = `"${brandName}" "${responsibility}" ("@" OR email OR head OR director OR manager)${locationHint}`;
+  const webPersonEmailQuery = `"${brandName}" (${roleOrClause}) ("@" OR email OR head OR director OR manager)${locationHint}`;
 
   const [linkedinRes, officialRes, webRes] = await Promise.all([
-    searchWeb(linkedinQuery, { limit: 5 }).catch(() => []),
+    searchWeb(linkedinQuery, { limit: 6 }).catch(() => []),
     searchWeb(officialEmailQuery, { limit: 4 }).catch(() => []),
     searchWeb(webPersonEmailQuery, { limit: 4 }).catch(() => []),
   ]);
 
   // Scrape top official company contact page if search snippet lacked an email
-  const allPages = [...officialRes, ...webRes, ...linkedinRes];
   const officialCandidate = officialRes.find(
     (p) =>
       p.url &&
@@ -371,12 +443,15 @@ export async function searchBrandDecisionMakers(params: {
 
   let scrapedOfficialText = "";
   let officialWebsite: string | null = null;
+  let officialDomain: string | null = null;
   if (officialCandidate?.url) {
     try {
       const parsed = new URL(officialCandidate.url);
       officialWebsite = `${parsed.protocol}//${parsed.hostname}`;
+      officialDomain = parsed.hostname.replace(/^www\./i, "").toLowerCase();
     } catch {
       officialWebsite = null;
+      officialDomain = null;
     }
 
     const snippetHasEmail = /@/.test(
@@ -412,9 +487,30 @@ export async function searchBrandDecisionMakers(params: {
     }
   }
 
+  // Pass 3: Targeted public email search for top 2 named LinkedIn leaders (press releases, directories, speaker bios)
+  const personEmailPages: Awaited<ReturnType<typeof searchWeb>> = [];
+  if (linkedInPeople.length > 0) {
+    const domainClause = officialDomain ? ` OR "@${officialDomain}"` : "";
+    const topNamed = linkedInPeople.slice(0, 2);
+    const pass3Results = await Promise.all(
+      topNamed.map((person) =>
+        searchWeb(
+          `"${person.fullName}" "${brandName}" ("@" OR email${domainClause})`,
+          { limit: 3 }
+        ).catch((): Awaited<ReturnType<typeof searchWeb>> => [])
+      )
+    );
+    for (const batch of pass3Results) {
+      personEmailPages.push(...batch);
+    }
+  }
+
+  const allPages = [...officialRes, ...webRes, ...personEmailPages, ...linkedinRes];
+
   const textPages = [
     ...officialRes,
     ...webRes,
+    ...personEmailPages,
     ...(scrapedOfficialText && officialCandidate
       ? [
           {
@@ -440,6 +536,13 @@ export async function searchBrandDecisionMakers(params: {
     for (const item of extracted) {
       if (!officialWebsite && item.website) {
         officialWebsite = item.website;
+        try {
+          officialDomain = new URL(item.website).hostname
+            .replace(/^www\./i, "")
+            .toLowerCase();
+        } catch {
+          // ignore
+        }
       }
       const key = item.email || `${item.phone}-${item.sourceUrl}`;
       if (!seenEmails.has(key)) {
@@ -641,6 +744,7 @@ Return strictly JSON:
     brandName,
     responsibility,
     officialWebsite,
+    officialDomain,
     verifiedEmailsFound: verifiedEmails,
     contacts: mergedContacts.slice(0, 6),
     sourcesScanned: allPages.length,

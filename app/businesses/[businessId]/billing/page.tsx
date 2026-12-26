@@ -6,11 +6,22 @@ import { Suspense, useEffect, useState } from "react";
 
 type PlanLimit = {
   tier: "FREE" | "PRO" | "ENTERPRISE";
+  displayName: string;
+  dailyEmailLimit: number;
+  maxBusinesses: number;
   monthlyDiscoveryRuns: number;
   monthlyAiEnrichments: number;
   monthlyAiEmails: number;
   maxProductsPerBusiness: number;
   monthlyPriceUsd: number;
+};
+
+type QuotaUsageItem = {
+  used: number;
+  limit: number;
+  remaining: number;
+  percentUsed: number;
+  exceeded: boolean;
 };
 
 type BillingData = {
@@ -22,10 +33,16 @@ type BillingData = {
     currentPeriodEnd: string | null;
   };
   usage: {
-    discoveryRuns: { used: number; limit: number; percentUsed: number };
-    aiEnrichments: { used: number; limit: number; percentUsed: number };
-    aiEmails: { used: number; limit: number; percentUsed: number };
-    products: { used: number; limit: number; percentUsed: number };
+    plan: "FREE" | "PRO" | "ENTERPRISE";
+    planDisplayName: string;
+    dailyEmailLimit: number;
+    maxBusinesses: number;
+    dailyEmailsSent: QuotaUsageItem;
+    businesses: QuotaUsageItem;
+    discoveryRuns: QuotaUsageItem;
+    aiEnrichments: QuotaUsageItem;
+    aiEmails: QuotaUsageItem;
+    products: QuotaUsageItem;
   };
   plans: Record<"FREE" | "PRO" | "ENTERPRISE", PlanLimit>;
   stripeConfigured: boolean;
@@ -113,7 +130,7 @@ function BillingContent() {
       <BusinessHeader
         businessId={businessId}
         title="Plans & Billing"
-        subtitle="Manage your BuildLead AI subscription tier, monthly usage quotas, and Stripe billing."
+        subtitle="Scale your daily automated email volume (20 / 50 / 100 emails per day) and business slots (1 / 2 / 4 businesses per account)."
         action={
           data?.subscription.stripeCustomerId ? (
             <button
@@ -164,11 +181,16 @@ function BillingContent() {
                     Current Subscription
                   </p>
                   <h2 className="mt-1 text-2xl font-bold text-white">
-                    {data.subscription.plan} Plan
+                    {data.usage.planDisplayName || data.subscription.plan} Plan
                     <span className="ml-3 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
                       {data.subscription.status}
                     </span>
                   </h2>
+                  <p className="mt-1 text-xs font-semibold text-cyan-300">
+                    {data.usage.dailyEmailLimit} emails / day · Up to{" "}
+                    {data.usage.maxBusinesses} business
+                    {data.usage.maxBusinesses === 1 ? "" : "es"} on your account
+                  </p>
                   {data.subscription.currentPeriodEnd && (
                     <p className="mt-1 text-xs text-slate-400">
                       Current period ends{" "}
@@ -187,38 +209,57 @@ function BillingContent() {
                 )}
               </div>
 
-              <div className="mt-6 grid gap-4 sm:grid-cols-4">
+              <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
                 {[
-                  ["Discoveries", data.usage.discoveryRuns],
-                  ["AI Enrichments", data.usage.aiEnrichments],
-                  ["AI Emails", data.usage.aiEmails],
-                  ["Products", data.usage.products],
-                ].map(([label, metric]) => {
-                  const m = metric as {
-                    used: number;
-                    limit: number;
-                    percentUsed: number;
-                  };
-                  return (
-                    <div
-                      key={String(label)}
-                      className="rounded-xl border border-slate-800 bg-slate-900/70 p-4"
-                    >
-                      <p className="text-xs font-semibold text-slate-400">
-                        {String(label)}
-                      </p>
-                      <p className="mt-1 text-lg font-bold text-white">
-                        {m.used} / {m.limit}
-                      </p>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
-                        <div
-                          className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500"
-                          style={{ width: `${m.percentUsed}%` }}
-                        />
-                      </div>
+                  {
+                    label: "Today's Emails",
+                    metric: data.usage.dailyEmailsSent,
+                    bar: "from-emerald-400 to-cyan-400",
+                  },
+                  {
+                    label: "Business Slots",
+                    metric: data.usage.businesses,
+                    bar: "from-indigo-400 to-violet-500",
+                  },
+                  {
+                    label: "Monthly Emails",
+                    metric: data.usage.aiEmails,
+                    bar: "from-blue-500 to-cyan-500",
+                  },
+                  {
+                    label: "Discoveries / mo",
+                    metric: data.usage.discoveryRuns,
+                    bar: "from-blue-500 to-indigo-500",
+                  },
+                  {
+                    label: "AI Enrichments",
+                    metric: data.usage.aiEnrichments,
+                    bar: "from-violet-500 to-fuchsia-500",
+                  },
+                  {
+                    label: "Products",
+                    metric: data.usage.products,
+                    bar: "from-amber-400 to-orange-500",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.label}
+                    className="rounded-xl border border-slate-800 bg-slate-900/70 p-4"
+                  >
+                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                      {item.label}
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-white">
+                      {item.metric.used} / {item.metric.limit}
+                    </p>
+                    <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${item.bar}`}
+                        style={{ width: `${item.metric.percentUsed}%` }}
+                      />
                     </div>
-                  );
-                })}
+                  </div>
+                ))}
               </div>
             </section>
 
@@ -232,43 +273,96 @@ function BillingContent() {
                     className={`card-elevated flex flex-col rounded-2xl p-6 ${
                       tier === "PRO"
                         ? "border-blue-500/60 ring-1 ring-blue-500/30"
-                        : ""
+                        : tier === "ENTERPRISE"
+                          ? "border-cyan-500/40"
+                          : ""
                     }`}
                   >
                     <div className="flex items-center justify-between">
                       <h3 className="text-lg font-bold text-white">
-                        {tier === "FREE"
-                          ? "Starter Free"
-                          : tier === "PRO"
-                            ? "Growth Pro"
-                            : "Enterprise"}
+                        {plan.displayName}
                       </h3>
-                      {isCurrent && (
-                        <span className="rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-300">
-                          Current
+                      {isCurrent ? (
+                        <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
+                          Current Plan
                         </span>
-                      )}
+                      ) : tier === "PRO" ? (
+                        <span className="rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1 text-xs font-bold text-white">
+                          Most Popular
+                        </span>
+                      ) : tier === "ENTERPRISE" ? (
+                        <span className="rounded-full border border-cyan-500/35 bg-cyan-500/15 px-3 py-1 text-xs font-bold text-cyan-300">
+                          Max Scale
+                        </span>
+                      ) : null}
                     </div>
 
                     <p className="mt-4 flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold text-white">
+                      <span className="text-4xl font-extrabold text-white">
                         ${plan.monthlyPriceUsd}
                       </span>
                       <span className="text-sm text-slate-400">/ month</span>
                     </p>
 
+                    <div className="mt-4 grid grid-cols-2 gap-2.5 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-center">
+                      <div>
+                        <p className="text-xl font-extrabold text-cyan-300">
+                          {plan.dailyEmailLimit}
+                        </p>
+                        <p className="text-[11px] font-semibold text-slate-400">
+                          Emails / Day
+                        </p>
+                      </div>
+                      <div className="border-l border-slate-800">
+                        <p className="text-xl font-extrabold text-emerald-300">
+                          {plan.maxBusinesses}
+                        </p>
+                        <p className="text-[11px] font-semibold text-slate-400">
+                          Business{plan.maxBusinesses === 1 ? "" : "es"}
+                        </p>
+                      </div>
+                    </div>
+
                     <ul className="mt-5 flex-1 space-y-2.5 text-sm text-slate-300">
-                      <li>✓ 1 dedicated business profile per subscription ID</li>
-                      <li>✓ {plan.monthlyDiscoveryRuns} automated discovery runs / mo</li>
-                      <li>✓ {plan.monthlyAiEnrichments} Gemini lead enrichments / mo</li>
-                      <li>✓ {plan.monthlyAiEmails} customized AI outreach emails / mo</li>
-                      <li>✓ Auto decision-maker email finder &amp; hands-free Autopilot</li>
-                      <li>✓ Up to {plan.maxProductsPerBusiness} products &amp; CSV exports</li>
+                      <li>
+                        ✓{" "}
+                        <strong className="text-white">
+                          {plan.dailyEmailLimit} emails / day
+                        </strong>{" "}
+                        ({plan.monthlyAiEmails.toLocaleString()} / month)
+                      </li>
+                      <li>
+                        ✓{" "}
+                        <strong className="text-white">
+                          Up to {plan.maxBusinesses} business
+                          {plan.maxBusinesses === 1 ? "" : "es"}
+                        </strong>{" "}
+                        on one login ID
+                      </li>
+                      <li>
+                        ✓ 30-day automatic daily follow-ups (auto-stops on
+                        reply)
+                      </li>
+                      <li>
+                        ✓ LinkedIn &amp; web Brand Decision-Maker Finder
+                      </li>
+                      <li>
+                        ✓ {plan.monthlyDiscoveryRuns} automated project
+                        discovery runs / mo
+                      </li>
+                      <li>
+                        ✓ {plan.monthlyAiEnrichments} Gemini AI lead enrichments
+                        / mo
+                      </li>
+                      <li>
+                        ✓ Up to {plan.maxProductsPerBusiness} catalog products
+                        per business
+                      </li>
                     </ul>
 
                     {tier === "FREE" ? (
                       <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 py-2.5 text-center text-xs font-semibold text-slate-400">
-                        {isCurrent ? "Active Free Plan" : "Default Base Plan"}
+                        {isCurrent ? "Active Starter Plan" : "Default Base Plan"}
                       </div>
                     ) : (
                       <button
@@ -278,14 +372,14 @@ function BillingContent() {
                         className={`mt-6 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-50 ${
                           tier === "PRO"
                             ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 hover:from-blue-500 hover:to-indigo-500"
-                            : "border border-slate-700 bg-slate-800 text-white hover:bg-slate-700"
+                            : "bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-600/20 hover:brightness-110"
                         }`}
                       >
                         {isCurrent
                           ? "Current Plan"
                           : busyPlan === tier
                             ? "Redirecting to Stripe..."
-                            : `Upgrade to ${tier === "PRO" ? "Pro" : "Enterprise"}`}
+                            : `Upgrade to ${plan.displayName} (${plan.dailyEmailLimit}/day · ${plan.maxBusinesses} Biz)`}
                       </button>
                     )}
                   </div>
