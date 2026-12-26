@@ -109,7 +109,7 @@ function BillingContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Plans & Billing"
@@ -120,7 +120,7 @@ function BillingContent() {
               type="button"
               onClick={openPortal}
               disabled={busyPlan === "PORTAL"}
-              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="rounded-xl border border-slate-700/80 bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80 disabled:opacity-50"
             >
               {busyPlan === "PORTAL" ? "Opening..." : "Manage Billing Portal"}
             </button>
@@ -130,47 +130,47 @@ function BillingContent() {
 
       <main className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
         {checkoutState === "success" && (
-          <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300">
             Checkout completed! Your plan will activate automatically as soon as
             Stripe confirms the webhook.
           </div>
         )}
         {checkoutState === "canceled" && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-800">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-300">
             Checkout was canceled — your current plan remains unchanged.
           </div>
         )}
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+            className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300"
           >
             {error}
           </div>
         )}
 
         {loading && (
-          <p className="py-12 text-center text-sm text-slate-500">
+          <p className="py-12 text-center text-sm text-slate-400">
             Loading subscription details...
           </p>
         )}
 
         {!loading && data && (
           <>
-            <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <section className="card-elevated rounded-2xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-4">
                 <div>
                   <p className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     Current Subscription
                   </p>
-                  <h2 className="mt-1 text-2xl font-bold text-slate-900">
+                  <h2 className="mt-1 text-2xl font-bold text-white">
                     {data.subscription.plan} Plan
-                    <span className="ml-3 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                    <span className="ml-3 rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-xs font-bold text-emerald-300">
                       {data.subscription.status}
                     </span>
                   </h2>
                   {data.subscription.currentPeriodEnd && (
-                    <p className="mt-1 text-xs text-slate-500">
+                    <p className="mt-1 text-xs text-slate-400">
                       Current period ends{" "}
                       {new Date(
                         data.subscription.currentPeriodEnd
@@ -180,7 +180,7 @@ function BillingContent() {
                 </div>
 
                 {!data.stripeConfigured && (
-                  <span className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-medium text-amber-800">
+                  <span className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-2 text-xs font-medium text-amber-300">
                     Add STRIPE_SECRET_KEY + STRIPE_PRICE_PRO / ENTERPRISE in
                     Vercel to activate live card checkout
                   </span>
@@ -202,17 +202,17 @@ function BillingContent() {
                   return (
                     <div
                       key={String(label)}
-                      className="rounded-xl border border-slate-100 bg-slate-50 p-4"
+                      className="rounded-xl border border-slate-800 bg-slate-900/70 p-4"
                     >
-                      <p className="text-xs font-semibold text-slate-500">
+                      <p className="text-xs font-semibold text-slate-400">
                         {String(label)}
                       </p>
-                      <p className="mt-1 text-lg font-bold text-slate-900">
+                      <p className="mt-1 text-lg font-bold text-white">
                         {m.used} / {m.limit}
                       </p>
-                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
                         <div
-                          className="h-full rounded-full bg-blue-600"
+                          className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500"
                           style={{ width: `${m.percentUsed}%` }}
                         />
                       </div>
@@ -229,14 +229,14 @@ function BillingContent() {
                 return (
                   <div
                     key={tier}
-                    className={`flex flex-col rounded-2xl border bg-white p-6 shadow-sm ${
+                    className={`card-elevated flex flex-col rounded-2xl p-6 ${
                       tier === "PRO"
-                        ? "border-blue-600 ring-2 ring-blue-600/15"
-                        : "border-slate-200"
+                        ? "border-blue-500/60 ring-1 ring-blue-500/30"
+                        : ""
                     }`}
                   >
                     <div className="flex items-center justify-between">
-                      <h3 className="text-lg font-bold text-slate-900">
+                      <h3 className="text-lg font-bold text-white">
                         {tier === "FREE"
                           ? "Starter Free"
                           : tier === "PRO"
@@ -244,20 +244,20 @@ function BillingContent() {
                             : "Enterprise"}
                       </h3>
                       {isCurrent && (
-                        <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                        <span className="rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-xs font-bold text-blue-300">
                           Current
                         </span>
                       )}
                     </div>
 
                     <p className="mt-4 flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold text-slate-900">
+                      <span className="text-3xl font-extrabold text-white">
                         ${plan.monthlyPriceUsd}
                       </span>
-                      <span className="text-sm text-slate-500">/ month</span>
+                      <span className="text-sm text-slate-400">/ month</span>
                     </p>
 
-                    <ul className="mt-5 flex-1 space-y-2.5 text-sm text-slate-600">
+                    <ul className="mt-5 flex-1 space-y-2.5 text-sm text-slate-300">
                       <li>✓ {plan.monthlyDiscoveryRuns} discovery runs / mo</li>
                       <li>✓ {plan.monthlyAiEnrichments} AI enrichments / mo</li>
                       <li>✓ {plan.monthlyAiEmails} AI outreach drafts / mo</li>
@@ -266,7 +266,7 @@ function BillingContent() {
                     </ul>
 
                     {tier === "FREE" ? (
-                      <div className="mt-6 rounded-xl bg-slate-100 py-2.5 text-center text-xs font-semibold text-slate-500">
+                      <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 py-2.5 text-center text-xs font-semibold text-slate-400">
                         {isCurrent ? "Active Free Plan" : "Default Base Plan"}
                       </div>
                     ) : (
@@ -276,8 +276,8 @@ function BillingContent() {
                         onClick={() => startCheckout(tier)}
                         className={`mt-6 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-50 ${
                           tier === "PRO"
-                            ? "bg-blue-600 text-white hover:bg-blue-700"
-                            : "bg-slate-900 text-white hover:bg-slate-800"
+                            ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 hover:from-blue-500 hover:to-indigo-500"
+                            : "border border-slate-700 bg-slate-800 text-white hover:bg-slate-700"
                         }`}
                       >
                         {isCurrent
@@ -302,9 +302,9 @@ export default function BillingPage() {
   return (
     <Suspense
       fallback={
-        <p className="py-12 text-center text-sm text-slate-500">
+        <div className="min-h-screen bg-[#080d18] py-12 text-center text-sm text-slate-400">
           Loading billing...
-        </p>
+        </div>
       }
     >
       <BillingContent />

@@ -418,9 +418,9 @@ export default function OpportunityDetailsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+      <div className="min-h-screen bg-[#080d18] text-slate-100">
         <BusinessHeader businessId={businessId} title="Loading Opportunity..." />
-        <p className="py-16 text-center text-sm text-slate-500">
+        <p className="py-16 text-center text-sm text-slate-400">
           Loading lead intelligence &amp; outreach workspace...
         </p>
       </div>
@@ -429,15 +429,15 @@ export default function OpportunityDetailsPage() {
 
   if (!opportunity) {
     return (
-      <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+      <div className="min-h-screen bg-[#080d18] text-slate-100">
         <BusinessHeader businessId={businessId} title="Opportunity Not Found" />
         <main className="mx-auto max-w-4xl px-5 py-10">
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+          <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-300">
             {error || "Could not load this opportunity."}
           </div>
           <Link
             href={`/businesses/${businessId}/opportunities`}
-            className="mt-4 inline-block text-sm font-semibold text-blue-600 hover:underline"
+            className="mt-4 inline-block text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline"
           >
             ← Back to Opportunities
           </Link>
@@ -450,7 +450,7 @@ export default function OpportunityDetailsPage() {
   const intel = opportunity.extractedMetadata;
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title={opportunity.projectName}
@@ -467,10 +467,10 @@ export default function OpportunityDetailsPage() {
               aria-label="Pipeline status"
               value={opportunity.status}
               onChange={(e) => handleStatusChange(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+              className="input-dark rounded-xl px-3.5 py-2 text-xs font-semibold"
             >
               {STATUSES.map((s) => (
-                <option key={s} value={s}>
+                <option key={s} value={s} className="bg-slate-900 text-slate-100">
                   {s}
                 </option>
               ))}
@@ -479,14 +479,14 @@ export default function OpportunityDetailsPage() {
               type="button"
               onClick={handleEnrich}
               disabled={enriching}
-              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
             >
               {enriching ? "Enriching..." : "Run AI Lead Intelligence"}
             </button>
             <button
               type="button"
               onClick={handleDeleteOpportunity}
-              className="rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+              className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-medium text-red-300 transition hover:bg-red-500/20"
             >
               Delete
             </button>
@@ -498,7 +498,7 @@ export default function OpportunityDetailsPage() {
         {notice && (
           <div
             role="status"
-            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300"
           >
             {notice}
           </div>
@@ -506,7 +506,7 @@ export default function OpportunityDetailsPage() {
         {error && (
           <div
             role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+            className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-300"
           >
             {error}
           </div>
@@ -514,54 +514,58 @@ export default function OpportunityDetailsPage() {
 
         {/* TOP METRICS */}
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-400">
+          <div className="card-elevated relative overflow-hidden rounded-2xl p-5">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-blue-500 to-indigo-500" />
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Match Score
             </p>
-            <p className="mt-2 text-3xl font-bold text-blue-600">
+            <p className="mt-2 text-3xl font-extrabold text-blue-400">
               {opportunity.relevanceScore != null
                 ? `${opportunity.relevanceScore}%`
                 : "—"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-400">
               {match?.algorithm || "Not scored yet"}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-400">
+          <div className="card-elevated relative overflow-hidden rounded-2xl p-5">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 to-teal-500" />
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Estimated Budget
             </p>
-            <p className="mt-2 text-xl font-bold text-slate-900">
+            <p className="mt-2 text-xl font-bold text-white">
               {opportunity.estimatedBudget || "Not extracted"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-400">
               Run AI Enrichment to estimate
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-400">
+          <div className="card-elevated relative overflow-hidden rounded-2xl p-5">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-amber-400 to-orange-500" />
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Project Timeline
             </p>
-            <p className="mt-2 text-xl font-bold text-slate-900">
+            <p className="mt-2 text-xl font-bold text-white">
               {opportunity.timeline || "Not extracted"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-400">
               Stage: {opportunity.projectStage || "Unknown"}
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-            <p className="text-xs font-semibold uppercase text-slate-400">
+          <div className="card-elevated relative overflow-hidden rounded-2xl p-5">
+            <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-cyan-400 to-blue-500" />
+            <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Extraction Confidence
             </p>
-            <p className="mt-2 text-3xl font-bold text-emerald-600">
+            <p className="mt-2 text-3xl font-extrabold text-emerald-400">
               {opportunity.confidenceScore != null
                 ? `${opportunity.confidenceScore}%`
                 : "—"}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-400">
               {sources.length} verified source{sources.length === 1 ? "" : "s"}
             </p>
           </div>
@@ -569,38 +573,38 @@ export default function OpportunityDetailsPage() {
 
         {/* PROJECT BRIEF + MATCHING BREAKDOWN */}
         <section className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900">
+          <div className="card-elevated rounded-2xl p-6">
+            <h2 className="text-base font-bold text-white">
               Project Intelligence Brief
             </h2>
 
             {intel?.qualificationSummary && (
-              <p className="mt-3 rounded-xl bg-blue-50/70 p-3.5 text-sm text-slate-700">
+              <p className="mt-3 rounded-xl border border-blue-500/25 bg-blue-500/10 p-3.5 text-sm text-blue-100">
                 {intel.qualificationSummary}
               </p>
             )}
 
-            <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+            <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-300">
               {opportunity.projectDescription || "No project description recorded."}
             </p>
 
             {intel?.procurementWindow && (
-              <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/60 p-3.5">
-                <p className="text-xs font-bold uppercase text-amber-800">
+              <div className="mt-4 rounded-xl border border-amber-500/25 bg-amber-500/10 p-3.5">
+                <p className="text-xs font-bold uppercase text-amber-300">
                   Procurement Window
                 </p>
-                <p className="mt-1 text-sm text-amber-900">
+                <p className="mt-1 text-sm text-amber-100">
                   {intel.procurementWindow}
                 </p>
               </div>
             )}
 
             {intel?.recommendedAngle && (
-              <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3.5">
-                <p className="text-xs font-bold uppercase text-emerald-800">
+              <div className="mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/10 p-3.5">
+                <p className="text-xs font-bold uppercase text-emerald-300">
                   Recommended B2B Sales Angle
                 </p>
-                <p className="mt-1 text-sm text-emerald-900">
+                <p className="mt-1 text-sm text-emerald-100">
                   {intel.recommendedAngle}
                 </p>
               </div>
@@ -615,7 +619,7 @@ export default function OpportunityDetailsPage() {
                   {intel.materialsNeeded.map((mat) => (
                     <span
                       key={mat}
-                      className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                      className="rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200"
                     >
                       {mat}
                     </span>
@@ -626,8 +630,8 @@ export default function OpportunityDetailsPage() {
           </div>
 
           {/* MATCHING & CUSTOMER SEGMENT ATTRIBUTION */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900">
+          <div className="card-elevated rounded-2xl p-6">
+            <h2 className="text-base font-bold text-white">
               Product &amp; Customer Segment Match Breakdown
             </h2>
 
@@ -635,14 +639,14 @@ export default function OpportunityDetailsPage() {
               <div className="mt-4 space-y-4">
                 {match.matchedCustomerSegments.length > 0 && (
                   <div>
-                    <p className="text-xs font-bold uppercase text-violet-600">
+                    <p className="text-xs font-bold uppercase text-violet-400">
                       Matched Customer Segments
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {match.matchedCustomerSegments.map((seg) => (
                         <span
                           key={seg}
-                          className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700"
+                          className="rounded-lg border border-violet-500/30 bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-300"
                         >
                           {seg}
                         </span>
@@ -660,12 +664,12 @@ export default function OpportunityDetailsPage() {
                       {match.matchedProducts.map((mp) => (
                         <div
                           key={mp.productName}
-                          className="rounded-xl border border-slate-100 bg-slate-50 p-3"
+                          className="rounded-xl border border-slate-800 bg-slate-900/70 p-3"
                         >
-                          <p className="text-sm font-semibold text-slate-900">
+                          <p className="text-sm font-semibold text-white">
                             {mp.productName}
                           </p>
-                          <p className="mt-0.5 text-xs text-slate-500">
+                          <p className="mt-0.5 text-xs text-slate-400">
                             {mp.matchedVia.join(" · ")}
                           </p>
                         </div>
@@ -675,18 +679,18 @@ export default function OpportunityDetailsPage() {
                 )}
 
                 <div>
-                  <p className="text-xs font-bold uppercase text-emerald-700">
+                  <p className="text-xs font-bold uppercase text-emerald-400">
                     Reasons
                   </p>
                   <ul className="mt-2 space-y-1.5">
                     {match.reasons.length > 0 ? (
                       match.reasons.map((r, idx) => (
-                        <li key={idx} className="text-sm text-emerald-800">
+                        <li key={idx} className="text-sm text-emerald-300">
                           ✓ {r}
                         </li>
                       ))
                     ) : (
-                      <li className="text-sm text-slate-400">
+                      <li className="text-sm text-slate-500">
                         No positive match signals recorded yet.
                       </li>
                     )}
@@ -695,12 +699,12 @@ export default function OpportunityDetailsPage() {
 
                 {match.unknowns.length > 0 && (
                   <div>
-                    <p className="text-xs font-bold uppercase text-amber-600">
+                    <p className="text-xs font-bold uppercase text-amber-400">
                       Missing Information
                     </p>
                     <ul className="mt-2 space-y-1">
                       {match.unknowns.map((u, idx) => (
-                        <li key={idx} className="text-xs text-slate-500">
+                        <li key={idx} className="text-xs text-slate-400">
                           • {u}
                         </li>
                       ))}
@@ -709,7 +713,7 @@ export default function OpportunityDetailsPage() {
                 )}
               </div>
             ) : (
-              <p className="mt-4 text-sm text-slate-500">
+              <p className="mt-4 text-sm text-slate-400">
                 Not scored yet. Run matching from the Opportunities page to
                 evaluate product fit.
               </p>
@@ -719,9 +723,9 @@ export default function OpportunityDetailsPage() {
 
         {/* STAKEHOLDERS & CONTACTS + SOURCES */}
         <section className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="card-elevated rounded-2xl p-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-slate-900">
+              <h2 className="text-base font-bold text-white">
                 Stakeholders &amp; Decision-Maker Contact
               </h2>
               <div className="flex flex-wrap gap-2">
@@ -729,14 +733,14 @@ export default function OpportunityDetailsPage() {
                   type="button"
                   onClick={handleFindContacts}
                   disabled={findingContacts}
-                  className="rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                  className="rounded-xl border border-blue-500/30 bg-blue-500/15 px-3 py-1.5 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/25 disabled:opacity-50"
                 >
                   {findingContacts ? "Searching web..." : "Find Official Contacts"}
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowContactForm((prev) => !prev)}
-                  className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                  className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-3 py-1.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700/80"
                 >
                   {showContactForm ? "Cancel" : "+ Add / Link Contact"}
                 </button>
@@ -744,19 +748,19 @@ export default function OpportunityDetailsPage() {
             </div>
 
             {opportunity.organizationName || opportunity.contactName ? (
-              <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm">
-                <p className="font-bold text-slate-900">
+              <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-sm">
+                <p className="font-bold text-white">
                   {opportunity.organizationName || "Organization"}
                   {opportunity.organizationIndustry && (
-                    <span className="ml-2 text-xs font-normal text-slate-500">
+                    <span className="ml-2 text-xs font-normal text-slate-400">
                       ({opportunity.organizationIndustry})
                     </span>
                   )}
                 </p>
                 {opportunity.contactName && (
-                  <div className="mt-2 space-y-0.5 text-slate-600">
+                  <div className="mt-2 space-y-0.5 text-slate-300">
                     <p>
-                      <strong>{opportunity.contactName}</strong>
+                      <strong className="text-white">{opportunity.contactName}</strong>
                       {opportunity.contactRole
                         ? ` — ${opportunity.contactRole}`
                         : ""}
@@ -772,7 +776,7 @@ export default function OpportunityDetailsPage() {
                         href={opportunity.contactLinkedinUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-block text-xs font-semibold text-blue-600 hover:underline"
+                        className="inline-block text-xs font-semibold text-blue-400 hover:text-blue-300 hover:underline"
                       >
                         LinkedIn Profile ↗
                       </a>
@@ -781,7 +785,7 @@ export default function OpportunityDetailsPage() {
                 )}
               </div>
             ) : (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-3 text-sm text-slate-400">
                 No primary decision-maker linked yet. Add a public business
                 contact to personalize outreach.
               </p>
@@ -796,9 +800,9 @@ export default function OpportunityDetailsPage() {
                   {intel.stakeholders.map((st, idx) => (
                     <span
                       key={idx}
-                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700"
+                      className="rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1 text-xs text-slate-200"
                     >
-                      <strong>{st.name}</strong> · {st.role}
+                      <strong className="text-white">{st.name}</strong> · {st.role}
                     </span>
                   ))}
                 </div>
@@ -808,7 +812,7 @@ export default function OpportunityDetailsPage() {
             {showContactForm && (
               <form
                 onSubmit={handleAddContact}
-                className="mt-4 space-y-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4"
+                className="mt-4 space-y-3 rounded-xl border border-blue-500/25 bg-blue-500/10 p-4"
               >
                 <div className="grid gap-3 sm:grid-cols-2">
                   <input
@@ -821,7 +825,7 @@ export default function OpportunityDetailsPage() {
                         organizationName: e.target.value,
                       }))
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                    className="input-dark rounded-lg px-3 py-2 text-xs"
                   />
                   <input
                     placeholder="Role type (Developer, EPC, Architect)"
@@ -832,7 +836,7 @@ export default function OpportunityDetailsPage() {
                         organizationIndustry: e.target.value,
                       }))
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                    className="input-dark rounded-lg px-3 py-2 text-xs"
                   />
                   <input
                     required
@@ -844,7 +848,7 @@ export default function OpportunityDetailsPage() {
                         fullName: e.target.value,
                       }))
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                    className="input-dark rounded-lg px-3 py-2 text-xs"
                   />
                   <input
                     placeholder="Job title (e.g. Head of Procurement)"
@@ -852,7 +856,7 @@ export default function OpportunityDetailsPage() {
                     onChange={(e) =>
                       setContactForm((f) => ({ ...f, role: e.target.value }))
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                    className="input-dark rounded-lg px-3 py-2 text-xs"
                   />
                   <input
                     type="email"
@@ -861,7 +865,7 @@ export default function OpportunityDetailsPage() {
                     onChange={(e) =>
                       setContactForm((f) => ({ ...f, email: e.target.value }))
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                    className="input-dark rounded-lg px-3 py-2 text-xs"
                   />
                   <input
                     placeholder="Phone number"
@@ -869,7 +873,7 @@ export default function OpportunityDetailsPage() {
                     onChange={(e) =>
                       setContactForm((f) => ({ ...f, phone: e.target.value }))
                     }
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                    className="input-dark rounded-lg px-3 py-2 text-xs"
                   />
                 </div>
                 <input
@@ -879,12 +883,12 @@ export default function OpportunityDetailsPage() {
                   onChange={(e) =>
                     setContactForm((f) => ({ ...f, sourceUrl: e.target.value }))
                   }
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  className="input-dark w-full rounded-lg px-3 py-2 text-xs"
                 />
                 <button
                   type="submit"
                   disabled={savingContact}
-                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                  className="rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
                 >
                   {savingContact ? "Saving..." : "Save & Link Contact"}
                 </button>
@@ -893,12 +897,12 @@ export default function OpportunityDetailsPage() {
           </div>
 
           {/* SOURCE TRACEABILITY */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <h2 className="text-base font-bold text-slate-900">
+          <div className="card-elevated rounded-2xl p-6">
+            <h2 className="text-base font-bold text-white">
               Source Traceability ({sources.length})
             </h2>
             {sources.length === 0 ? (
-              <p className="mt-3 text-sm text-slate-500">
+              <p className="mt-3 text-sm text-slate-400">
                 No source records attached.
               </p>
             ) : (
@@ -906,10 +910,10 @@ export default function OpportunityDetailsPage() {
                 {sources.map((src) => (
                   <div
                     key={src.id}
-                    className="rounded-xl border border-slate-100 bg-slate-50 p-3.5"
+                    className="rounded-xl border border-slate-800 bg-slate-900/70 p-3.5"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500">
+                      <span className="rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-bold uppercase text-slate-300">
                         {src.sourceType}
                       </span>
                       <span className="text-[11px] text-slate-400">
@@ -920,12 +924,12 @@ export default function OpportunityDetailsPage() {
                       href={src.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="mt-2 block break-all text-sm font-semibold text-blue-600 hover:underline"
+                      className="mt-2 block break-all text-sm font-semibold text-blue-400 hover:text-blue-300 hover:underline"
                     >
                       {src.title || src.url} ↗
                     </a>
                     {src.excerpt && (
-                      <p className="mt-1.5 line-clamp-3 text-xs text-slate-600">
+                      <p className="mt-1.5 line-clamp-3 text-xs text-slate-400">
                         {src.excerpt}
                       </p>
                     )}
@@ -937,13 +941,13 @@ export default function OpportunityDetailsPage() {
         </section>
 
         {/* PHASE 4: AI OUTREACH EMAIL STUDIO */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+        <section className="card-elevated rounded-2xl p-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">
+              <h2 className="text-lg font-bold text-white">
                 AI Outreach Email Studio
               </h2>
-              <p className="mt-0.5 text-xs text-slate-500">
+              <p className="mt-0.5 text-xs text-slate-400">
                 Drafts are always saved for your review — BuildLead AI never
                 sends emails without your explicit approval.
               </p>
@@ -958,7 +962,7 @@ export default function OpportunityDetailsPage() {
                     e.target.value as "consultative" | "executive" | "direct"
                   )
                 }
-                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium"
+                className="input-dark rounded-xl px-3 py-2 text-xs font-medium"
               >
                 <option value="consultative">Tone: Consultative</option>
                 <option value="executive">Tone: Executive</option>
@@ -968,7 +972,7 @@ export default function OpportunityDetailsPage() {
                 type="button"
                 onClick={handleGenerateEmail}
                 disabled={generatingEmail}
-                className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-violet-700 disabled:opacity-50"
+                className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-violet-600/25 transition hover:from-violet-500 hover:to-fuchsia-500 disabled:opacity-50"
               >
                 {generatingEmail
                   ? "Generating draft..."
@@ -982,14 +986,14 @@ export default function OpportunityDetailsPage() {
               value={customNotes}
               onChange={(e) => setCustomNotes(e.target.value)}
               placeholder="Optional instructions for AI (e.g., mention ISO certification, offer free sample box, reference Q3 delivery)..."
-              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:border-violet-500 focus:bg-white focus:outline-none"
+              className="input-dark w-full rounded-xl px-4 py-2.5 text-sm"
             />
           </div>
 
           {activeDraft ? (
-            <div className="mt-5 space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+            <div className="mt-5 space-y-4 rounded-xl border border-slate-800 bg-slate-900/70 p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                <span className="rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-xs font-bold text-amber-300">
                   DRAFT #{activeDraft.id} — Editable before sending
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -1001,7 +1005,7 @@ export default function OpportunityDetailsPage() {
                       );
                       setNotice("Copied draft to clipboard.");
                     }}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
                   >
                     Copy Text
                   </button>
@@ -1011,7 +1015,7 @@ export default function OpportunityDetailsPage() {
                     )}?subject=${encodeURIComponent(
                       activeDraft.subject
                     )}&body=${encodeURIComponent(activeDraft.body)}`}
-                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                    className="rounded-lg border border-slate-700 bg-slate-800 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
                   >
                     Open in Mail App ↗
                   </a>
@@ -1020,7 +1024,7 @@ export default function OpportunityDetailsPage() {
 
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block">
-                  <span className="text-xs font-semibold text-slate-600">
+                  <span className="text-xs font-semibold text-slate-300">
                     Recipient Email
                   </span>
                   <input
@@ -1031,11 +1035,11 @@ export default function OpportunityDetailsPage() {
                         d ? { ...d, toEmail: e.target.value } : d
                       )
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm"
+                    className="input-dark mt-1 w-full rounded-xl px-3.5 py-2 text-sm"
                   />
                 </label>
                 <label className="block">
-                  <span className="text-xs font-semibold text-slate-600">
+                  <span className="text-xs font-semibold text-slate-300">
                     Subject Line
                   </span>
                   <input
@@ -1045,13 +1049,13 @@ export default function OpportunityDetailsPage() {
                         d ? { ...d, subject: e.target.value } : d
                       )
                     }
-                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm"
+                    className="input-dark mt-1 w-full rounded-xl px-3.5 py-2 text-sm"
                   />
                 </label>
               </div>
 
               <label className="block">
-                <span className="text-xs font-semibold text-slate-600">
+                <span className="text-xs font-semibold text-slate-300">
                   Email Body
                 </span>
                 <textarea
@@ -1062,7 +1066,7 @@ export default function OpportunityDetailsPage() {
                       d ? { ...d, body: e.target.value } : d
                     )
                   }
-                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3.5 font-sans text-sm leading-6"
+                  className="input-dark mt-1 w-full rounded-xl p-3.5 font-sans text-sm leading-6"
                 />
               </label>
 
@@ -1071,7 +1075,7 @@ export default function OpportunityDetailsPage() {
                   type="button"
                   onClick={handleSaveDraft}
                   disabled={savingDraft}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                  className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
                 >
                   {savingDraft ? "Saving..." : "Save Draft"}
                 </button>
@@ -1079,23 +1083,26 @@ export default function OpportunityDetailsPage() {
                   type="button"
                   onClick={handleApproveAndSend}
                   disabled={sendingEmail}
-                  className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                  className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-xs font-semibold text-white shadow-md shadow-emerald-600/25 transition hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50"
                 >
                   {sendingEmail ? "Sending..." : "Approve & Send Email"}
                 </button>
               </div>
             </div>
           ) : (
-            <p className="mt-5 text-sm text-slate-500">
+            <p className="mt-5 text-sm text-slate-400">
               No active draft yet. Click{" "}
-              <strong>Generate Personalized Email</strong> to draft outreach
-              tailored to this project and your matched products.
+              <strong className="text-slate-200">
+                Generate Personalized Email
+              </strong>{" "}
+              to draft outreach tailored to this project and your matched
+              products.
             </p>
           )}
 
           {/* SENT & HISTORICAL EMAILS */}
           {emails.length > 0 && (
-            <div className="mt-6 border-t border-slate-100 pt-5">
+            <div className="mt-6 border-t border-slate-800 pt-5">
               <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
                 Outreach History ({emails.length})
               </h3>
@@ -1103,13 +1110,13 @@ export default function OpportunityDetailsPage() {
                 {emails.map((email) => (
                   <div
                     key={email.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-800 bg-slate-900/70 px-4 py-3 text-sm"
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-slate-900">
+                      <p className="truncate font-semibold text-white">
                         {email.subject}
                       </p>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-400">
                         To: {email.toEmail} ·{" "}
                         {new Date(email.createdAt).toLocaleString("en-IN")}
                       </p>
@@ -1118,8 +1125,8 @@ export default function OpportunityDetailsPage() {
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
                           email.status === "SENT"
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-amber-100 text-amber-700"
+                            ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
+                            : "border border-amber-500/30 bg-amber-500/15 text-amber-300"
                         }`}
                       >
                         {email.status}
@@ -1128,7 +1135,7 @@ export default function OpportunityDetailsPage() {
                         <button
                           type="button"
                           onClick={() => setActiveDraft(email)}
-                          className="text-xs font-semibold text-blue-600 hover:underline"
+                          className="text-xs font-semibold text-blue-400 hover:text-blue-300 hover:underline"
                         >
                           Edit
                         </button>

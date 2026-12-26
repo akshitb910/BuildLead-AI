@@ -39,7 +39,7 @@ export default function BusinessHeader({
       match: (p: string) => p.startsWith(`${base}/campaigns`),
     },
     {
-      label: "Targets",
+      label: "Client ICP",
       href: `${base}/targets`,
       match: (p: string) => p.startsWith(`${base}/targets`),
     },
@@ -56,11 +56,11 @@ export default function BusinessHeader({
   ];
 
   return (
-    <div className="border-b border-slate-200/80 bg-white">
-      <div className="sticky top-0 z-30 border-b border-slate-100 bg-white/90 backdrop-blur-md">
+    <div className="border-b border-slate-800/80 bg-[#0a101f]/90">
+      <div className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#080d18]/85 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
           <Link href="/dashboard" className="group flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20 transition group-hover:scale-105">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-lg shadow-blue-500/25 transition duration-200 group-hover:scale-105">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -74,9 +74,9 @@ export default function BusinessHeader({
                 />
               </svg>
             </span>
-            <span className="text-base font-bold tracking-tight text-slate-900">
+            <span className="text-base font-extrabold tracking-tight text-white">
               BuildLead{" "}
-              <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
                 AI
               </span>
             </span>
@@ -84,7 +84,7 @@ export default function BusinessHeader({
 
           <nav
             aria-label="Business navigation"
-            className="flex flex-wrap items-center gap-1 rounded-2xl bg-slate-100/80 p-1"
+            className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-800 bg-slate-900/80 p-1"
           >
             {tabs.map((tab) => {
               const active = tab.match(pathname);
@@ -94,8 +94,8 @@ export default function BusinessHeader({
                   href={tab.href}
                   className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
                     active
-                      ? "bg-white text-blue-700 shadow-sm ring-1 ring-slate-200/70"
-                      : "text-slate-600 hover:text-slate-900"
+                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/30"
+                      : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
                   }`}
                 >
                   {tab.label}
@@ -106,17 +106,22 @@ export default function BusinessHeader({
         </div>
       </div>
 
-      <div className="bg-gradient-to-b from-slate-50/70 to-white">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-5 py-7 sm:px-8">
+      <div className="relative overflow-hidden bg-gradient-to-b from-slate-900/60 to-[#080d18]">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-16 right-12 h-40 w-80 rounded-full bg-blue-600/15 blur-3xl"
+        />
+        <div className="relative mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-5 py-7 sm:px-8">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600">
+            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-blue-400">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
               BuildLead Workspace
             </p>
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
               {title}
             </h1>
             {subtitle && (
-              <p className="mt-1.5 max-w-2xl text-sm text-slate-500">
+              <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
                 {subtitle}
               </p>
             )}

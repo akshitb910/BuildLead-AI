@@ -15,6 +15,7 @@ export type DiscoveryRulesContext = {
   locations: string[];
   projectTypes: string[];
   keywords: string[];
+  companyTypes?: string[];
 };
 
 const EXCLUDED_REPORT_SITES = [
@@ -61,9 +62,10 @@ export function buildDiscoveryQueries(
     business.location,
   ]).slice(0, 2);
 
-  const segments = uniqueNonEmpty(
-    products.flatMap((p) => p.customerSegments)
-  ).slice(0, 3);
+  const segments = uniqueNonEmpty([
+    ...products.flatMap((p) => p.customerSegments),
+    ...(rules.companyTypes ?? []),
+  ]).slice(0, 3);
 
   const projectTypes = uniqueNonEmpty([
     ...rules.projectTypes,

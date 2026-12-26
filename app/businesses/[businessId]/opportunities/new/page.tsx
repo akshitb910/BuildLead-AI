@@ -82,12 +82,11 @@ export default function NewOpportunityPage() {
     }
   }
 
-  const inputClass =
-    "mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none";
-  const labelClass = "block text-sm font-semibold text-slate-800";
+  const inputClass = "input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm";
+  const labelClass = "block text-sm font-semibold text-slate-200";
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Add Project Opportunity"
@@ -95,7 +94,7 @@ export default function NewOpportunityPage() {
         action={
           <Link
             href={opportunitiesUrl}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-xl border border-slate-700/80 bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
           >
             ← Back to Opportunities
           </Link>
@@ -105,7 +104,7 @@ export default function NewOpportunityPage() {
       <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
         <form
           onSubmit={handleSubmit}
-          className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          className="card-elevated space-y-6 rounded-2xl p-6 sm:p-8"
         >
           <div>
             <label htmlFor="project-name" className={labelClass}>
@@ -189,11 +188,11 @@ export default function NewOpportunityPage() {
             </select>
           </div>
 
-          <div className="border-t border-slate-100 pt-5">
-            <h2 className="text-base font-bold text-slate-900">
+          <div className="border-t border-slate-800 pt-5">
+            <h2 className="text-base font-bold text-white">
               Project Source
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-1 text-xs text-slate-400">
               Provide the webpage or news article where you found this project.
             </p>
           </div>
@@ -232,23 +231,23 @@ export default function NewOpportunityPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+              className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300"
             >
               {error}
             </div>
           )}
 
-          <div className="flex flex-wrap items-center gap-3 border-t border-slate-100 pt-5">
+          <div className="flex flex-wrap items-center gap-3 border-t border-slate-800 pt-5">
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
             >
               {saving ? "Saving project..." : "Save Project"}
             </button>
             <Link
               href={opportunitiesUrl}
-              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-slate-700/80"
             >
               Cancel
             </Link>

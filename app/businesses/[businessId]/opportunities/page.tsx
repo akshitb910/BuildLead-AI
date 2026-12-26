@@ -217,23 +217,23 @@ export default function OpportunitiesPage() {
   function statusBadge(status: string) {
     switch (status.toUpperCase()) {
       case "WON":
-        return "bg-emerald-100 text-emerald-800 border-emerald-200";
+        return "bg-emerald-500/15 text-emerald-300 border-emerald-500/30";
       case "QUALIFIED":
-        return "bg-blue-50 text-blue-700 border-blue-200";
+        return "bg-blue-500/15 text-blue-300 border-blue-500/30";
       case "CONTACTED":
-        return "bg-violet-50 text-violet-700 border-violet-200";
+        return "bg-violet-500/15 text-violet-300 border-violet-500/30";
       case "REPLIED":
-        return "bg-amber-50 text-amber-800 border-amber-200";
+        return "bg-amber-500/15 text-amber-300 border-amber-500/30";
       case "REJECTED":
       case "ARCHIVED":
-        return "bg-slate-100 text-slate-500 border-slate-200";
+        return "bg-slate-800 text-slate-400 border-slate-700";
       default:
-        return "bg-sky-50 text-sky-700 border-sky-200";
+        return "bg-cyan-500/15 text-cyan-300 border-cyan-500/30";
     }
   }
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Project Opportunities"
@@ -242,13 +242,13 @@ export default function OpportunitiesPage() {
           <div className="flex flex-wrap items-center gap-2">
             <a
               href={`/api/businesses/${businessId}/opportunities/export?status=${encodeURIComponent(statusFilter)}`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
             >
               Export CSV
             </a>
             <Link
               href={`/businesses/${businessId}/opportunities/new`}
-              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:from-blue-700 hover:to-indigo-700"
+              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
             >
               + Add Manually
             </Link>
@@ -262,11 +262,11 @@ export default function OpportunitiesPage() {
           <section className="card-elevated mb-6 grid gap-5 rounded-2xl p-5 lg:grid-cols-3">
             <div className="lg:col-span-2">
               <div className="mb-2 flex items-center gap-2">
-                <p className="text-[11px] font-bold uppercase tracking-wider text-blue-600">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
                   Firecrawl v2 Discovery
                 </p>
-                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                  Noise Filter Active
+                <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                  Noise Filter &amp; Client ICP Active
                 </span>
               </div>
               <DiscoverProjectsButton
@@ -274,8 +274,8 @@ export default function OpportunitiesPage() {
                 onCompleted={fetchOpportunities}
               />
             </div>
-            <div className="border-t border-slate-100 pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
-              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-violet-600">
+            <div className="border-t border-slate-800 pt-4 lg:border-l lg:border-t-0 lg:pl-5 lg:pt-0">
+              <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-violet-400">
                 Product &amp; Segment Scoring
               </p>
               <MatchOpportunitiesButton
@@ -287,7 +287,7 @@ export default function OpportunitiesPage() {
         )}
 
         {/* Quick Status Filter Pills + Search */}
-        <section className="mb-6 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
+        <section className="card-elevated mb-6 space-y-3 rounded-2xl p-4">
           <div className="flex flex-wrap items-center gap-1.5">
             {QUICK_FILTER_TABS.map((tab) => {
               const count =
@@ -302,8 +302,8 @@ export default function OpportunitiesPage() {
                   onClick={() => setStatusFilter(tab)}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? "bg-slate-900 text-white shadow-xs"
-                      : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/30"
+                      : "border border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
                   }`}
                 >
                   {tab === "ALL" ? "All" : tab} ({count})
@@ -317,12 +317,12 @@ export default function OpportunitiesPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search projects, cities, developers..."
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none md:col-span-2"
+              className="input-dark rounded-xl px-3.5 py-2.5 text-sm md:col-span-2"
             />
             <select
               value={typeFilter}
               onChange={(e) => setTypeFilter(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="input-dark rounded-xl px-3.5 py-2.5 text-sm"
             >
               <option value="ALL">All project types</option>
               {projectTypes.map((t) => (
@@ -334,7 +334,7 @@ export default function OpportunitiesPage() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="input-dark rounded-xl px-3.5 py-2.5 text-sm"
             >
               <option value="SCORE_DESC">Highest match score</option>
               <option value="SCORE_ASC">Lowest match score</option>
@@ -346,24 +346,24 @@ export default function OpportunitiesPage() {
         {actionNotice && (
           <div
             role="status"
-            className="mb-5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            className="mb-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300"
           >
             {actionNotice}
           </div>
         )}
 
         {loading && (
-          <p className="py-12 text-center text-sm text-slate-500">
+          <p className="py-12 text-center text-sm text-slate-400">
             Loading opportunities...
           </p>
         )}
 
         {!loading && error && (
-          <div className="mb-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
+          <div className="mb-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-5 text-sm text-red-300">
             <p>{error}</p>
             <button
               onClick={fetchOpportunities}
-              className="mt-3 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white"
+              className="mt-3 rounded-xl bg-red-600 px-4 py-2 text-xs font-semibold text-white hover:bg-red-500"
             >
               Try Again
             </button>
@@ -371,13 +371,13 @@ export default function OpportunitiesPage() {
         )}
 
         {!loading && !error && filtered.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <h2 className="text-lg font-bold text-slate-900">
+          <div className="card-elevated rounded-2xl border-dashed border-slate-700 p-12 text-center">
+            <h2 className="text-lg font-bold text-white">
               {opportunities.length === 0
                 ? "No opportunities yet"
                 : "No opportunities match your filters"}
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
               {opportunities.length === 0
                 ? "Click Discover projects above or add a project manually to build your pipeline."
                 : "Adjust your search or status filter to view more leads."}
@@ -387,7 +387,7 @@ export default function OpportunitiesPage() {
 
         {!loading && !error && filtered.length > 0 && (
           <div className="space-y-4">
-            <p className="text-xs font-semibold text-slate-500">
+            <p className="text-xs font-semibold text-slate-400">
               Showing {filtered.length} of {opportunities.length} opportunities
             </p>
 
@@ -396,12 +396,12 @@ export default function OpportunitiesPage() {
               const score = opportunity.relevanceScore;
               const scoreStyle =
                 score === null
-                  ? "bg-slate-100 text-slate-500"
+                  ? "bg-slate-800 text-slate-400 border border-slate-700"
                   : score >= 70
-                    ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/80"
+                    ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                     : score >= 45
-                      ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200/80"
-                      : "bg-amber-50 text-amber-700 ring-1 ring-amber-200/80";
+                      ? "bg-blue-500/15 text-blue-300 border border-blue-500/30"
+                      : "bg-amber-500/15 text-amber-300 border border-amber-500/30";
 
               return (
                 <article
@@ -412,11 +412,11 @@ export default function OpportunitiesPage() {
                     <div className="min-w-0 flex-1">
                       <Link
                         href={`/businesses/${businessId}/opportunities/${opportunity.id}`}
-                        className="text-lg font-extrabold tracking-tight text-slate-900 transition hover:text-blue-600"
+                        className="text-lg font-extrabold tracking-tight text-white transition hover:text-blue-400"
                       >
                         {opportunity.projectName}
                       </Link>
-                      <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-slate-600">
+                      <p className="mt-1.5 line-clamp-2 text-sm leading-6 text-slate-400">
                         {opportunity.projectDescription ||
                           "No description available yet. Click AI Enrich to extract full project intelligence."}
                       </p>
@@ -434,7 +434,11 @@ export default function OpportunitiesPage() {
                         )}`}
                       >
                         {PIPELINE_STATUSES.map((s) => (
-                          <option key={s} value={s}>
+                          <option
+                            key={s}
+                            value={s}
+                            className="bg-slate-900 text-slate-100"
+                          >
                             {s}
                           </option>
                         ))}
@@ -453,38 +457,38 @@ export default function OpportunitiesPage() {
                     </div>
                   </div>
 
-                  {/* Metadata Chips (clean vector-styled, zero raw emojis) */}
-                  <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-slate-600">
+                  {/* Metadata Chips */}
+                  <div className="mt-4 flex flex-wrap gap-2 text-xs font-medium text-slate-300">
                     {opportunity.projectLocation && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/70 px-2.5 py-1">
                         <span className="text-slate-400">Location:</span>
                         {opportunity.projectLocation}
                       </span>
                     )}
                     {opportunity.projectType && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/70 px-2.5 py-1">
                         <span className="text-slate-400">Type:</span>
                         {opportunity.projectType}
                       </span>
                     )}
                     {opportunity.projectStage && (
-                      <span className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1">
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-slate-700/80 bg-slate-800/70 px-2.5 py-1">
                         <span className="text-slate-400">Stage:</span>
                         {opportunity.projectStage}
                       </span>
                     )}
                     {opportunity.estimatedBudget && (
-                      <span className="rounded-lg bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-700 ring-1 ring-emerald-100">
+                      <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 font-semibold text-emerald-300">
                         Budget: {opportunity.estimatedBudget}
                       </span>
                     )}
                     {opportunity.timeline && (
-                      <span className="rounded-lg bg-blue-50 px-2.5 py-1 font-semibold text-blue-700 ring-1 ring-blue-100">
+                      <span className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 font-semibold text-blue-300">
                         Timeline: {opportunity.timeline}
                       </span>
                     )}
                     {opportunity.organizationName && (
-                      <span className="rounded-lg bg-violet-50 px-2.5 py-1 font-semibold text-violet-700 ring-1 ring-violet-100">
+                      <span className="rounded-lg border border-violet-500/30 bg-violet-500/10 px-2.5 py-1 font-semibold text-violet-300">
                         Org: {opportunity.organizationName}
                       </span>
                     )}
@@ -495,7 +499,7 @@ export default function OpportunitiesPage() {
                       {reasons.slice(0, 3).map((r, i) => (
                         <span
                           key={i}
-                          className="rounded-lg bg-emerald-50/90 px-2.5 py-1 text-xs font-medium text-emerald-700"
+                          className="rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-xs font-medium text-emerald-300"
                         >
                           ✓ {r}
                         </span>
@@ -503,8 +507,8 @@ export default function OpportunitiesPage() {
                     </div>
                   )}
 
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-500">
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-4">
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
                       <span>
                         Discovered{" "}
                         {new Date(opportunity.discoveredAt).toLocaleDateString(
@@ -517,7 +521,7 @@ export default function OpportunitiesPage() {
                           href={opportunity.sourceUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="font-semibold text-blue-600 hover:underline"
+                          className="font-semibold text-blue-400 hover:text-blue-300 hover:underline"
                         >
                           {opportunity.sourceTitle || "Source article"} ↗
                         </a>
@@ -531,7 +535,7 @@ export default function OpportunitiesPage() {
                           quickEnrich(opportunity.id, opportunity.projectName)
                         }
                         disabled={enrichingId === opportunity.id}
-                        className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100 disabled:opacity-50"
+                        className="rounded-xl border border-blue-500/30 bg-blue-500/15 px-3.5 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/25 disabled:opacity-50"
                       >
                         {enrichingId === opportunity.id
                           ? "Enriching..."
@@ -539,7 +543,7 @@ export default function OpportunitiesPage() {
                       </button>
                       <Link
                         href={`/businesses/${businessId}/opportunities/${opportunity.id}`}
-                        className="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-slate-800"
+                        className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
                       >
                         AI Intelligence &amp; Email →
                       </Link>

@@ -4,7 +4,8 @@ import BusinessHeader from "@/components/layout/BusinessHeader";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 
-type TargetRules = {
+type TargetRulesFormState = {
+  businessBrief: string;
   locations: string;
   companyTypes: string;
   projectTypes: string;
@@ -12,7 +13,8 @@ type TargetRules = {
   keywords: string;
 };
 
-const initialForm: TargetRules = {
+const initialForm: TargetRulesFormState = {
+  businessBrief: "",
   locations: "",
   companyTypes: "",
   projectTypes: "",
@@ -20,35 +22,94 @@ const initialForm: TargetRules = {
   keywords: "",
 };
 
+const CHIP_SUGGESTIONS: Record<
+  Exclude<keyof TargetRulesFormState, "businessBrief">,
+  string[]
+> = {
+  companyTypes: [
+    "Real Estate Developers",
+    "Luxury Hotel Chains",
+    "Hospital & Healthcare Groups",
+    "EPC & Turnkey Contractors",
+    "Architecture & Interior Firms",
+    "Corporate IT Parks",
+    "Industrial & Logistics Parks",
+  ],
+  projectTypes: [
+    "Hospitality / Hotels",
+    "Healthcare / Hospitals",
+    "Commercial / Office Towers",
+    "Residential Townships",
+    "Industrial / Manufacturing",
+    "Data Centers",
+    "Airports & Infrastructure",
+  ],
+  locations: [
+    "Bengaluru",
+    "Mumbai",
+    "Delhi NCR",
+    "Hyderabad",
+    "Pune",
+    "Chennai",
+    "Ahmedabad",
+    "Goa",
+    "Dubai",
+  ],
+  targetRoles: [
+    "Head of Procurement",
+    "VP Projects",
+    "Chief Architect",
+    "Purchase Manager",
+    "Project Director",
+    "MEP / Civil Head",
+    "Managing Director",
+  ],
+  keywords: [
+    "New Construction",
+    "Flooring Package",
+    "Interior Fit-Out",
+    "Tender Invited",
+    "Capex Expansion",
+    "Bulk Supply",
+    "Vendor Empanelment",
+  ],
+};
+
 const fields: {
-  key: keyof TargetRules;
+  key: Exclude<keyof TargetRulesFormState, "businessBrief">;
   label: string;
+  hint: string;
   placeholder: string;
 }[] = [
   {
-    key: "locations",
-    label: "Target locations",
-    placeholder: "Bengaluru, Mumbai, Delhi, Hyderabad",
-  },
-  {
     key: "companyTypes",
-    label: "Company types",
-    placeholder: "Developers, EPC Contractors, Architects, Hotel Chains",
+    label: "Exact Types of Clients / Companies You Need",
+    hint: "Who are your ideal B2B accounts?",
+    placeholder: "Real Estate Developers, Luxury Hotel Chains, EPC Contractors",
   },
   {
     key: "projectTypes",
-    label: "Project types",
-    placeholder: "Hospitality, Commercial, Residential, Healthcare",
+    label: "Target Project Types",
+    hint: "Which upcoming builds should Firecrawl hunt for?",
+    placeholder: "Hospitality / Hotels, Healthcare / Hospitals, Commercial Towers",
+  },
+  {
+    key: "locations",
+    label: "Target Cities & Regions",
+    hint: "Where can your team deliver or service projects?",
+    placeholder: "Bengaluru, Mumbai, Delhi NCR, Hyderabad",
   },
   {
     key: "targetRoles",
-    label: "Decision-maker roles",
-    placeholder: "Procurement Head, VP Projects, Lead Architect",
+    label: "Decision-Maker Roles",
+    hint: "Who approves specifications, vendors, or purchase orders?",
+    placeholder: "Head of Procurement, VP Projects, Chief Architect",
   },
   {
     key: "keywords",
-    label: "Opportunity keywords",
-    placeholder: "Flooring, Interiors, New Construction, Capex Expansion",
+    label: "Exact Buying Signals & Opportunity Keywords",
+    hint: "Terms in articles or tenders that indicate a strong buying fit.",
+    placeholder: "Flooring Package, Tender Invited, Capex Expansion, Bulk Supply",
   },
 ];
 
@@ -63,11 +124,21 @@ function toList(value: string): string[] {
   ];
 }
 
+function toggleChip(current: string, chip: string): string {
+  const list = toList(current);
+  const exists = list.some((i) => i.toLowerCase() === chip.toLowerCase());
+  return (
+    exists
+      ? list.filter((i) => i.toLowerCase() !== chip.toLowerCase())
+      : [...list, chip]
+  ).join(", ");
+}
+
 export default function TargetPreferencesForm() {
   const { businessId } = useParams<{ businessId: string }>();
   const router = useRouter();
 
-  const [form, setForm] = useState<TargetRules>(initialForm);
+  const [form, setForm] = useState<TargetRulesFormState>(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [savedNotice, setSavedNotice] = useState("");
@@ -77,9 +148,6 @@ export default function TargetPreferencesForm() {
     let active = true;
 
     async function loadRules() {
-      setLoading(true);
-      setError("");
-
       try {
         const response = await fetch(
           `/api/businesses/${businessId}/target-rules`,
@@ -87,19 +155,21 @@ export default function TargetPreferencesForm() {
         );
 
         if (!response.ok) {
-          throw new Error("Could not load target preferences.");
+          throw new Error("Could not load client ICP requirements.");
         }
 
         const data = await response.json();
         const rules = data.targetRules;
+        const biz = data.business;
 
-        if (active && rules) {
+        if (active) {
           setForm({
-            locations: (rules.locations || []).join(", "),
-            companyTypes: (rules.companyTypes || []).join(", "),
-            projectTypes: (rules.projectTypes || []).join(", "),
-            targetRoles: (rules.targetRoles || []).join(", "),
-            keywords: (rules.keywords || []).join(", "),
+            businessBrief: biz?.description || "",
+            locations: (rules?.locations || []).join(", "),
+            companyTypes: (rules?.companyTypes || []).join(", "),
+            projectTypes: (rules?.projectTypes || []).join(", "),
+            targetRoles: (rules?.targetRoles || []).join(", "),
+            keywords: (rules?.keywords || []).join(", "),
           });
         }
       } catch (err) {
@@ -119,7 +189,7 @@ export default function TargetPreferencesForm() {
     };
   }, [businessId]);
 
-  function update(field: keyof TargetRules, value: string) {
+  function update(field: keyof TargetRulesFormState, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
   }
 
@@ -136,6 +206,7 @@ export default function TargetPreferencesForm() {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
+            businessBrief: form.businessBrief,
             locations: toList(form.locations),
             companyTypes: toList(form.companyTypes),
             projectTypes: toList(form.projectTypes),
@@ -147,10 +218,12 @@ export default function TargetPreferencesForm() {
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(data.error || "Failed to save target preferences.");
+        throw new Error(data.error || "Failed to save client ICP.");
       }
 
-      setSavedNotice("Target preferences saved.");
+      setSavedNotice(
+        "Client ICP & exact requirements saved! Your next Firecrawl discovery and match run will use these immediately."
+      );
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -160,45 +233,103 @@ export default function TargetPreferencesForm() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
-        title="Target Customer & Project Rules"
-        subtitle="Guide automated web discovery and opportunity relevance scoring."
+        title="Ideal Client Profile & Exact Requirements"
+        subtitle="Tell BuildLead AI in detail what kind of clients, project types, cities, decision-makers, and deal signals you want us to hunt for."
       />
 
-      <main className="mx-auto max-w-2xl px-5 py-8 sm:px-8">
+      <main className="mx-auto max-w-3xl px-5 py-8 sm:px-8">
         {loading ? (
-          <p className="py-12 text-center text-sm text-slate-500">
-            Loading preferences...
+          <p className="py-12 text-center text-sm text-slate-400">
+            Loading client requirements...
           </p>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+            className="card-elevated space-y-6 rounded-3xl p-6 sm:p-8"
           >
-            {fields.map((field) => (
-              <label key={field.key} className="block">
-                <span className="block text-sm font-semibold text-slate-800">
-                  {field.label}
+            {/* Plain-English Exact Requirement Brief */}
+            <div className="rounded-2xl border border-blue-500/25 bg-blue-500/5 p-5">
+              <label className="block">
+                <span className="text-sm font-bold text-white">
+                  What You Exactly Want (Business Brief, Deal Size &amp; Ideal Client Goal)
+                </span>
+                <span className="mt-0.5 block text-xs text-slate-400">
+                  Used directly by Gemini AI during discovery filtering, lead
+                  qualification, and outreach email drafting.
                 </span>
                 <textarea
-                  rows={2}
-                  value={form[field.key]}
-                  onChange={(event) => update(field.key, event.target.value)}
-                  placeholder={field.placeholder}
-                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+                  rows={4}
+                  value={form.businessBrief}
+                  onChange={(e) => update("businessBrief", e.target.value)}
+                  placeholder="Describe your exact ideal clients, minimum order / project budget, preferred construction stages, and anything to exclude..."
+                  className="input-dark mt-3 w-full rounded-xl px-4 py-3 text-sm leading-6"
                 />
-                <span className="mt-1 block text-xs text-slate-400">
-                  Separate multiple entries with commas.
-                </span>
               </label>
-            ))}
+            </div>
+
+            {fields.map((field) => {
+              const selectedList = toList(form[field.key]);
+              return (
+                <div
+                  key={field.key}
+                  className="rounded-2xl border border-slate-800 bg-slate-950/60 p-5"
+                >
+                  <label className="block">
+                    <span className="text-sm font-bold text-white">
+                      {field.label}
+                    </span>
+                    <span className="mt-0.5 block text-xs text-slate-400">
+                      {field.hint} Separate multiple entries with commas.
+                    </span>
+                    <textarea
+                      rows={2}
+                      value={form[field.key]}
+                      onChange={(event) =>
+                        update(field.key, event.target.value)
+                      }
+                      placeholder={field.placeholder}
+                      className="input-dark mt-2.5 w-full rounded-xl px-4 py-2.5 text-sm"
+                    />
+                  </label>
+
+                  <div className="mt-3 flex flex-wrap gap-1.5">
+                    {CHIP_SUGGESTIONS[field.key].map((chip) => {
+                      const active = selectedList.some(
+                        (s) => s.toLowerCase() === chip.toLowerCase()
+                      );
+                      return (
+                        <button
+                          key={chip}
+                          type="button"
+                          onClick={() =>
+                            update(
+                              field.key,
+                              toggleChip(form[field.key], chip)
+                            )
+                          }
+                          className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
+                            active
+                              ? "border-blue-500 bg-blue-500/20 text-blue-200"
+                              : "border-slate-700 bg-slate-900 text-slate-400 hover:border-slate-500 hover:text-white"
+                          }`}
+                        >
+                          {active ? "✓ " : "+ "}
+                          {chip}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            })}
 
             {savedNotice && (
               <p
                 role="status"
-                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+                className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300"
               >
                 {savedNotice}
               </p>
@@ -207,7 +338,7 @@ export default function TargetPreferencesForm() {
             {error && (
               <p
                 role="alert"
-                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+                className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
               >
                 {error}
               </p>
@@ -216,9 +347,9 @@ export default function TargetPreferencesForm() {
             <button
               type="submit"
               disabled={saving}
-              className="w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+              className="w-full rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 px-5 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-50"
             >
-              {saving ? "Saving..." : "Save target preferences"}
+              {saving ? "Saving Client ICP..." : "Save Detailed Client ICP"}
             </button>
           </form>
         )}

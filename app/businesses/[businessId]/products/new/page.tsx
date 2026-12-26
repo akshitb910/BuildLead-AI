@@ -99,7 +99,7 @@ export default function AddProductPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Add a Product"
@@ -107,7 +107,7 @@ export default function AddProductPage() {
         action={
           <Link
             href={`/businesses/${businessId}/products`}
-            className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+            className="rounded-xl border border-slate-700/80 bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
           >
             ← All products
           </Link>
@@ -117,12 +117,12 @@ export default function AddProductPage() {
       <main className="mx-auto max-w-2xl px-5 py-8 sm:px-8">
         <form
           onSubmit={handleSubmit}
-          className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
+          className="card-elevated space-y-6 rounded-2xl p-6 sm:p-8"
         >
           <div>
             <label
               htmlFor="product-name"
-              className="block text-sm font-semibold text-slate-800"
+              className="block text-sm font-semibold text-slate-200"
             >
               Product name *
             </label>
@@ -133,14 +133,14 @@ export default function AddProductPage() {
               value={form.name}
               onChange={(e) => update("name", e.target.value)}
               placeholder="Porcelain Tiles"
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
             />
           </div>
 
           <div>
             <label
               htmlFor="product-category"
-              className="block text-sm font-semibold text-slate-800"
+              className="block text-sm font-semibold text-slate-200"
             >
               Category
             </label>
@@ -150,14 +150,14 @@ export default function AddProductPage() {
               value={form.category}
               onChange={(e) => update("category", e.target.value)}
               placeholder="Building Materials"
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
             />
           </div>
 
           <div>
             <label
               htmlFor="product-description"
-              className="block text-sm font-semibold text-slate-800"
+              className="block text-sm font-semibold text-slate-200"
             >
               Description
             </label>
@@ -168,18 +168,18 @@ export default function AddProductPage() {
               value={form.description}
               onChange={(e) => update("description", e.target.value)}
               placeholder="Premium porcelain tiles for commercial and residential construction projects..."
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
             />
           </div>
 
           {/* Applications */}
-          <div className="rounded-xl border border-slate-100 bg-slate-50/70 p-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4">
             <label
               htmlFor="product-applications"
-              className="block text-sm font-semibold text-slate-800"
+              className="block text-sm font-semibold text-slate-200"
             >
               Applications{" "}
-              <span className="font-normal text-slate-500">
+              <span className="font-normal text-slate-400">
                 (WHERE or HOW the product is used)
               </span>
             </label>
@@ -189,7 +189,7 @@ export default function AddProductPage() {
               value={form.applications}
               onChange={(e) => update("applications", e.target.value)}
               placeholder="Flooring, Commercial Interiors, Residential Flooring"
-              className="mt-2 w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm focus:border-blue-500 focus:outline-none"
+              className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
             />
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {SUGGESTED_APPLICATIONS.map((chip) => (
@@ -197,7 +197,7 @@ export default function AddProductPage() {
                   key={chip}
                   type="button"
                   onClick={() => appendChip("applications", chip)}
-                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 hover:border-blue-300 hover:text-blue-700"
+                  className="rounded-lg border border-slate-700 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-300 transition hover:border-blue-500/50 hover:text-blue-300"
                 >
                   + {chip}
                 </button>
@@ -206,13 +206,13 @@ export default function AddProductPage() {
           </div>
 
           {/* Customer Segments */}
-          <div className="rounded-xl border border-violet-100 bg-violet-50/40 p-4">
+          <div className="rounded-xl border border-violet-500/25 bg-violet-500/10 p-4">
             <label
               htmlFor="product-customer-segments"
-              className="block text-sm font-semibold text-slate-800"
+              className="block text-sm font-semibold text-violet-200"
             >
               Customer Segments{" "}
-              <span className="font-normal text-slate-500">
+              <span className="font-normal text-violet-300/80">
                 (WHO buys or specifies this product)
               </span>
             </label>
@@ -222,7 +222,7 @@ export default function AddProductPage() {
               value={form.customerSegments}
               onChange={(e) => update("customerSegments", e.target.value)}
               placeholder="Hotels, Builders, Hospitals, Real Estate Developers"
-              className="mt-2 w-full rounded-xl border border-violet-200 bg-white px-4 py-2.5 text-sm focus:border-violet-500 focus:outline-none"
+              className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
             />
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {SUGGESTED_SEGMENTS.map((chip) => (
@@ -230,7 +230,7 @@ export default function AddProductPage() {
                   key={chip}
                   type="button"
                   onClick={() => appendChip("customerSegments", chip)}
-                  className="rounded-lg border border-violet-200 bg-white px-2.5 py-1 text-xs font-medium text-violet-700 hover:bg-violet-100"
+                  className="rounded-lg border border-violet-500/30 bg-violet-500/15 px-2.5 py-1 text-xs font-medium text-violet-300 transition hover:bg-violet-500/25"
                 >
                   + {chip}
                 </button>
@@ -241,7 +241,7 @@ export default function AddProductPage() {
           {error && (
             <p
               role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
             >
               {error}
             </p>
@@ -251,13 +251,13 @@ export default function AddProductPage() {
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+              className="flex-1 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
             >
               {loading ? "Saving product..." : "Save product"}
             </button>
             <Link
               href={`/businesses/${businessId}/products`}
-              className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50"
+              className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-5 py-3 text-sm font-medium text-slate-300 transition hover:bg-slate-700/80"
             >
               Cancel
             </Link>

@@ -182,7 +182,7 @@ export default function CampaignsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Outreach Campaigns"
@@ -193,13 +193,13 @@ export default function CampaignsPage() {
         {notice && (
           <div
             role="status"
-            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+            className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-medium text-emerald-300"
           >
             {notice}
           </div>
         )}
         {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
             {error}
           </div>
         )}
@@ -207,9 +207,9 @@ export default function CampaignsPage() {
         {/* Create Campaign Card */}
         <form
           onSubmit={handleCreate}
-          className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+          className="card-elevated rounded-2xl p-6"
         >
-          <h2 className="text-base font-bold text-slate-900">
+          <h2 className="text-base font-bold text-white">
             Create New Outreach Campaign
           </h2>
           <div className="mt-4 flex flex-col gap-3 sm:flex-row">
@@ -218,12 +218,12 @@ export default function CampaignsPage() {
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="e.g., Q1 2027 Luxury Hotel Projects — Bengaluru"
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="input-dark flex-1 rounded-xl px-4 py-2.5 text-sm"
             />
             <button
               type="submit"
               disabled={creating}
-              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
             >
               {creating ? "Creating..." : "Create Campaign"}
             </button>
@@ -231,7 +231,7 @@ export default function CampaignsPage() {
 
           {opportunities.length > 0 && (
             <div className="mt-4">
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs font-semibold text-slate-400">
                 Attach opportunities ({selectedOppIds.length} selected):
               </p>
               <div className="mt-2 flex max-h-40 flex-wrap gap-2 overflow-y-auto">
@@ -244,8 +244,8 @@ export default function CampaignsPage() {
                       onClick={() => toggleOpp(opp.id)}
                       className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
                         active
-                          ? "border-blue-500 bg-blue-50 text-blue-700"
-                          : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                          ? "border-blue-500/60 bg-blue-500/20 text-blue-200"
+                          : "border-slate-700/80 bg-slate-800/70 text-slate-300 hover:border-slate-600 hover:text-white"
                       }`}
                     >
                       {opp.projectName}
@@ -262,15 +262,15 @@ export default function CampaignsPage() {
 
         {/* Campaign List */}
         {loading ? (
-          <p className="py-12 text-center text-sm text-slate-500">
+          <p className="py-12 text-center text-sm text-slate-400">
             Loading campaigns...
           </p>
         ) : campaigns.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <h3 className="text-lg font-bold text-slate-900">
+          <div className="card-elevated rounded-2xl border-dashed border-slate-700 p-12 text-center">
+            <h3 className="text-lg font-bold text-white">
               No outreach campaigns yet
             </h3>
-            <p className="mt-1 text-sm text-slate-500">
+            <p className="mt-1 text-sm text-slate-400">
               Create your first campaign above to organize leads and draft
               tailored emails.
             </p>
@@ -282,11 +282,11 @@ export default function CampaignsPage() {
               return (
                 <article
                   key={camp.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                  className="card-elevated rounded-2xl p-6"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <h3 className="text-lg font-bold text-slate-900">
+                      <h3 className="text-lg font-bold text-white">
                         {camp.name}
                       </h3>
                       <p className="mt-0.5 text-xs text-slate-400">
@@ -300,7 +300,7 @@ export default function CampaignsPage() {
                         onChange={(e) =>
                           updateCampaignStatus(camp.id, e.target.value)
                         }
-                        className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold"
+                        className="input-dark rounded-lg px-2.5 py-1 text-xs font-semibold"
                       >
                         <option value="DRAFT">DRAFT</option>
                         <option value="ACTIVE">ACTIVE</option>
@@ -310,31 +310,31 @@ export default function CampaignsPage() {
                       <button
                         type="button"
                         onClick={() => deleteCampaign(camp.id, camp.name)}
-                        className="rounded-lg border border-red-200 px-2.5 py-1 text-xs text-red-600 hover:bg-red-50"
+                        className="rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs text-red-300 transition hover:bg-red-500/20"
                       >
                         Delete
                       </button>
                     </div>
                   </div>
 
-                  <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl bg-slate-50 p-3 text-center">
+                  <div className="mt-4 grid grid-cols-3 gap-3 rounded-xl border border-slate-800 bg-slate-900/70 p-3 text-center">
                     <div>
-                      <p className="text-xl font-bold text-slate-900">
+                      <p className="text-xl font-bold text-white">
                         {camp.leadCount}
                       </p>
-                      <p className="text-[11px] text-slate-500">Leads</p>
+                      <p className="text-[11px] text-slate-400">Leads</p>
                     </div>
                     <div>
-                      <p className="text-xl font-bold text-amber-600">
+                      <p className="text-xl font-bold text-amber-400">
                         {camp.draftCount}
                       </p>
-                      <p className="text-[11px] text-slate-500">Drafts</p>
+                      <p className="text-[11px] text-slate-400">Drafts</p>
                     </div>
                     <div>
-                      <p className="text-xl font-bold text-emerald-600">
+                      <p className="text-xl font-bold text-emerald-400">
                         {camp.sentCount}
                       </p>
-                      <p className="text-[11px] text-slate-500">Sent</p>
+                      <p className="text-[11px] text-slate-400">Sent</p>
                     </div>
                   </div>
 
@@ -344,7 +344,7 @@ export default function CampaignsPage() {
                         type="button"
                         onClick={() => handleGenerateBulkDrafts(camp.id)}
                         disabled={generatingCampaignId === camp.id}
-                        className="w-full rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+                        className="w-full rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-violet-600/25 transition hover:from-violet-500 hover:to-fuchsia-500 disabled:opacity-50"
                       >
                         {generatingCampaignId === camp.id
                           ? "Generating AI drafts..."
@@ -354,7 +354,7 @@ export default function CampaignsPage() {
                   )}
 
                   {campLeads.length > 0 && (
-                    <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">
+                    <div className="mt-4 space-y-2 border-t border-slate-800 pt-4">
                       {campLeads.map((lead) => (
                         <div
                           key={lead.id}
@@ -362,11 +362,11 @@ export default function CampaignsPage() {
                         >
                           <Link
                             href={`/businesses/${businessId}/opportunities/${lead.opportunityId}`}
-                            className="truncate font-semibold text-blue-600 hover:underline"
+                            className="truncate font-semibold text-blue-400 hover:text-blue-300 hover:underline"
                           >
                             {lead.projectName}
                           </Link>
-                          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                          <span className="shrink-0 rounded-full border border-slate-700 bg-slate-800 px-2 py-0.5 text-[10px] font-semibold text-slate-300">
                             {lead.status}
                           </span>
                         </div>

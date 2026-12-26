@@ -124,4 +124,20 @@ describe("buildDiscoveryQueries", () => {
 
     expect(queries).toEqual(["new 5-star hotel projects Goa 2027"]);
   });
+
+  it("incorporates Client ICP companyTypes into generated queries", () => {
+    const queries = buildDiscoveryQueries(
+      { name: "Apex Systems", industry: "HVAC", location: "Hyderabad" },
+      [],
+      {
+        locations: ["Hyderabad"],
+        companyTypes: ["Hospital Chains", "EPC Contractors"],
+        projectTypes: ["Hospitals"],
+        keywords: ["Chillers"],
+      }
+    );
+
+    expect(queries.some((q) => q.includes("Hospital Chains"))).toBe(true);
+    expect(queries[0]).toContain("Hyderabad");
+  });
 });

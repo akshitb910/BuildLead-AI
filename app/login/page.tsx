@@ -21,20 +21,20 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="grid min-h-screen bg-[#f8fafc] text-slate-900 lg:grid-cols-2">
+    <main className="grid min-h-screen bg-[#080d18] text-slate-100 lg:grid-cols-2">
       {/* LEFT BRAND SHOWCASE */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 p-12 text-white lg:flex">
+      <div className="bg-grid-subtle relative hidden flex-col justify-between overflow-hidden border-r border-slate-800/80 bg-gradient-to-br from-[#0b1326] via-[#090f1d] to-[#0f172a] p-12 text-white lg:flex">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-blue-500/20 blur-3xl"
+          className="animate-pulse-glow pointer-events-none absolute -right-24 -top-24 h-96 w-96 rounded-full bg-blue-500/20 blur-3xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-indigo-500/20 blur-3xl"
+          className="animate-float-slow pointer-events-none absolute -bottom-24 -left-24 h-96 w-96 rounded-full bg-indigo-500/20 blur-3xl"
         />
 
         <Link href="/" className="relative flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-500 text-white shadow-lg shadow-blue-500/30">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-lg shadow-blue-500/30">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -48,35 +48,34 @@ export default async function LoginPage() {
               />
             </svg>
           </span>
-          <span className="text-xl font-bold tracking-tight">
-            BuildLead <span className="text-blue-400">AI</span>
+          <span className="text-xl font-extrabold tracking-tight">
+            BuildLead <span className="text-cyan-300">AI</span>
           </span>
         </Link>
 
         <div className="relative max-w-lg space-y-6">
-          <span className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3.5 py-1 text-xs font-semibold text-blue-300">
+          <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold text-blue-300">
             Firecrawl v2 + Gemini AI Intelligence
           </span>
           <h2 className="text-4xl font-extrabold leading-tight tracking-tight">
             Spot upcoming projects before your competitors even hear about them.
           </h2>
           <p className="text-sm leading-6 text-slate-300">
-            Discover real construction, hospitality, healthcare, and industrial
-            projects across the web, score them against your exact products and
-            customer segments, find published contacts, and launch personalized
-            outreach.
+            Tell BuildLead AI exactly what you sell and what kind of clients you
+            want. We scan the web, filter out noise, score every opportunity,
+            find official contacts, and draft personalized outreach.
           </p>
 
           <div className="grid grid-cols-2 gap-3 pt-2">
             {[
-              ["Precision Matching", "Applications + Customer Segments"],
+              ["Detailed Client ICP", "Exact buyers, budgets & cities"],
               ["AI Lead Briefs", "Budgets, Timelines & Materials"],
               ["Contact Finder", "Official Company Pages & Emails"],
               ["Safe Outreach", "Editable Drafts · Human Approved"],
             ].map(([title, sub]) => (
               <div
                 key={title}
-                className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur"
+                className="rounded-2xl border border-slate-700/60 bg-slate-900/60 p-4 backdrop-blur"
               >
                 <p className="text-xs font-bold text-white">{title}</p>
                 <p className="mt-1 text-[11px] text-slate-400">{sub}</p>
@@ -85,7 +84,7 @@ export default async function LoginPage() {
           </div>
         </div>
 
-        <p className="relative text-xs text-slate-400">
+        <p className="relative text-xs text-slate-500">
           BuildLead AI · Enterprise B2B Sales Intelligence
         </p>
       </div>
@@ -93,7 +92,7 @@ export default async function LoginPage() {
       {/* RIGHT SIGN-IN PANEL */}
       <div className="flex flex-col items-center justify-center px-6 py-12">
         <Link href="/" className="mb-8 flex items-center gap-2.5 lg:hidden">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -107,21 +106,21 @@ export default async function LoginPage() {
               />
             </svg>
           </span>
-          <span className="text-xl font-bold tracking-tight text-slate-900">
-            BuildLead <span className="text-blue-600">AI</span>
+          <span className="text-xl font-extrabold tracking-tight text-white">
+            BuildLead <span className="text-cyan-300">AI</span>
           </span>
         </Link>
 
-        <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60 sm:p-10">
-          <p className="text-xs font-bold uppercase tracking-wider text-blue-600">
+        <div className="card-elevated w-full max-w-md rounded-3xl p-8 sm:p-10">
+          <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
             Workspace Sign In
           </p>
-          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900">
+          <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-white">
             Sign in to BuildLead AI
           </h1>
-          <p className="mt-2 text-sm leading-6 text-slate-500">
-            Continue with your Google account to access your pipeline,
-            discovery engine, and AI email studio.
+          <p className="mt-2 text-sm leading-6 text-slate-400">
+            Continue with Google to configure your ideal clients, discover
+            projects, and launch AI outreach.
           </p>
 
           <form
@@ -135,7 +134,7 @@ export default async function LoginPage() {
           >
             <button
               type="submit"
-              className="flex w-full items-center justify-center gap-3 rounded-xl bg-slate-900 px-6 py-3.5 text-sm font-semibold text-white shadow-md shadow-slate-900/10 transition hover:bg-slate-800"
+              className="flex w-full items-center justify-center gap-3 rounded-xl bg-white px-6 py-3.5 text-sm font-semibold text-slate-900 shadow-lg shadow-white/10 transition hover:bg-slate-100"
             >
               <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
                 <path
@@ -159,7 +158,7 @@ export default async function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-6 space-y-2 border-t border-slate-100 pt-5 text-xs text-slate-500">
+          <div className="mt-6 space-y-2 border-t border-slate-800 pt-5 text-xs text-slate-400">
             <p>✓ Free starter tier included — no credit card required</p>
             <p>✓ Isolated multi-tenant workspace for your businesses</p>
           </div>
@@ -167,7 +166,7 @@ export default async function LoginPage() {
 
         <Link
           href="/"
-          className="mt-6 text-xs font-semibold text-slate-500 hover:text-slate-900"
+          className="mt-6 text-xs font-semibold text-slate-400 hover:text-white"
         >
           ← Back to homepage
         </Link>

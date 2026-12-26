@@ -142,7 +142,7 @@ export default function ProductsPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+    <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Products & Customer Segments"
@@ -150,7 +150,7 @@ export default function ProductsPage() {
         action={
           <Link
             href={`/businesses/${businessId}/products/new`}
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+            className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
           >
             + Add Product
           </Link>
@@ -161,28 +161,28 @@ export default function ProductsPage() {
         {error && (
           <div
             role="alert"
-            className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
           >
             {error}
           </div>
         )}
 
         {loading ? (
-          <p className="py-12 text-center text-sm text-slate-500">
+          <p className="py-12 text-center text-sm text-slate-400">
             Loading products...
           </p>
         ) : products.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-            <h2 className="text-lg font-bold text-slate-900">
+          <div className="card-elevated rounded-2xl border-dashed border-slate-700 p-12 text-center">
+            <h2 className="text-lg font-bold text-white">
               No products added yet
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
+            <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
               Add your first product with its applications and target customer
               segments to unlock product-to-project matching.
             </p>
             <Link
               href={`/businesses/${businessId}/products/new`}
-              className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+              className="mt-6 inline-block rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
             >
               + Add Your First Product
             </Link>
@@ -195,7 +195,7 @@ export default function ProductsPage() {
               return (
                 <article
                   key={product.id}
-                  className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                  className="card-elevated rounded-2xl p-6"
                 >
                   {isEditing ? (
                     <div className="space-y-4">
@@ -205,7 +205,7 @@ export default function ProductsPage() {
                           setEditForm((f) => ({ ...f, name: e.target.value }))
                         }
                         placeholder="Product name"
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-semibold"
+                        className="input-dark w-full rounded-xl px-3.5 py-2 text-sm font-semibold"
                       />
                       <input
                         value={editForm.category}
@@ -216,7 +216,7 @@ export default function ProductsPage() {
                           }))
                         }
                         placeholder="Category"
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+                        className="input-dark w-full rounded-xl px-3.5 py-2 text-sm"
                       />
                       <textarea
                         rows={2}
@@ -228,10 +228,10 @@ export default function ProductsPage() {
                           }))
                         }
                         placeholder="Description"
-                        className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+                        className="input-dark w-full rounded-xl px-3.5 py-2 text-sm"
                       />
                       <div>
-                        <label className="text-xs font-semibold text-slate-600">
+                        <label className="text-xs font-semibold text-slate-300">
                           Applications (comma-separated)
                         </label>
                         <input
@@ -242,11 +242,11 @@ export default function ProductsPage() {
                               applications: e.target.value,
                             }))
                           }
-                          className="mt-1 w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm"
+                          className="input-dark mt-1 w-full rounded-xl px-3.5 py-2 text-sm"
                         />
                       </div>
                       <div>
-                        <label className="text-xs font-semibold text-violet-700">
+                        <label className="text-xs font-semibold text-violet-300">
                           Customer Segments (comma-separated)
                         </label>
                         <input
@@ -257,7 +257,7 @@ export default function ProductsPage() {
                               customerSegments: e.target.value,
                             }))
                           }
-                          className="mt-1 w-full rounded-xl border border-violet-200 px-3.5 py-2 text-sm"
+                          className="input-dark mt-1 w-full rounded-xl px-3.5 py-2 text-sm"
                         />
                       </div>
                       <div className="flex gap-2">
@@ -265,14 +265,14 @@ export default function ProductsPage() {
                           type="button"
                           onClick={() => saveEdit(product.id)}
                           disabled={saving}
-                          className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                          className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
                         >
                           {saving ? "Saving..." : "Save changes"}
                         </button>
                         <button
                           type="button"
                           onClick={() => setEditingId(null)}
-                          className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                          className="rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-medium text-slate-300 transition hover:bg-slate-700"
                         >
                           Cancel
                         </button>
@@ -282,11 +282,11 @@ export default function ProductsPage() {
                     <>
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <h2 className="text-lg font-bold text-slate-900">
+                          <h2 className="text-lg font-bold text-white">
                             {product.name}
                           </h2>
                           {product.category && (
-                            <p className="mt-0.5 text-xs font-medium text-blue-600">
+                            <p className="mt-0.5 text-xs font-medium text-blue-400">
                               {product.category}
                             </p>
                           )}
@@ -295,7 +295,7 @@ export default function ProductsPage() {
                           <button
                             type="button"
                             onClick={() => startEdit(product)}
-                            className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+                            className="rounded-lg border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:bg-slate-700"
                           >
                             Edit
                           </button>
@@ -304,7 +304,7 @@ export default function ProductsPage() {
                             onClick={() =>
                               handleDelete(product.id, product.name)
                             }
-                            className="rounded-lg border border-red-200 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-50"
+                            className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300 transition hover:bg-red-500/20"
                           >
                             Delete
                           </button>
@@ -312,12 +312,12 @@ export default function ProductsPage() {
                       </div>
 
                       {product.description && (
-                        <p className="mt-3 text-sm text-slate-600">
+                        <p className="mt-3 text-sm text-slate-300">
                           {product.description}
                         </p>
                       )}
 
-                      <div className="mt-5 grid gap-4 border-t border-slate-100 pt-4 sm:grid-cols-2">
+                      <div className="mt-5 grid gap-4 border-t border-slate-800 pt-4 sm:grid-cols-2">
                         <div>
                           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                             Applications
@@ -327,13 +327,13 @@ export default function ProductsPage() {
                               product.applications.map((app) => (
                                 <span
                                   key={app}
-                                  className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                                  className="rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200"
                                 >
                                   {app}
                                 </span>
                               ))
                             ) : (
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs text-slate-500">
                                 None configured
                               </span>
                             )}
@@ -341,7 +341,7 @@ export default function ProductsPage() {
                         </div>
 
                         <div>
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-violet-500">
+                          <p className="text-[11px] font-bold uppercase tracking-wider text-violet-400">
                             Customer Segments
                           </p>
                           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -349,13 +349,13 @@ export default function ProductsPage() {
                               product.customerSegments.map((seg) => (
                                 <span
                                   key={seg}
-                                  className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700"
+                                  className="rounded-lg border border-violet-500/30 bg-violet-500/15 px-2.5 py-1 text-xs font-medium text-violet-300"
                                 >
                                   {seg}
                                 </span>
                               ))
                             ) : (
-                              <span className="text-xs text-slate-400">
+                              <span className="text-xs text-slate-500">
                                 None configured
                               </span>
                             )}

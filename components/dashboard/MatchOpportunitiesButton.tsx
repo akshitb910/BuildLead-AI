@@ -41,9 +41,7 @@ export default function MatchOpportunitiesButton({
       router.refresh();
       onCompleted?.();
     } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Something went wrong"
-      );
+      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setLoading(false);
     }
@@ -55,7 +53,7 @@ export default function MatchOpportunitiesButton({
         type="button"
         onClick={handleMatch}
         disabled={loading}
-        className="rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
+        className="rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-600/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
       >
         {loading ? "Matching..." : "Match opportunities"}
       </button>
@@ -63,7 +61,7 @@ export default function MatchOpportunitiesButton({
       {message && (
         <p
           role="status"
-          className="mt-2 rounded-lg bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700"
+          className="mt-2 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-medium text-emerald-300"
         >
           {message}
         </p>
@@ -72,7 +70,7 @@ export default function MatchOpportunitiesButton({
       {error && (
         <p
           role="alert"
-          className="mt-2 rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-700"
+          className="mt-2 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-1.5 text-xs font-medium text-red-300"
         >
           {error}
         </p>

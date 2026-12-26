@@ -1,7 +1,7 @@
-import { auth } from "@/auth";
-import { getUserByEmail } from "@/src/lib/auth/sync-user";
-import { pool } from "@/src/lib/db/pool";
 import { NextResponse } from "next/server";
+import { recordAuditLog } from "@/src/lib/audit/log";
+import { requireOwnedBusiness } from "@/src/lib/auth/require-business";
+import { pool } from "@/src/lib/db/pool";
 
 type RouteContext = {
   params: Promise<{ businessId: string }>;
@@ -23,54 +23,15 @@ const fields: (keyof TargetRules)[] = [
   "keywords",
 ];
 
-async function getOwnedBusiness(
-  businessId: string
-) {
-  const session = await auth();
-
-  if (!session?.user?.email) {
-    return { error: "Unauthorized", status: 401 } as const;
-  }
-
-  const user = await getUserByEmail(session.user.email);
-
-  if (!user) {
-    return { error: "User account not found", status: 403 } as const;
-  }
-
-  const id = Number(businessId);
-
-  if (!Number.isSafeInteger(id) || id <= 0) {
-    return { error: "Invalid business ID", status: 400 } as const;
-  }
-
-  const result = await pool.query(
-    `
-    SELECT "id"
-    FROM "business"
-    WHERE "id" = $1 AND "userId" = $2
-    LIMIT 1
-    `,
-    [id, user.id]
-  );
-
-  if (result.rowCount === 0) {
-    return { error: "Business not found", status: 404 } as const;
-  }
-
-  return { id } as const;
-}
-
-// Retrieve the business's existing targeting profile.
+// Retrieve the business's targeting profile AND detailed business brief.
 export async function GET(
   _request: Request,
   { params }: RouteContext
 ) {
   try {
     const { businessId } = await params;
-    const access = await getOwnedBusiness(businessId);
-
-    if ("error" in access) {
+    const access = await requireOwnedBusiness(businessId);
+    if (!access.ok) {
       return NextResponse.json(
         { error: access.error },
         { status: access.status }
@@ -84,15 +45,22 @@ export async function GET(
       WHERE "businessId" = $1
       LIMIT 1
       `,
-      [access.id]
+      [access.business.id]
     );
 
     return NextResponse.json({
+      business: {
+        id: access.business.id,
+        name: access.business.name,
+        industry: access.business.industry,
+        location: access.business.location,
+        website: access.business.website,
+        description: access.business.description,
+      },
       targetRules: result.rows[0] ?? null,
     });
   } catch (error) {
     console.error("Failed to load target rules:", error);
-
     return NextResponse.json(
       { error: "Failed to load target rules" },
       { status: 500 }
@@ -100,16 +68,15 @@ export async function GET(
   }
 }
 
-// Create or update the targeting profile.
+// Create or update the targeting profile AND optionally update the business requirement brief.
 export async function PUT(
   request: Request,
   { params }: RouteContext
 ) {
   try {
     const { businessId } = await params;
-    const access = await getOwnedBusiness(businessId);
-
-    if ("error" in access) {
+    const access = await requireOwnedBusiness(businessId);
+    if (!access.ok) {
       return NextResponse.json(
         { error: access.error },
         { status: access.status }
@@ -117,21 +84,13 @@ export async function PUT(
     }
 
     let body: unknown;
-
     try {
       body = await request.json();
     } catch {
-      return NextResponse.json(
-        { error: "Invalid JSON" },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    if (
-      !body ||
-      typeof body !== "object" ||
-      Array.isArray(body)
-    ) {
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json(
         { error: "Invalid targeting details" },
         { status: 400 }
@@ -143,7 +102,6 @@ export async function PUT(
 
     for (const field of fields) {
       const value = input[field];
-
       if (
         !Array.isArray(value) ||
         value.length > 50 ||
@@ -161,9 +119,7 @@ export async function PUT(
       }
 
       rules[field] = [
-        ...new Set(
-          (value as string[]).map((item) => item.trim())
-        ),
+        ...new Set((value as string[]).map((item) => item.trim())),
       ];
     }
 
@@ -178,14 +134,7 @@ export async function PUT(
           "targetRoles",
           "keywords"
         )
-      VALUES (
-        $1,
-        $2::text[],
-        $3::text[],
-        $4::text[],
-        $5::text[],
-        $6::text[]
-      )
+      VALUES ($1, $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
       ON CONFLICT ("businessId")
       DO UPDATE SET
         "locations" = EXCLUDED."locations",
@@ -196,7 +145,7 @@ export async function PUT(
       RETURNING *
       `,
       [
-        access.id,
+        access.business.id,
         rules.locations,
         rules.companyTypes,
         rules.projectTypes,
@@ -205,13 +154,35 @@ export async function PUT(
       ]
     );
 
+    if (typeof input.businessBrief === "string") {
+      await pool.query(
+        `
+        UPDATE "business"
+        SET "description" = $1
+        WHERE "id" = $2 AND "userId" = $3
+        `,
+        [
+          input.businessBrief.trim().slice(0, 5000) || null,
+          access.business.id,
+          access.user.id,
+        ]
+      );
+    }
+
+    await recordAuditLog({
+      userId: access.user.id,
+      businessId: access.business.id,
+      action: "CLIENT_ICP_UPDATED",
+      entityType: "TargetRule",
+      entityId: result.rows[0]?.id ?? null,
+    });
+
     return NextResponse.json(
       { targetRules: result.rows[0] },
       { status: 200 }
     );
   } catch (error) {
     console.error("Failed to save target rules:", error);
-
     return NextResponse.json(
       { error: "Failed to save target rules" },
       { status: 500 }

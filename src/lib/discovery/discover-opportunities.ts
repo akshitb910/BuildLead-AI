@@ -63,6 +63,11 @@ type BusinessRow = {
   name: string;
   industry: string;
   location: string;
+  description: string | null;
+};
+
+type DiscoveryRuleRow = MatchingRules & {
+  companyTypes?: string[];
 };
 
 type ProductRow = MatchingProduct & { id: number };
@@ -329,7 +334,7 @@ export async function runProjectDiscovery(
 
   const [businessRes, productsRes, rulesRes] = await Promise.all([
     pool.query<BusinessRow>(
-      `SELECT "id", "name", "industry", "location" FROM "business" WHERE "id" = $1 LIMIT 1`,
+      `SELECT "id", "name", "industry", "location", "description" FROM "business" WHERE "id" = $1 LIMIT 1`,
       [options.businessId]
     ),
     pool.query<ProductRow>(
@@ -340,9 +345,9 @@ export async function runProjectDiscovery(
       `,
       [options.businessId]
     ),
-    pool.query<MatchingRules>(
+    pool.query<DiscoveryRuleRow>(
       `
-      SELECT "locations", "projectTypes", "keywords"
+      SELECT "locations", "companyTypes", "projectTypes", "keywords"
       FROM "targetRule"
       WHERE "businessId" = $1
       LIMIT 1
@@ -357,8 +362,9 @@ export async function runProjectDiscovery(
   }
 
   const products = productsRes.rows;
-  const rules: MatchingRules = rulesRes.rows[0] ?? {
+  const rules: DiscoveryRuleRow = rulesRes.rows[0] ?? {
     locations: [],
+    companyTypes: [],
     projectTypes: [],
     keywords: [],
   };
@@ -517,6 +523,9 @@ Return strictly JSON:
   "developer": string | null
 }`,
             userPrompt: JSON.stringify({
+              businessIndustry: business.industry,
+              businessGoalBrief: business.description || "",
+              targetClientTypes: rules.companyTypes ?? [],
               url: candidate.url,
               title: candidate.title || "",
               excerpt: (candidate.markdown || candidate.description || "").slice(

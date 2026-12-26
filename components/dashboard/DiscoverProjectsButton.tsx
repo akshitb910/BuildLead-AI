@@ -74,7 +74,7 @@ export default function DiscoverProjectsButton({
           type="button"
           onClick={() => runDiscovery("auto")}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:from-blue-700 hover:to-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
         >
           <svg
             viewBox="0 0 24 24"
@@ -93,22 +93,22 @@ export default function DiscoverProjectsButton({
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
           disabled={loading}
-          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-600 shadow-xs transition hover:border-slate-300 hover:bg-slate-50"
+          className="rounded-xl border border-slate-700 bg-slate-900/80 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition hover:border-blue-500/40 hover:bg-slate-800 hover:text-white"
         >
           {expanded ? "Hide custom search" : "Custom query / URL"}
         </button>
       </div>
 
       {expanded && (
-        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="rounded-xl border border-slate-700/80 bg-slate-950/90 p-4 shadow-lg">
           <div className="flex gap-1.5 text-xs font-semibold">
             <button
               type="button"
               onClick={() => setMode("query")}
               className={`rounded-lg px-3 py-1.5 transition ${
                 mode === "query"
-                  ? "bg-blue-50 text-blue-700"
-                  : "text-slate-500 hover:bg-slate-50"
+                  ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/40"
+                  : "text-slate-400 hover:bg-slate-800"
               }`}
             >
               Search Query
@@ -118,8 +118,8 @@ export default function DiscoverProjectsButton({
               onClick={() => setMode("url")}
               className={`rounded-lg px-3 py-1.5 transition ${
                 mode === "url"
-                  ? "bg-blue-50 text-blue-700"
-                  : "text-slate-500 hover:bg-slate-50"
+                  ? "bg-blue-500/20 text-blue-300 ring-1 ring-blue-500/40"
+                  : "text-slate-400 hover:bg-slate-800"
               }`}
             >
               Scrape Article URL
@@ -136,13 +136,13 @@ export default function DiscoverProjectsButton({
                   ? "https://news.example.com/upcoming-hotel-project"
                   : "new luxury hotel project Bengaluru crore 2026"
               }
-              className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:bg-white focus:outline-none"
+              className="input-dark flex-1 rounded-xl px-3.5 py-2.5 text-sm"
             />
             <button
               type="button"
               onClick={() => runDiscovery(mode)}
               disabled={loading || !inputValue.trim()}
-              className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+              className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-500 disabled:opacity-50"
             >
               {loading ? "Running..." : mode === "url" ? "Extract URL" : "Search"}
             </button>
@@ -153,7 +153,7 @@ export default function DiscoverProjectsButton({
       {result && (
         <p
           role="status"
-          className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800"
+          className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs font-medium text-emerald-300"
         >
           Imported <strong>{result.discoveredCount} new</strong> and{" "}
           <strong>{result.reusedCount} reused</strong> projects
@@ -171,7 +171,7 @@ export default function DiscoverProjectsButton({
       {error && (
         <p
           role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700"
+          className="rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs font-medium text-red-300"
         >
           {error}
         </p>

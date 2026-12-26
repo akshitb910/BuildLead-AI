@@ -213,11 +213,20 @@ export default async function DashboardPage() {
   const primaryBusiness = businesses[0];
 
   return (
-    <main className="min-h-screen bg-[#f8fafc] text-slate-900 lg:flex">
-      {/* EXECUTIVE SIDEBAR */}
-      <aside className="flex flex-col border-b border-slate-200/90 bg-white px-5 py-6 lg:sticky lg:top-0 lg:h-screen lg:w-68 lg:shrink-0 lg:border-b-0 lg:border-r">
+    <main className="relative min-h-screen overflow-x-clip bg-[#080d18] text-slate-100 lg:flex">
+      {/* AMBIENT DYNAMIC GLOWS */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 overflow-hidden"
+      >
+        <div className="animate-float-slow absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-blue-600/15 blur-3xl" />
+        <div className="animate-pulse-glow absolute top-1/3 right-0 h-80 w-80 rounded-full bg-indigo-600/12 blur-3xl" />
+      </div>
+
+      {/* EXECUTIVE DARK SIDEBAR */}
+      <aside className="relative z-10 flex flex-col border-b border-slate-800/80 bg-[#0b1222]/90 px-5 py-6 backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:w-68 lg:shrink-0 lg:border-b-0 lg:border-r">
         <Link href="/dashboard" className="group flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20 transition group-hover:scale-105">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-600/30 transition group-hover:scale-105">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -232,9 +241,9 @@ export default async function DashboardPage() {
             </svg>
           </span>
           <span>
-            <span className="block text-base font-extrabold tracking-tight text-slate-900">
+            <span className="block text-base font-extrabold tracking-tight text-white">
               BuildLead{" "}
-              <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-400 bg-clip-text text-transparent">
                 AI
               </span>
             </span>
@@ -248,14 +257,14 @@ export default async function DashboardPage() {
           className="mt-8 flex flex-wrap gap-1 lg:flex-col"
           aria-label="Main navigation"
         >
-          <p className="mb-1.5 hidden px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 lg:block">
+          <p className="mb-1.5 hidden px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-500 lg:block">
             Workspace
           </p>
 
           <Link
             href="/dashboard"
             aria-current="page"
-            className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50/70 px-3 py-2.5 text-sm font-semibold text-blue-700 ring-1 ring-blue-100"
+            className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-600/20 to-indigo-600/15 px-3 py-2.5 text-sm font-semibold text-blue-300 ring-1 ring-blue-500/30"
           >
             <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
               <rect x="3" y="3" width="8" height="8" rx="2" />
@@ -264,42 +273,42 @@ export default async function DashboardPage() {
               <rect x="3" y="13" width="8" height="8" rx="2" />
             </svg>
             <span>Overview</span>
-            <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-600" />
+            <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.9)]" />
           </Link>
 
           {primaryBusiness && (
             <>
               <Link
                 href={`/businesses/${primaryBusiness.id}/opportunities`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
                   <circle cx="12" cy="12" r="9" />
                   <circle cx="12" cy="12" r="4" />
                 </svg>
                 <span>Opportunities</span>
-                <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                <span className="ml-auto rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300 ring-1 ring-slate-700/80">
                   {opportunities.length}
                 </span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/products`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
                   <path d="m12 3 9 5-9 5-9-5 9-5Z" />
                   <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
                 </svg>
                 <span>Products</span>
-                <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
+                <span className="ml-auto rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300 ring-1 ring-slate-700/80">
                   {products.length}
                 </span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/campaigns`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
                   <path d="M4 6h16v12H4z" />
@@ -310,18 +319,18 @@ export default async function DashboardPage() {
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/targets`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
                   <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
                   <circle cx="12" cy="12" r="5" />
                 </svg>
-                <span>Target Rules</span>
+                <span>Client ICP</span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/analytics`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
                   <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" strokeLinecap="round" />
@@ -331,7 +340,7 @@ export default async function DashboardPage() {
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/billing`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >
                 <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
                   <rect x="2" y="5" width="20" height="14" rx="2" />
@@ -342,28 +351,28 @@ export default async function DashboardPage() {
             </>
           )}
 
-          <div className="my-2 hidden border-t border-slate-100 lg:block" />
+          <div className="my-2 hidden border-t border-slate-800 lg:block" />
 
           <Link
             href="/onboarding"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-50"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-blue-400 transition hover:bg-blue-500/10 hover:text-blue-300"
           >
-            <span>+ Add Business</span>
+            <span>+ Add Business &amp; ICP</span>
           </Link>
         </nav>
 
-        <div className="mt-8 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 lg:mt-auto">
+        <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:mt-auto">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-bold text-white shadow-sm">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-indigo-600 text-xs font-bold text-white shadow-md shadow-blue-600/25">
               {(session.user.name || session.user.email || "U")
                 .charAt(0)
                 .toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-900">
+              <p className="truncate text-sm font-semibold text-white">
                 {session.user.name || "Your account"}
               </p>
-              <p className="truncate text-xs text-slate-500">
+              <p className="truncate text-xs text-slate-400">
                 {session.user.email}
               </p>
             </div>
@@ -376,7 +385,7 @@ export default async function DashboardPage() {
           >
             <button
               type="submit"
-              className="mt-3.5 flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              className="mt-3.5 flex w-full items-center justify-center rounded-xl border border-slate-700/80 bg-slate-800/70 px-3 py-2 text-xs font-semibold text-slate-300 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-300"
             >
               Sign out
             </button>
@@ -385,28 +394,28 @@ export default async function DashboardPage() {
       </aside>
 
       {/* MAIN CANVAS */}
-      <div className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-10">
+      <div className="relative z-10 min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-7xl">
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600">
-                Workspace Overview
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-400">
+                Workspace Command Center
               </p>
-              <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+              <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
                 Welcome back, {session.user.name?.split(" ")[0] || "there"}
               </h1>
-              <p className="mt-1.5 text-sm text-slate-500">
-                Live Firecrawl project discovery, segment-aware scoring, Gemini
-                intelligence, and outreach in one command center.
+              <p className="mt-1.5 text-sm text-slate-400">
+                Live Firecrawl project discovery, ideal client profiling, Gemini
+                intelligence, and outreach in one dark command deck.
               </p>
             </div>
             <div className="flex items-center gap-2.5">
               <NotificationsPanel />
               <Link
                 href="/onboarding"
-                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:from-blue-700 hover:to-indigo-700"
+                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
               >
-                + Add business
+                + Add business &amp; ICP
               </Link>
             </div>
           </header>
@@ -420,7 +429,7 @@ export default async function DashboardPage() {
               {
                 label: "Businesses",
                 value: businesses.length,
-                hint: "Active profiles",
+                hint: "Active ICP profiles",
                 bar: "from-blue-500 to-indigo-500",
               },
               {
@@ -429,25 +438,25 @@ export default async function DashboardPage() {
                 hint: `${
                   new Set(products.flatMap((p) => p.customerSegments ?? [])).size
                 } customer segments`,
-                bar: "from-violet-500 to-purple-500",
+                bar: "from-violet-500 to-fuchsia-500",
               },
               {
                 label: "Opportunities",
                 value: opportunities.length,
                 hint: `${pipelineCounts.QUALIFIED} qualified leads`,
-                bar: "from-amber-500 to-orange-500",
+                bar: "from-amber-400 to-orange-500",
               },
               {
                 label: "Avg. Relevance",
                 value: averageScore === null ? "—" : `${averageScore}%`,
                 hint: `${highMatches} scored 70%+`,
-                bar: "from-emerald-500 to-teal-500",
+                bar: "from-emerald-400 to-teal-500",
               },
               {
                 label: "Outreach",
                 value: outreach.sent,
                 hint: `${outreach.drafts} drafts ready`,
-                bar: "from-sky-500 to-blue-500",
+                bar: "from-cyan-400 to-blue-500",
               },
             ].map((stat) => (
               <div
@@ -460,10 +469,10 @@ export default async function DashboardPage() {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   {stat.label}
                 </p>
-                <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
+                <p className="mt-3 text-3xl font-extrabold tracking-tight text-white">
                   {stat.value}
                 </p>
-                <p className="mt-1.5 text-xs font-medium text-slate-500">
+                <p className="mt-1.5 text-xs font-medium text-slate-400">
                   {stat.hint}
                 </p>
               </div>
@@ -475,10 +484,10 @@ export default async function DashboardPage() {
             <section className="card-elevated mt-6 rounded-2xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-900">
+                  <h2 className="text-sm font-bold text-white">
                     Lead Pipeline Funnel
                   </h2>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-400">
                     Distribution of your {opportunities.length} tracked
                     opportunities across revenue stages.
                   </p>
@@ -486,14 +495,14 @@ export default async function DashboardPage() {
                 {primaryBusiness && (
                   <Link
                     href={`/businesses/${primaryBusiness.id}/analytics`}
-                    className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                    className="rounded-lg border border-blue-500/30 bg-blue-500/10 px-3 py-1.5 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20"
                   >
                     Analytics &amp; Schedule →
                   </Link>
                 )}
               </div>
 
-              <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+              <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-800/90">
                 <div
                   className="bg-slate-400"
                   style={{
@@ -501,25 +510,25 @@ export default async function DashboardPage() {
                   }}
                 />
                 <div
-                  className="bg-blue-600"
+                  className="bg-blue-500"
                   style={{
                     width: `${(pipelineCounts.QUALIFIED / totalPipeline) * 100}%`,
                   }}
                 />
                 <div
-                  className="bg-violet-600"
+                  className="bg-violet-500"
                   style={{
                     width: `${(pipelineCounts.CONTACTED / totalPipeline) * 100}%`,
                   }}
                 />
                 <div
-                  className="bg-amber-500"
+                  className="bg-amber-400"
                   style={{
                     width: `${(pipelineCounts.REPLIED / totalPipeline) * 100}%`,
                   }}
                 />
                 <div
-                  className="bg-emerald-500"
+                  className="bg-emerald-400"
                   style={{
                     width: `${(pipelineCounts.WON / totalPipeline) * 100}%`,
                   }}
@@ -529,11 +538,11 @@ export default async function DashboardPage() {
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {(
                   [
-                    ["Discovered", pipelineCounts.DISCOVERED, "bg-slate-50 text-slate-700 border-slate-200/80"],
-                    ["Qualified", pipelineCounts.QUALIFIED, "bg-blue-50/70 text-blue-700 border-blue-100"],
-                    ["Contacted", pipelineCounts.CONTACTED, "bg-violet-50/70 text-violet-700 border-violet-100"],
-                    ["Replied", pipelineCounts.REPLIED, "bg-amber-50/70 text-amber-700 border-amber-100"],
-                    ["Won", pipelineCounts.WON, "bg-emerald-50/70 text-emerald-700 border-emerald-100"],
+                    ["Discovered", pipelineCounts.DISCOVERED, "bg-slate-800/60 text-slate-200 border-slate-700/80"],
+                    ["Qualified", pipelineCounts.QUALIFIED, "bg-blue-500/10 text-blue-300 border-blue-500/25"],
+                    ["Contacted", pipelineCounts.CONTACTED, "bg-violet-500/10 text-violet-300 border-violet-500/25"],
+                    ["Replied", pipelineCounts.REPLIED, "bg-amber-500/10 text-amber-300 border-amber-500/25"],
+                    ["Won", pipelineCounts.WON, "bg-emerald-500/10 text-emerald-300 border-emerald-500/25"],
                   ] as const
                 ).map(([label, count, color]) => (
                   <div
@@ -553,29 +562,30 @@ export default async function DashboardPage() {
           {/* BUSINESSES */}
           <section className="mt-9">
             <div className="mb-5">
-              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+              <h2 className="text-xl font-extrabold tracking-tight text-white">
                 Your businesses
               </h2>
-              <p className="mt-1 text-sm text-slate-500">
-                Run targeted Firecrawl discovery, update customer segments, and
-                re-score leads anytime.
+              <p className="mt-1 text-sm text-slate-400">
+                Refine what clients you want, run targeted Firecrawl discovery,
+                and re-score leads anytime.
               </p>
             </div>
 
             {businesses.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
-                <h3 className="text-xl font-bold text-slate-900">
-                  Set up your first business
+              <div className="card-elevated rounded-2xl border-dashed border-slate-700 p-12 text-center">
+                <h3 className="text-xl font-bold text-white">
+                  Set up your first business &amp; Ideal Client Profile
                 </h3>
-                <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
-                  Add your business and products to discover and score upcoming
-                  B2B projects.
+                <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
+                  Tell BuildLead AI exactly what you offer, which clients and
+                  project budgets you want, and start discovering live B2B
+                  projects.
                 </p>
                 <Link
                   href="/onboarding"
-                  className="mt-6 inline-block rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="mt-6 inline-block rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
                 >
-                  Get started →
+                  Start 4-step setup →
                 </Link>
               </div>
             ) : (
@@ -600,33 +610,33 @@ export default async function DashboardPage() {
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-4">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-lg font-bold text-white shadow-sm">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-blue-600/25">
                             {business.name.charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
-                            <h3 className="truncate text-xl font-bold text-slate-900">
+                            <h3 className="truncate text-xl font-bold text-white">
                               {business.name}
                             </h3>
-                            <p className="mt-0.5 text-sm text-slate-500">
+                            <p className="mt-0.5 text-sm text-slate-400">
                               {[business.industry, business.location]
                                 .filter(Boolean)
                                 .join(" · ")}
                             </p>
                           </div>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
                           Active
                         </span>
                       </div>
 
                       {business.description && (
-                        <p className="mt-4 line-clamp-2 text-sm text-slate-600">
+                        <p className="mt-4 line-clamp-2 text-sm text-slate-300">
                           {business.description}
                         </p>
                       )}
 
-                      <div className="mt-5 grid gap-4 rounded-xl border border-slate-100 bg-slate-50/80 p-4 sm:grid-cols-2">
+                      <div className="mt-5 grid gap-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4 sm:grid-cols-2">
                         <div>
                           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                             Products ({businessProducts.length})
@@ -636,14 +646,14 @@ export default async function DashboardPage() {
                               {businessProducts.slice(0, 4).map((product) => (
                                 <span
                                   key={product.id}
-                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-700"
+                                  className="rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200"
                                 >
                                   {product.name}
                                 </span>
                               ))}
                             </div>
                           ) : (
-                            <p className="mt-2 text-xs text-slate-400">
+                            <p className="mt-2 text-xs text-slate-500">
                               No products added yet.
                             </p>
                           )}
@@ -658,14 +668,14 @@ export default async function DashboardPage() {
                               {allSegments.slice(0, 5).map((segment) => (
                                 <span
                                   key={segment}
-                                  className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 ring-1 ring-violet-100"
+                                  className="rounded-lg border border-violet-500/30 bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-300"
                                 >
                                   {segment}
                                 </span>
                               ))}
                             </div>
                           ) : (
-                            <p className="mt-2 text-xs text-slate-400">
+                            <p className="mt-2 text-xs text-slate-500">
                               Add segments on products for higher match accuracy.
                             </p>
                           )}
@@ -675,36 +685,36 @@ export default async function DashboardPage() {
                       <div className="mt-5 flex flex-wrap gap-2">
                         <Link
                           href={`/businesses/${business.id}/opportunities`}
-                          className="inline-flex flex-1 items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                          className="inline-flex flex-1 items-center justify-center rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/20 transition hover:from-blue-500 hover:to-indigo-500"
                         >
                           Opportunities ({businessOpportunities.length}) →
                         </Link>
                         <Link
                           href={`/businesses/${business.id}/products`}
-                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                          className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-3.5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
                         >
                           Products
                         </Link>
                         <Link
                           href={`/businesses/${business.id}/campaigns`}
-                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                          className="rounded-xl border border-slate-700/80 bg-slate-800/70 px-3.5 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
                         >
                           Campaigns
                         </Link>
                         <Link
                           href={`/businesses/${business.id}/targets`}
-                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                          className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-2.5 text-sm font-semibold text-cyan-300 transition hover:bg-cyan-500/20"
                         >
-                          Targets
+                          Client ICP
                         </Link>
                       </div>
 
-                      <div className="mt-4 space-y-3 rounded-xl border border-blue-100/80 bg-gradient-to-br from-blue-50/60 to-indigo-50/40 p-4">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                      <div className="mt-4 space-y-3 rounded-xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 via-slate-900/70 to-indigo-500/10 p-4">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-300">
                           Discovery &amp; Matching Engine
                         </p>
                         <DiscoverProjectsButton businessId={business.id} />
-                        <div className="border-t border-blue-100/80 pt-3">
+                        <div className="border-t border-slate-800 pt-3">
                           <MatchOpportunitiesButton businessId={business.id} />
                         </div>
                       </div>
@@ -717,12 +727,12 @@ export default async function DashboardPage() {
 
           {/* TOP MATCHED OPPORTUNITIES */}
           <section className="card-elevated mt-9 overflow-hidden rounded-2xl">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-6 py-5">
               <div>
-                <h2 className="text-lg font-extrabold text-slate-900">
+                <h2 className="text-lg font-extrabold text-white">
                   Top matched opportunities
                 </h2>
-                <p className="mt-0.5 text-xs text-slate-500">
+                <p className="mt-0.5 text-xs text-slate-400">
                   Click any lead to open Gemini Lead Intelligence, Contact
                   Finder, and AI Email Studio.
                 </p>
@@ -730,7 +740,7 @@ export default async function DashboardPage() {
               {primaryBusiness && (
                 <Link
                   href={`/businesses/${primaryBusiness.id}/opportunities`}
-                  className="rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+                  className="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20"
                 >
                   View all opportunities →
                 </Link>
@@ -739,16 +749,17 @@ export default async function DashboardPage() {
 
             {recentOpportunities.length === 0 ? (
               <div className="px-6 py-12 text-center">
-                <h3 className="font-semibold text-slate-900">
+                <h3 className="font-semibold text-white">
                   No opportunities yet
                 </h3>
-                <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-                  Click <strong>Discover projects</strong> above to find real
-                  projects with Firecrawl v2, or add one manually.
+                <p className="mx-auto mt-1 max-w-md text-sm text-slate-400">
+                  Click <strong className="text-slate-200">Discover projects</strong>{" "}
+                  above to find real projects with Firecrawl v2, or add one
+                  manually.
                 </p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-100">
+              <div className="divide-y divide-slate-800/80">
                 {recentOpportunities.map((opportunity) => {
                   const explanation = parseMatchExplanation(
                     opportunity.qualificationReason
@@ -756,26 +767,26 @@ export default async function DashboardPage() {
                   const score = opportunity.relevanceScore;
                   const scoreColor =
                     score === null
-                      ? "bg-slate-100 text-slate-500"
+                      ? "bg-slate-800 text-slate-400 border border-slate-700"
                       : score >= 70
-                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
+                        ? "bg-emerald-500/15 text-emerald-300 border border-emerald-500/30"
                         : score >= 45
-                          ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200/70"
-                          : "bg-amber-50 text-amber-700 ring-1 ring-amber-200/70";
+                          ? "bg-blue-500/15 text-blue-300 border border-blue-500/30"
+                          : "bg-amber-500/15 text-amber-300 border border-amber-500/30";
 
                   return (
                     <div
                       key={opportunity.id}
-                      className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 transition hover:bg-slate-50/80"
+                      className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 transition hover:bg-slate-800/40"
                     >
                       <div className="min-w-0 flex-1">
                         <Link
                           href={`/businesses/${opportunity.businessId}/opportunities/${opportunity.id}`}
-                          className="block truncate text-base font-bold text-slate-900 hover:text-blue-600"
+                          className="block truncate text-base font-bold text-white transition hover:text-blue-400"
                         >
                           {opportunity.projectName}
                         </Link>
-                        <p className="mt-1 text-xs font-medium text-slate-500">
+                        <p className="mt-1 text-xs font-medium text-slate-400">
                           {[
                             opportunity.projectLocation,
                             opportunity.projectType,
@@ -791,7 +802,7 @@ export default async function DashboardPage() {
                             {explanation.reasons.slice(0, 2).map((reason, i) => (
                               <span
                                 key={i}
-                                className="inline-flex items-center rounded-lg bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
+                                className="inline-flex items-center rounded-lg border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-300"
                               >
                                 ✓ {reason}
                               </span>
@@ -801,7 +812,7 @@ export default async function DashboardPage() {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-3">
-                        <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-semibold text-slate-600">
+                        <span className="rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1 text-xs font-semibold text-slate-300">
                           {opportunity.status}
                         </span>
                         <div
@@ -816,7 +827,7 @@ export default async function DashboardPage() {
                         </div>
                         <Link
                           href={`/businesses/${opportunity.businessId}/opportunities/${opportunity.id}`}
-                          className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                          className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-3.5 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
                         >
                           AI Workspace →
                         </Link>
