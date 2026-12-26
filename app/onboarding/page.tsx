@@ -2,109 +2,40 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { AutopilotMode, BrandVoice } from "@/src/lib/business/blueprint";
-
-const INDUSTRY_PRESETS = [
-  "Building Materials",
-  "Ceramic & Porcelain Tiles",
-  "MEP & HVAC Systems",
-  "Commercial Lighting",
-  "Sanitaryware & Bath Fittings",
-  "Architectural Glass & Facades",
-  "Interior Fit-Out & Furniture",
-  "Elevators & Escalators",
-  "Solar & Industrial Electrical",
-  "Security & Building Automation",
-  "Construction Chemicals & Paints",
-  "Modular Kitchens & Wardrobes",
-];
-
-const BENCHMARK_PRESETS = [
-  "Kajaria Ceramics",
-  "Asian Paints",
-  "Saint-Gobain",
-  "Kohler",
-  "Jaquar",
-  "Daikin",
-  "Havells",
-  "L&T",
-  "UltraTech",
-  "Schneider Electric",
-  "Tata Steel",
-  "Otis",
-];
+import {
+  getIndustryPresetPack,
+  INDUSTRY_PACKS,
+} from "@/src/lib/business/industry-presets";
 
 const BENCHMARK_TRAIT_PRESETS = [
-  "Luxury Architectural Positioning",
-  "Quality & Specification Leadership",
-  "Architect & Consultant Preference",
-  "Pan-India Fast Delivery",
-  "Competitive Commercial Bulk Pricing",
-  "Green / Sustainable Building Focus",
+  "Market-Leading Quality & Reliability",
+  "Luxury / Premium Positioning",
+  "Fast Nationwide Delivery & SLA",
+  "Competitive Factory / Bulk Pricing",
+  "Innovation & Modern Design",
+  "Strong Partner & Dealer Support",
+  "ESG / Sustainable Operations",
 ];
 
 const CERTIFICATION_PRESETS = [
   "ISO 9001",
   "ISO 14001",
-  "GreenPro",
-  "BIS Certified",
-  "IGBC / LEED Compliant",
+  "SOC 2 / ISO 27001",
+  "FSSAI / GMP",
+  "BIS / CE / UL Listed",
+  "GreenPro / LEED / IGBC",
   "Make in India",
-  "CE / UL Listed",
+  "MSME / Startup India",
 ];
 
 const SCALE_OPTIONS = [
   "Startup / New Brand",
-  "Growing B2B Supplier",
+  "Growing B2B Supplier / Agency",
   "Established Regional Leader",
-  "Pan-India Manufacturer",
-  "Enterprise OEM / EPC",
-];
-
-const APPLICATION_PRESETS = [
-  "Flooring",
-  "Commercial Interiors",
-  "Lobby & Reception",
-  "Exterior Facade",
-  "Bathrooms & Wet Areas",
-  "Hospitality Suites",
-  "HVAC & Cooling",
-  "Smart Lighting",
-];
-
-const SEGMENT_PRESETS = [
-  "Hotels",
-  "Hospitals",
-  "Real Estate Developers",
-  "Builders",
-  "Architects",
-  "Commercial Offices",
-  "EPC Contractors",
-  "Resorts",
-];
-
-const CLIENT_TYPE_PRESETS = [
-  "5-Star & Boutique Hotel Chains",
-  "Real Estate Developers",
-  "Multi-Specialty Hospital Groups",
-  "EPC & General Contractors",
-  "Architecture & Interior Design Firms",
-  "IT Parks & Corporate Offices",
-  "Malls & Retail Chains",
-  "Industrial & Warehousing Parks",
-  "Universities & Educational Campuses",
-];
-
-const PROJECT_TYPE_PRESETS = [
-  "Hospitality / Hotel",
-  "Healthcare / Hospital",
-  "Commercial Office",
-  "Luxury Residential",
-  "Mixed-Use Development",
-  "Retail & Mall",
-  "Industrial / Factory",
-  "Airport / Infrastructure",
+  "Pan-India Manufacturer / Vendor",
+  "Global / Enterprise Organization",
 ];
 
 const CITY_PRESETS = [
@@ -115,48 +46,27 @@ const CITY_PRESETS = [
   "Pune",
   "Chennai",
   "Ahmedabad",
-  "Goa",
   "Kolkata",
   "Jaipur",
+  "Surat",
   "Pan-India",
-];
-
-const ROLE_PRESETS = [
-  "Head of Procurement",
-  "VP Projects",
-  "Chief Architect",
-  "Project Director",
-  "Purchase Manager",
-  "Interior Design Head",
-  "MEP Consultant",
-  "Managing Director",
-];
-
-const KEYWORD_PRESETS = [
-  "Tender",
-  "Capex",
-  "Groundbreaking",
-  "Luxury",
-  "Expansion",
-  "Greenfield",
-  "Fit-out",
-  "Turnkey",
-  "Renovation",
-  "Vendor Empanelment",
+  "Middle East / UAE",
+  "USA / Global",
 ];
 
 const STAGE_PRESETS = [
-  "Planning",
-  "Tendering",
-  "Under Construction",
-  "Renovation & Fit-Out",
+  "Early Planning / Expansion",
+  "Tendering / RFP / Sourcing",
+  "Active Rollout / Execution",
+  "Upgrade / Renewal / Fit-Out",
 ];
 
 const DEAL_SIZES = [
-  "Any Commercial Scale",
+  "Any B2B Commercial Scale",
+  "₹5L – ₹25L Deals / Retainers",
   "₹25L – ₹1 Cr Orders",
   "₹1 Cr – ₹5 Cr Contracts",
-  "₹5 Cr+ Enterprise Projects",
+  "₹5 Cr+ Enterprise Accounts",
 ];
 
 type ProductDraft = {
@@ -213,14 +123,13 @@ export default function OnboardingPage() {
   const [industry, setIndustry] = useState("");
   const [location, setLocation] = useState("");
   const [website, setWebsite] = useState("");
-  const [companyScale, setCompanyScale] = useState("Growing B2B Supplier");
+  const [companyScale, setCompanyScale] = useState("Growing B2B Supplier / Agency");
   const [yearsInBusiness, setYearsInBusiness] = useState("");
   const [usp, setUsp] = useState("");
   const [industryBenchmarks, setIndustryBenchmarks] = useState<string[]>([]);
   const [customBenchmark, setCustomBenchmark] = useState("");
   const [benchmarkTraits, setBenchmarkTraits] = useState<string[]>([
-    "Quality & Specification Leadership",
-    "Architect & Consultant Preference",
+    "Market-Leading Quality & Reliability",
   ]);
   const [certifications, setCertifications] = useState<string[]>([]);
   const [brandVoice, setBrandVoice] = useState<BrandVoice>("consultative");
@@ -240,37 +149,23 @@ export default function OnboardingPage() {
   const [deliveryCapacity, setDeliveryCapacity] = useState("");
 
   // Step 3: Exact Target Clients, Projects & Geography
-  const [companyTypes, setCompanyTypes] = useState<string[]>([
-    "5-Star & Boutique Hotel Chains",
-    "Real Estate Developers",
-  ]);
+  const [companyTypes, setCompanyTypes] = useState<string[]>([]);
   const [customClientType, setCustomClientType] = useState("");
-  const [projectTypes, setProjectTypes] = useState<string[]>([
-    "Hospitality / Hotel",
-    "Commercial Office",
-  ]);
+  const [projectTypes, setProjectTypes] = useState<string[]>([]);
+  const [customProjectType, setCustomProjectType] = useState("");
   const [targetLocations, setTargetLocations] = useState<string[]>([]);
   const [customCity, setCustomCity] = useState("");
-  const [dealSize, setDealSize] = useState("₹1 Cr – ₹5 Cr Contracts");
+  const [dealSize, setDealSize] = useState("Any B2B Commercial Scale");
   const [preferredStages, setPreferredStages] = useState<string[]>([
-    "Planning",
-    "Tendering",
-    "Under Construction",
+    "Early Planning / Expansion",
+    "Tendering / RFP / Sourcing",
   ]);
   const [exclusions, setExclusions] = useState("");
 
   // Step 4: Decision Makers, Growth Goal & Email Demands
-  const [targetRoles, setTargetRoles] = useState<string[]>([
-    "Head of Procurement",
-    "VP Projects",
-    "Chief Architect",
-  ]);
+  const [targetRoles, setTargetRoles] = useState<string[]>([]);
   const [customRole, setCustomRole] = useState("");
-  const [keywords, setKeywords] = useState<string[]>([
-    "Tender",
-    "Capex",
-    "Expansion",
-  ]);
+  const [keywords, setKeywords] = useState<string[]>([]);
   const [customKeyword, setCustomKeyword] = useState("");
   const [primaryGoal, setPrimaryGoal] = useState("");
   const [salesOffer, setSalesOffer] = useState("");
@@ -278,7 +173,7 @@ export default function OnboardingPage() {
   const [senderName, setSenderName] = useState("");
   const [senderTitle, setSenderTitle] = useState("");
 
-  // Step 5: Hands-Free AI Autopilot
+  // Step 5: Hands-Free AI Autopilot + 30-Day Daily Follow-Up Sequence
   const [autopilotEnabled, setAutopilotEnabled] = useState(true);
   const [autopilotMode, setAutopilotMode] =
     useState<AutopilotMode>("FULL_AUTOPILOT");
@@ -287,13 +182,20 @@ export default function OnboardingPage() {
     "DAILY" | "WEEKLY"
   >("DAILY");
   const [minAutopilotScore, setMinAutopilotScore] = useState(45);
-  const [maxProjectsPerRun, setMaxProjectsPerRun] = useState(12);
-  const [maxEmailsPerRun, setMaxEmailsPerRun] = useState(15);
+  const [maxProjectsPerRun, setMaxProjectsPerRun] = useState(15);
+  const [maxEmailsPerRun, setMaxEmailsPerRun] = useState(25);
+  const [followUpEnabled, setFollowUpEnabled] = useState(true);
+  const [followUpDurationDays, setFollowUpDurationDays] = useState(30);
+  const [followUpIntervalDays, setFollowUpIntervalDays] = useState(1);
+  const [stopOnReply, setStopOnReply] = useState(true);
   const [launchAutopilotNow, setLaunchAutopilotNow] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState("");
   const [error, setError] = useState("");
+
+  // Dynamic presets tailored to whichever industry the user selects or types!
+  const pack = useMemo(() => getIndustryPresetPack(industry), [industry]);
 
   // Load existing single business if this subscription ID already has one
   useEffect(() => {
@@ -317,15 +219,15 @@ export default function OnboardingPage() {
         setExistingProducts(data.products || []);
 
         setUsp(bp.usp || "");
-        setCompanyScale(bp.companyScale || "Growing B2B Supplier");
+        setCompanyScale(bp.companyScale || "Growing B2B Supplier / Agency");
         setYearsInBusiness(bp.yearsInBusiness || "");
         setIndustryBenchmarks(bp.industryBenchmarks || []);
         setBenchmarkTraits(bp.benchmarkTraits || []);
         setCertifications(bp.certifications || []);
         setBrandVoice(bp.brandVoice || "consultative");
         setPrimaryGoal(bp.primaryGoal || "");
-        setDealSize(bp.dealSize || "₹1 Cr – ₹5 Cr Contracts");
-        setPreferredStages(bp.preferredStages || ["Planning", "Tendering"]);
+        setDealSize(bp.dealSize || "Any B2B Commercial Scale");
+        setPreferredStages(bp.preferredStages || []);
         setTypicalOrderValue(bp.typicalOrderValue || "");
         setDeliveryCapacity(bp.deliveryCapacity || "");
         setExclusions(bp.exclusions || "");
@@ -340,24 +242,22 @@ export default function OnboardingPage() {
         setAutoSendAuthorized(Boolean(bp.autoSendAuthorized));
         setAutopilotFrequency(bp.autopilotFrequency || "DAILY");
         setMinAutopilotScore(Number(bp.minAutopilotScore ?? 45));
-        setMaxProjectsPerRun(Number(bp.maxProjectsPerRun ?? 12));
-        setMaxEmailsPerRun(Number(bp.maxEmailsPerRun ?? 15));
+        setMaxProjectsPerRun(Number(bp.maxProjectsPerRun ?? 15));
+        setMaxEmailsPerRun(Number(bp.maxEmailsPerRun ?? 25));
+        setFollowUpEnabled(
+          typeof bp.followUpEnabled === "boolean" ? bp.followUpEnabled : true
+        );
+        setFollowUpDurationDays(Number(bp.followUpDurationDays ?? 30));
+        setFollowUpIntervalDays(Number(bp.followUpIntervalDays ?? 1));
+        setStopOnReply(
+          typeof bp.stopOnReply === "boolean" ? bp.stopOnReply : true
+        );
 
-        if (Array.isArray(tr.companyTypes) && tr.companyTypes.length > 0) {
-          setCompanyTypes(tr.companyTypes);
-        }
-        if (Array.isArray(tr.projectTypes) && tr.projectTypes.length > 0) {
-          setProjectTypes(tr.projectTypes);
-        }
-        if (Array.isArray(tr.locations)) {
-          setTargetLocations(tr.locations);
-        }
-        if (Array.isArray(tr.targetRoles) && tr.targetRoles.length > 0) {
-          setTargetRoles(tr.targetRoles);
-        }
-        if (Array.isArray(tr.keywords) && tr.keywords.length > 0) {
-          setKeywords(tr.keywords);
-        }
+        if (Array.isArray(tr.companyTypes)) setCompanyTypes(tr.companyTypes);
+        if (Array.isArray(tr.projectTypes)) setProjectTypes(tr.projectTypes);
+        if (Array.isArray(tr.locations)) setTargetLocations(tr.locations);
+        if (Array.isArray(tr.targetRoles)) setTargetRoles(tr.targetRoles);
+        if (Array.isArray(tr.keywords)) setKeywords(tr.keywords);
       } catch {
         // Ignore if not signed in yet
       } finally {
@@ -368,6 +268,18 @@ export default function OnboardingPage() {
       active = false;
     };
   }, []);
+
+  function selectIndustryPreset(selectedLabel: string) {
+    setIndustry(selectedLabel);
+    const matched = getIndustryPresetPack(selectedLabel);
+    // For fresh setup (no existing selections), smartly seed defaults from this industry
+    if (!existingBusinessId) {
+      if (companyTypes.length === 0) setCompanyTypes(matched.clientTypes.slice(0, 2));
+      if (projectTypes.length === 0) setProjectTypes(matched.projectTypes.slice(0, 2));
+      if (targetRoles.length === 0) setTargetRoles(matched.roles.slice(0, 3));
+      if (keywords.length === 0) setKeywords(matched.keywords.slice(0, 3));
+    }
+  }
 
   function addCurrentDraftToList() {
     if (!productDraft.name.trim()) return;
@@ -398,7 +310,7 @@ export default function OnboardingPage() {
 
   function nextStep() {
     if (step === 1 && (!name.trim() || !industry.trim() || !location.trim())) {
-      setError("Please fill in your Business Name, Industry, and HQ City.");
+      setError("Please fill in your Business Name, Industry, and HQ Location.");
       return;
     }
     setError("");
@@ -412,7 +324,7 @@ export default function OnboardingPage() {
     if (saving) return;
 
     if (!name.trim() || !industry.trim() || !location.trim()) {
-      setError("Business Name, Industry, and HQ City are required.");
+      setError("Business Name, Industry, and HQ Location are required.");
       setStep(1);
       return;
     }
@@ -423,6 +335,7 @@ export default function OnboardingPage() {
 
     const finalBenchmarks = appendCsvValues(industryBenchmarks, customBenchmark);
     const finalCompanyTypes = appendCsvValues(companyTypes, customClientType);
+    const finalProjectTypes = appendCsvValues(projectTypes, customProjectType);
     const finalLocations = appendCsvValues(
       targetLocations.length > 0 ? targetLocations : [location.trim()],
       customCity
@@ -470,12 +383,16 @@ export default function OnboardingPage() {
       minAutopilotScore,
       maxProjectsPerRun,
       maxEmailsPerRun,
+      followUpEnabled,
+      followUpDurationDays,
+      followUpIntervalDays,
+      stopOnReply,
     };
 
     const targetRulesPayload = {
       locations: finalLocations,
       companyTypes: finalCompanyTypes,
-      projectTypes,
+      projectTypes: finalProjectTypes,
       targetRoles: finalRoles,
       keywords: finalKeywords,
     };
@@ -524,7 +441,7 @@ export default function OnboardingPage() {
 
       if (launchAutopilotNow && savedBusinessId) {
         setStatusMessage(
-          "Blueprint saved! Running your first Autonomous AI Autopilot cycle (discovering projects, finding emails, writing custom pitches)..."
+          "Blueprint saved! Running your first Autonomous AI Autopilot cycle (discovering opportunities, finding emails, writing custom pitches)..."
         );
         await fetch(`/api/businesses/${savedBusinessId}/autopilot`, {
           method: "POST",
@@ -542,16 +459,15 @@ export default function OnboardingPage() {
   }
 
   const stepsMeta = [
-    { num: 1, label: "Identity & Benchmarks" },
+    { num: 1, label: "Industry & Role Models" },
     { num: 2, label: "Offerings & Segments" },
-    { num: 3, label: "Ideal Clients & Cities" },
+    { num: 3, label: "Ideal Clients & Regions" },
     { num: 4, label: "Goals & Email Demands" },
-    { num: 5, label: "AI Autopilot" },
+    { num: 5, label: "30-Day AI Autopilot" },
   ] as const;
 
   return (
     <main className="relative min-h-screen overflow-hidden bg-[#080d18] px-5 py-10 text-slate-100 sm:px-8">
-      {/* Ambient dynamic glow */}
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 overflow-hidden"
@@ -587,7 +503,7 @@ export default function OnboardingPage() {
           </Link>
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-bold text-cyan-300">
-              Single-ID License · 1 Business per Account
+              Universal Multi-Industry · 1 Business per ID
             </span>
             <Link
               href="/dashboard"
@@ -602,17 +518,16 @@ export default function OnboardingPage() {
         <div className="mb-8">
           <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-400">
             {existingBusinessId
-              ? "Edit Your AI Business Blueprint"
-              : "Set-and-Forget AI Business Blueprint"}
+              ? "Edit Your Universal AI Business Blueprint"
+              : "Set-and-Forget Multi-Industry AI Business Blueprint"}
           </p>
           <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-            Tell our AI everything about your business — once.
+            Explain your business once — for any B2B industry.
           </h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-400">
-            Define your industry, who you aspire to be like, your exact products,
-            dream clients, growth goals, and outreach rules. Once configured,
-            BuildLead AI automatically discovers projects, finds responsible
-            decision-maker emails, writes customized pitches, and runs hands-free.
+            Select your industry (or type any niche) and all suggestions adapt
+            automatically. Define who you want to be like, your products, ideal
+            clients, goals, email demands, and 30-day daily follow-up autopilot.
           </p>
         </div>
 
@@ -626,7 +541,10 @@ export default function OnboardingPage() {
                 key={s.num}
                 type="button"
                 onClick={() => {
-                  if (s.num === 1 || (name.trim() && industry.trim() && location.trim())) {
+                  if (
+                    s.num === 1 ||
+                    (name.trim() && industry.trim() && location.trim())
+                  ) {
                     setStep(s.num);
                   }
                 }}
@@ -666,16 +584,16 @@ export default function OnboardingPage() {
             onSubmit={handleSubmit}
             className="card-elevated rounded-2xl p-6 sm:p-8"
           >
-            {/* STEP 1: BUSINESS IDENTITY & INDUSTRY ROLE MODELS */}
+            {/* STEP 1 */}
             {step === 1 && (
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-white">
-                    1. Business Identity &amp; Industry Positioning
+                    1. Business Identity &amp; Industry Role Models
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    Share your company details, industry benchmarks (who you want
-                    to be like), certifications, and unique edge.
+                    Works for every B2B business — pick any industry below or
+                    type your own custom niche. Steps 2–4 adapt automatically.
                   </p>
                 </div>
 
@@ -688,7 +606,7 @@ export default function OnboardingPage() {
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g., Elgres Ceramics Pvt Ltd"
+                      placeholder="e.g., Elgres, Apex Packaging, NovaCloud SaaS"
                       className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
                     />
                   </div>
@@ -700,7 +618,7 @@ export default function OnboardingPage() {
                       required
                       value={location}
                       onChange={(e) => setLocation(e.target.value)}
-                      placeholder="e.g., Bengaluru, Karnataka"
+                      placeholder="e.g., Mumbai, Bengaluru, Delhi NCR, Global"
                       className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
                     />
                   </div>
@@ -708,28 +626,28 @@ export default function OnboardingPage() {
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Primary Industry *
+                    Your Industry * (Choose a pack or type ANY industry)
                   </label>
                   <input
                     required
                     value={industry}
                     onChange={(e) => setIndustry(e.target.value)}
-                    placeholder="Type or click a preset below"
+                    placeholder="Type ANY industry (e.g., Packaging, SaaS, Textiles, Solar, Building Materials, Pharma, Agency...)"
                     className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
                   />
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {INDUSTRY_PRESETS.map((item) => (
+                    {INDUSTRY_PACKS.map((item) => (
                       <button
-                        key={item}
+                        key={item.id}
                         type="button"
-                        onClick={() => setIndustry(item)}
+                        onClick={() => selectIndustryPreset(item.label)}
                         className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                          industry.toLowerCase() === item.toLowerCase()
+                          pack.id === item.id && industry.trim()
                             ? "border-blue-500 bg-blue-500/20 text-blue-200"
                             : "border-slate-700/80 bg-slate-900/70 text-slate-300 hover:border-slate-600"
                         }`}
                       >
-                        {item}
+                        {item.label}
                       </button>
                     ))}
                   </div>
@@ -770,24 +688,24 @@ export default function OnboardingPage() {
                     <input
                       value={yearsInBusiness}
                       onChange={(e) => setYearsInBusiness(e.target.value)}
-                      placeholder="e.g., 12 years"
+                      placeholder="e.g., 8 years"
                       className="input-dark mt-2 w-full rounded-xl px-3.5 py-2.5 text-sm"
                     />
                   </div>
                 </div>
 
-                {/* Role Models / Industry Benchmarks */}
+                {/* Dynamic Industry Role Models */}
                 <div className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-4">
                   <label className="block text-xs font-bold uppercase tracking-wider text-indigo-300">
-                    Who do you want to be like in your industry? (Role Models / Benchmarks)
+                    Who do you want to be like in {industry || "your industry"}? (Role Models / Benchmarks)
                   </label>
                   <p className="mt-1 text-xs text-slate-300">
-                    Our AI mirrors their market caliber, positioning, and client
-                    standards when prospecting and writing executive outreach for
-                    you.
+                    Suggestions below adapt automatically to{" "}
+                    <strong className="text-white">{pack.label}</strong>. Add any
+                    company you admire.
                   </p>
                   <div className="mt-3 flex flex-wrap gap-1.5">
-                    {BENCHMARK_PRESETS.map((brand) => {
+                    {pack.benchmarks.map((brand) => {
                       const active = industryBenchmarks.includes(brand);
                       return (
                         <button
@@ -813,12 +731,12 @@ export default function OnboardingPage() {
                   <input
                     value={customBenchmark}
                     onChange={(e) => setCustomBenchmark(e.target.value)}
-                    placeholder="Add custom role-model companies (comma-separated, e.g., Somany, Porcelanosa, Schneider)"
+                    placeholder="Add any role-model companies in your industry (comma-separated)"
                     className="input-dark mt-3 w-full rounded-xl px-3.5 py-2.5 text-xs"
                   />
 
                   <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-indigo-300">
-                    What traits from them do you want to lead with?
+                    What benchmark traits should our AI reflect?
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {BENCHMARK_TRAIT_PRESETS.map((trait) => {
@@ -848,13 +766,13 @@ export default function OnboardingPage() {
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Your Unique Selling Proposition (Why should big projects choose you?)
+                    Your Unique Selling Proposition (Why should clients choose you?)
                   </label>
                   <textarea
                     rows={3}
                     value={usp}
                     onChange={(e) => setUsp(e.target.value)}
-                    placeholder="e.g., Direct factory pricing, Italian-finish anti-skid porcelain slabs, dedicated architect mock-up room support, and guaranteed 14-day pan-India dispatch."
+                    placeholder={pack.exampleUsp}
                     className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
                   />
                 </div>
@@ -921,24 +839,23 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* STEP 2: OFFERINGS, APPLICATIONS & CUSTOMER SEGMENTS */}
+            {/* STEP 2 */}
             {step === 2 && (
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-white">
-                    2. Products, Applications &amp; Customer Segments
+                    2. Offerings, Use-Cases &amp; Customer Segments ({pack.label})
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    Tell the AI exactly what you sell. Applications (WHERE used)
-                    and Customer Segments (WHO buys) stay strictly separate for
-                    high-precision scoring.
+                    Applications (WHERE/HOW used) and Customer Segments (WHO
+                    buys) are kept strictly separate for precision scoring.
                   </p>
                 </div>
 
                 {existingProducts.length > 0 && (
                   <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                      Saved Catalog Products ({existingProducts.length})
+                      Saved Catalog Offerings ({existingProducts.length})
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {existingProducts.map((p) => (
@@ -959,7 +876,7 @@ export default function OnboardingPage() {
                 {extraProducts.length > 0 && (
                   <div className="rounded-xl border border-blue-500/30 bg-blue-500/10 p-4">
                     <p className="text-xs font-bold uppercase tracking-wider text-blue-300">
-                      Queued New Products ({extraProducts.length})
+                      Queued New Offerings ({extraProducts.length})
                     </p>
                     <div className="mt-2 flex flex-wrap gap-2">
                       {extraProducts.map((p, idx) => (
@@ -990,7 +907,7 @@ export default function OnboardingPage() {
                     <div>
                       <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
                         {existingProducts.length > 0
-                          ? "Add Another Product / Service (Optional)"
+                          ? "Add Another Product or Service (Optional)"
                           : "Flagship Product or Service"}
                       </label>
                       <input
@@ -998,7 +915,7 @@ export default function OnboardingPage() {
                         onChange={(e) =>
                           setProductDraft((p) => ({ ...p, name: e.target.value }))
                         }
-                        placeholder="e.g., Large-Format Porcelain Slabs"
+                        placeholder={pack.exampleProduct}
                         className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
                       />
                     </div>
@@ -1014,7 +931,7 @@ export default function OnboardingPage() {
                             category: e.target.value,
                           }))
                         }
-                        placeholder={industry || "Building Materials"}
+                        placeholder={industry || pack.label}
                         className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
                       />
                     </div>
@@ -1022,7 +939,7 @@ export default function OnboardingPage() {
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                      Product Specifications / Highlights
+                      Product / Service Specifications &amp; Highlights
                     </label>
                     <textarea
                       rows={2}
@@ -1033,17 +950,17 @@ export default function OnboardingPage() {
                           description: e.target.value,
                         }))
                       }
-                      placeholder="Key specs, finish, durability, warranty, or technical advantages..."
+                      placeholder="Key specs, performance, SLA, warranty, MOQ, or unique capabilities..."
                       className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-blue-300">
-                      Applications (WHERE or HOW it is used)
+                      Applications / Use-Cases (WHERE or HOW it is used)
                     </label>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {APPLICATION_PRESETS.map((app) => {
+                      {pack.applications.map((app) => {
                         const active = productDraft.applications.includes(app);
                         return (
                           <button
@@ -1070,17 +987,17 @@ export default function OnboardingPage() {
                     <input
                       value={customApp}
                       onChange={(e) => setCustomApp(e.target.value)}
-                      placeholder="Custom applications (comma-separated)"
+                      placeholder="Add any custom applications (comma-separated)"
                       className="input-dark mt-2 w-full rounded-xl px-3.5 py-2 text-xs"
                     />
                   </div>
 
                   <div className="rounded-xl border border-violet-500/25 bg-violet-500/10 p-4">
                     <label className="block text-xs font-bold uppercase tracking-wider text-violet-300">
-                      Customer Segments (WHO buys or specifies this product)
+                      Customer Segments (WHO buys or specifies this)
                     </label>
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {SEGMENT_PRESETS.map((seg) => {
+                      {pack.segments.map((seg) => {
                         const active =
                           productDraft.customerSegments.includes(seg);
                         return (
@@ -1111,7 +1028,7 @@ export default function OnboardingPage() {
                     <input
                       value={customSegment}
                       onChange={(e) => setCustomSegment(e.target.value)}
-                      placeholder="Custom customer segments (comma-separated)"
+                      placeholder="Add any custom customer segments (comma-separated)"
                       className="input-dark mt-2 w-full rounded-xl px-3.5 py-2 text-xs"
                     />
                   </div>
@@ -1122,7 +1039,7 @@ export default function OnboardingPage() {
                       onClick={addCurrentDraftToList}
                       className="rounded-xl border border-blue-500/40 bg-blue-500/15 px-4 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/25"
                     >
-                      + Save &amp; Add Another Product
+                      + Save &amp; Add Another Product/Service
                     </button>
                   )}
                 </div>
@@ -1130,23 +1047,23 @@ export default function OnboardingPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                      Typical Order Value / MOQ
+                      Typical Order Value / Retainer / MOQ
                     </label>
                     <input
                       value={typicalOrderValue}
                       onChange={(e) => setTypicalOrderValue(e.target.value)}
-                      placeholder="e.g., ₹15 Lakhs+ / 5,000 sq.ft minimum"
+                      placeholder="e.g., ₹10L+ contract, $2,500/mo, or 5,000 units MOQ"
                       className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                      Delivery Capacity &amp; Lead Time
+                      Delivery Capacity &amp; Turnaround
                     </label>
                     <input
                       value={deliveryCapacity}
                       onChange={(e) => setDeliveryCapacity(e.target.value)}
-                      placeholder="e.g., Pan-India dispatch within 14 days"
+                      placeholder="e.g., Pan-India dispatch in 10 days / Global onboarding in 2 weeks"
                       className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
                     />
                   </div>
@@ -1154,16 +1071,16 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* STEP 3: EXACT TARGET CLIENTS, PROJECTS & GEOGRAPHY */}
+            {/* STEP 3 */}
             {step === 3 && (
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-white">
-                    3. Ideal Clients, Project Types &amp; Target Regions
+                    3. Ideal Clients, Opportunity Types &amp; Regions ({pack.label})
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    Specify every detail about the exact client types and
-                    projects you want our AI to hunt automatically.
+                    Tailor exactly which organizations, buying events, and
+                    geographies our AI hunts for you.
                   </p>
                 </div>
 
@@ -1172,7 +1089,7 @@ export default function OnboardingPage() {
                     Exact Types of Clients You Need
                   </label>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {CLIENT_TYPE_PRESETS.map((ct) => {
+                    {pack.clientTypes.map((ct) => {
                       const active = companyTypes.includes(ct);
                       return (
                         <button
@@ -1196,17 +1113,17 @@ export default function OnboardingPage() {
                   <input
                     value={customClientType}
                     onChange={(e) => setCustomClientType(e.target.value)}
-                    placeholder="Add custom client types (comma-separated)"
+                    placeholder="Add ANY custom client types (comma-separated)"
                     className="input-dark mt-2.5 w-full rounded-xl px-3.5 py-2 text-xs"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Target Project Types
+                    Target Projects / Buying Opportunities
                   </label>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {PROJECT_TYPE_PRESETS.map((pt) => {
+                    {pack.projectTypes.map((pt) => {
                       const active = projectTypes.includes(pt);
                       return (
                         <button
@@ -1227,11 +1144,17 @@ export default function OnboardingPage() {
                       );
                     })}
                   </div>
+                  <input
+                    value={customProjectType}
+                    onChange={(e) => setCustomProjectType(e.target.value)}
+                    placeholder="Add custom opportunity/project types (comma-separated)"
+                    className="input-dark mt-2 w-full rounded-xl px-3.5 py-2 text-xs"
+                  />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Target Cities &amp; Regions
+                    Target Cities, States &amp; Countries
                   </label>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {CITY_PRESETS.map((city) => {
@@ -1258,7 +1181,7 @@ export default function OnboardingPage() {
                   <input
                     value={customCity}
                     onChange={(e) => setCustomCity(e.target.value)}
-                    placeholder="Add custom cities or states (comma-separated, e.g., Kochi, Surat, Dubai)"
+                    placeholder="Add custom cities, states, or countries (comma-separated)"
                     className="input-dark mt-2 w-full rounded-xl px-3.5 py-2 text-xs"
                   />
                 </div>
@@ -1266,7 +1189,7 @@ export default function OnboardingPage() {
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                      Target Project / Deal Scale
+                      Target Deal / Project Scale
                     </label>
                     <select
                       value={dealSize}
@@ -1283,7 +1206,7 @@ export default function OnboardingPage() {
 
                   <div>
                     <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                      Preferred Project Stages
+                      Preferred Buying Stages
                     </label>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {STAGE_PRESETS.map((stage) => {
@@ -1319,33 +1242,32 @@ export default function OnboardingPage() {
                   <input
                     value={exclusions}
                     onChange={(e) => setExclusions(e.target.value)}
-                    placeholder="e.g., Skip individual home renovations, small retail inquiries, or completed projects"
+                    placeholder="e.g., Skip tiny B2C inquiries, government-only tenders, or competitors"
                     className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
                   />
                 </div>
               </div>
             )}
 
-            {/* STEP 4: DECISION MAKERS, GOALS & CUSTOM OUTREACH DEMANDS */}
+            {/* STEP 4 */}
             {step === 4 && (
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-white">
-                    4. Responsible Persons, Growth Goal &amp; Email Demands
+                    4. Decision Makers, Growth Goal &amp; Custom Email Demands
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    Tell our AI exactly who to find at target companies and what
-                    customized message, offer, and demands to put into every
-                    email.
+                    Tell our AI who to contact at target companies and exact
+                    instructions for every initial &amp; follow-up email.
                   </p>
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-blue-300">
-                    Responsible Persons / Decision-Maker Titles to Find
+                    Responsible Decision-Maker Titles to Find
                   </label>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {ROLE_PRESETS.map((role) => {
+                    {pack.roles.map((role) => {
                       const active = targetRoles.includes(role);
                       return (
                         <button
@@ -1369,7 +1291,7 @@ export default function OnboardingPage() {
                   <input
                     value={customRole}
                     onChange={(e) => setCustomRole(e.target.value)}
-                    placeholder="Add custom decision-maker titles (comma-separated)"
+                    placeholder="Add custom job titles (comma-separated)"
                     className="input-dark mt-2 w-full rounded-xl px-3.5 py-2 text-xs"
                   />
                 </div>
@@ -1379,7 +1301,7 @@ export default function OnboardingPage() {
                     Buying Signal Keywords
                   </label>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {KEYWORD_PRESETS.map((kw) => {
+                    {pack.keywords.map((kw) => {
                       const active = keywords.includes(kw);
                       return (
                         <button
@@ -1416,32 +1338,32 @@ export default function OnboardingPage() {
                     rows={3}
                     value={primaryGoal}
                     onChange={(e) => setPrimaryGoal(e.target.value)}
-                    placeholder="e.g., Become the go-to architectural porcelain supplier for 5-star hotels, luxury resorts, and flagship hospitals in Bengaluru, Mumbai, and Goa — targeting 15+ new project contracts worth ₹50L+ every quarter."
+                    placeholder={pack.exampleGoal}
                     className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-cyan-300">
-                    Your Irresistible Sales Offer / Call-to-Action in Emails
+                    Your Sales Offer / Call-to-Action in Emails
                   </label>
                   <input
                     value={salesOffer}
                     onChange={(e) => setSalesOffer(e.target.value)}
-                    placeholder="e.g., Free couriered architectural sample box + 15-minute BOQ specification pricing call"
+                    placeholder="e.g., Free digital catalog + sample kit / 15-minute live demo + custom quote"
                     className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold uppercase tracking-wider text-amber-300">
-                    Custom Outreach Demands (Rules our AI MUST follow when writing emails)
+                    Custom Outreach Demands (Rules our AI MUST follow in every email)
                   </label>
                   <textarea
                     rows={3}
                     value={customOutreachDemands}
                     onChange={(e) => setCustomOutreachDemands(e.target.value)}
-                    placeholder="e.g., Always mention our ISO 9001 quality, factory-direct pricing, 14-day pan-India dispatch, and ask for the procurement head's BOQ requirement. Never sound pushy or generic."
+                    placeholder="Exact tone, pricing promises, delivery SLA, or proof points the AI must include..."
                     className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
                   />
                 </div>
@@ -1465,7 +1387,7 @@ export default function OnboardingPage() {
                     <input
                       value={senderTitle}
                       onChange={(e) => setSenderTitle(e.target.value)}
-                      placeholder="e.g., Director — Project Sales"
+                      placeholder="e.g., Founder / Director — B2B Sales"
                       className="input-dark mt-2 w-full rounded-xl px-4 py-2.5 text-sm"
                     />
                   </div>
@@ -1473,18 +1395,17 @@ export default function OnboardingPage() {
               </div>
             )}
 
-            {/* STEP 5: HANDS-FREE SET-AND-FORGET AI AUTOPILOT */}
+            {/* STEP 5: HANDS-FREE 30-DAY AI AUTOPILOT */}
             {step === 5 && (
               <div className="space-y-6">
                 <div>
                   <h2 className="text-xl font-bold text-white">
-                    5. Hands-Free AI Autopilot (Set &amp; Forget)
+                    5. Hands-Free AI Autopilot &amp; 30-Day Daily Follow-Up Sequence
                   </h2>
                   <p className="mt-1 text-xs text-slate-400">
-                    Configure how aggressively BuildLead AI discovers projects,
-                    finds responsible contacts, writes customized emails, and
-                    sends outreach automatically — so you never have to
-                    micromanage it.
+                    Configure autonomous discovery, responsible contact lookup,
+                    and daily AI follow-ups that run for up to 30 days and stop
+                    automatically the moment a receiver replies.
                   </p>
                 </div>
 
@@ -1494,8 +1415,8 @@ export default function OnboardingPage() {
                       Enable Autonomous Background AI Autopilot
                     </p>
                     <p className="mt-0.5 text-xs text-emerald-200/80">
-                      Automatically runs Discover → AI Enrich → Contact Finder →
-                      Custom Email Writer on schedule.
+                      Runs Discover → Enrich → Contact Finder → Custom Initial
+                      Email + Daily Follow-Ups on schedule.
                     </p>
                   </div>
                   <input
@@ -1505,6 +1426,80 @@ export default function OnboardingPage() {
                     className="h-5 w-5 rounded border-emerald-500 bg-slate-900 text-emerald-500"
                   />
                 </label>
+
+                {/* 30-Day Daily Follow-Up Engine Panel */}
+                <div className="space-y-4 rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-bold text-white">
+                        30-Day Daily Follow-Up Sequence (Auto-Stop on Reply)
+                      </p>
+                      <p className="mt-0.5 text-xs text-cyan-100/80">
+                        Automatically sends a fresh, non-repetitive AI follow-up
+                        email every day for up to {followUpDurationDays} days
+                        until the recipient replies.
+                      </p>
+                    </div>
+                    <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-bold text-cyan-200">
+                      <input
+                        type="checkbox"
+                        checked={followUpEnabled}
+                        onChange={(e) => setFollowUpEnabled(e.target.checked)}
+                        className="h-4 w-4 rounded border-cyan-400 bg-slate-900 text-cyan-500"
+                      />
+                      Active
+                    </label>
+                  </div>
+
+                  {followUpEnabled && (
+                    <div className="grid gap-4 sm:grid-cols-3">
+                      <label className="block">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-200">
+                          Follow-Up Duration
+                        </span>
+                        <select
+                          value={followUpDurationDays}
+                          onChange={(e) =>
+                            setFollowUpDurationDays(Number(e.target.value))
+                          }
+                          className="input-dark mt-1.5 w-full rounded-xl px-3 py-2 text-sm"
+                        >
+                          <option value={7}>7 Days</option>
+                          <option value={14}>14 Days</option>
+                          <option value={30}>30 Days (Recommended)</option>
+                          <option value={45}>45 Days</option>
+                        </select>
+                      </label>
+
+                      <label className="block">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-200">
+                          Cadence
+                        </span>
+                        <select
+                          value={followUpIntervalDays}
+                          onChange={(e) =>
+                            setFollowUpIntervalDays(Number(e.target.value))
+                          }
+                          className="input-dark mt-1.5 w-full rounded-xl px-3 py-2 text-sm"
+                        >
+                          <option value={1}>Every Day (Daily)</option>
+                          <option value={2}>Every 2 Days</option>
+                          <option value={3}>Every 3 Days</option>
+                        </select>
+                      </label>
+
+                      <label className="flex cursor-pointer items-center gap-2.5 self-end rounded-xl border border-cyan-500/30 bg-slate-900/70 px-3 py-2.5 text-xs font-semibold text-white">
+                        <input
+                          type="checkbox"
+                          checked={stopOnReply}
+                          onChange={(e) => setStopOnReply(e.target.checked)}
+                          className="h-4 w-4 rounded border-cyan-400 bg-slate-900 text-cyan-500"
+                        />
+                        Auto-stop when receiver replies
+                      </label>
+                    </div>
+                  )}
+                </div>
 
                 <div className="grid gap-4 sm:grid-cols-2">
                   <button
@@ -1525,9 +1520,8 @@ export default function OnboardingPage() {
                       </span>
                     </div>
                     <p className="mt-2 text-xs leading-5 text-slate-300">
-                      AI discovers projects, finds verified decision-maker
-                      emails, writes custom emails per your demands, and
-                      auto-sends them automatically.
+                      AI discovers opportunities, finds verified emails, writes
+                      custom emails + daily follow-ups, and auto-sends them.
                     </p>
                   </button>
 
@@ -1549,9 +1543,8 @@ export default function OnboardingPage() {
                       </span>
                     </div>
                     <p className="mt-2 text-xs leading-5 text-slate-300">
-                      AI discovers projects, finds contacts, and prepares all
-                      customized email drafts — waiting for your click before
-                      sending.
+                      AI discovers opportunities, finds contacts, and prepares
+                      every initial &amp; follow-up draft for your approval.
                     </p>
                   </button>
                 </div>
@@ -1566,14 +1559,13 @@ export default function OnboardingPage() {
                     />
                     <span className="text-xs leading-5 text-amber-100">
                       <strong className="text-white">
-                        Authorize Autonomous Email Sending:
+                        Authorize Autonomous Email &amp; Follow-Up Sending:
                       </strong>{" "}
                       I authorize BuildLead AI Autopilot to automatically send
-                      customized B2B outreach emails on behalf of{" "}
+                      initial emails and daily follow-ups (up to{" "}
+                      {followUpDurationDays} days until reply) on behalf of{" "}
                       <strong>{name || "my business"}</strong> to verified
-                      published business emails discovered for matching projects
-                      (requires Resend delivery credentials on the server;
-                      otherwise saved safely as ready drafts).
+                      published business contacts.
                     </span>
                   </label>
                 )}
@@ -1609,8 +1601,7 @@ export default function OnboardingPage() {
                       className="input-dark mt-2 w-full rounded-xl px-3 py-2.5 text-sm"
                     >
                       <option value={6}>6 projects</option>
-                      <option value={12}>12 projects</option>
-                      <option value={18}>18 projects</option>
+                      <option value={15}>15 projects</option>
                       <option value={25}>25 projects (Max)</option>
                     </select>
                   </label>
@@ -1626,9 +1617,8 @@ export default function OnboardingPage() {
                       }
                       className="input-dark mt-2 w-full rounded-xl px-3 py-2.5 text-sm"
                     >
-                      <option value={5}>Up to 5 emails</option>
-                      <option value={15}>Up to 15 emails</option>
-                      <option value={30}>Up to 30 emails</option>
+                      <option value={10}>Up to 10 emails</option>
+                      <option value={25}>Up to 25 emails</option>
                       <option value={50}>Up to 50 emails (Max)</option>
                     </select>
                   </label>
@@ -1660,8 +1650,7 @@ export default function OnboardingPage() {
                     className="h-4 w-4 rounded border-blue-500 bg-slate-900 text-blue-500"
                   />
                   <span className="text-xs font-semibold text-blue-100">
-                    Immediately run my first AI Autopilot cycle right after
-                    saving this blueprint
+                    Immediately run an AI Autopilot cycle right after saving
                   </span>
                 </label>
               </div>
@@ -1717,8 +1706,8 @@ export default function OnboardingPage() {
                     {saving
                       ? "Saving & Activating..."
                       : existingBusinessId
-                        ? "Update Business Blueprint & Autopilot"
-                        : "Activate Single-Business AI Autopilot →"}
+                        ? "Update Business Blueprint & 30-Day Autopilot"
+                        : "Activate Single-Business 30-Day AI Autopilot →"}
                   </button>
                 )}
               </div>

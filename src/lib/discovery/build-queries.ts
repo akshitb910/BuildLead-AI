@@ -82,24 +82,25 @@ export function buildDiscoveryQueries(
   ]).slice(0, 4);
 
   const primaryLocation = locations[0] || "India";
+  const industryTerm = business.industry.trim() || "B2B";
   const queries: string[] = [];
 
   if (projectTypes.length > 0) {
     queries.push(
-      `new ${projectTypes[0]} project "${primaryLocation}" (announces OR "under construction" OR groundbreaking OR crore OR tender) -"market size" -"market share" ${EXCLUDED_REPORT_SITES}`
+      `new "${projectTypes[0]}" "${primaryLocation}" (announces OR launches OR expansion OR crore OR funding OR tender) -"market size" -"market share" ${EXCLUDED_REPORT_SITES}`
     );
   }
 
   if (segments.length > 0) {
     queries.push(
-      `"${segments[0]}" expansion OR new project "${primaryLocation}" (developer OR opens OR launches OR capex) -"market report" -"forecast" ${EXCLUDED_REPORT_SITES}`
+      `"${segments[0]}" expansion OR new project "${primaryLocation}" (launches OR investment OR opens OR capex OR sourcing) -"market report" -"forecast" ${EXCLUDED_REPORT_SITES}`
     );
   }
 
   if (productAngles.length > 0) {
     const loc = locations[1] || primaryLocation;
     queries.push(
-      `upcoming commercial OR hotel OR hospital project "${loc}" "${productAngles[0]}" (construction OR tender OR approved) -"market size" ${EXCLUDED_REPORT_SITES}`
+      `upcoming "${industryTerm}" OR "${productAngles[0]}" "${loc}" (expansion OR tender OR launch OR contract OR approved) -"market size" ${EXCLUDED_REPORT_SITES}`
     );
   }
 
@@ -108,29 +109,29 @@ export function buildDiscoveryQueries(
     if (projectTypes[1]) {
       const loc = locations[1] || primaryLocation;
       queries.push(
-        `new ${projectTypes[1]} development "${loc}" (launches OR investment OR crore OR tender OR builder) -"market size" -"forecast" ${EXCLUDED_REPORT_SITES}`
+        `new "${projectTypes[1]}" "${loc}" (launches OR investment OR crore OR tender OR expansion) -"market size" -"forecast" ${EXCLUDED_REPORT_SITES}`
       );
     }
 
     if (segments[1]) {
       const loc = locations[2] || locations[1] || primaryLocation;
       queries.push(
-        `"${segments[1]}" upcoming project "${loc}" (construction OR capex OR contract OR tender) -"market report" ${EXCLUDED_REPORT_SITES}`
+        `"${segments[1]}" upcoming project OR expansion "${loc}" (capex OR contract OR tender OR funding) -"market report" ${EXCLUDED_REPORT_SITES}`
       );
     }
 
     if (locations[2] || productAngles[1]) {
       const loc = locations[2] || primaryLocation;
-      const angle = productAngles[1] || business.industry;
+      const angle = productAngles[1] || industryTerm;
       queries.push(
-        `new "${angle}" tender OR project "${loc}" (developer OR contractor OR crore OR approved) -"market size" ${EXCLUDED_REPORT_SITES}`
+        `new "${angle}" tender OR expansion "${loc}" (company OR launches OR crore OR approved) -"market size" ${EXCLUDED_REPORT_SITES}`
       );
     }
   }
 
   if (queries.length === 0) {
     queries.push(
-      `new commercial construction OR hotel OR hospital project "${primaryLocation}" (announces OR crore OR tender OR groundbreaking) -"market size" ${EXCLUDED_REPORT_SITES}`
+      `new "${industryTerm}" project OR expansion "${primaryLocation}" (announces OR launches OR investment OR tender) -"market size" ${EXCLUDED_REPORT_SITES}`
     );
   }
 

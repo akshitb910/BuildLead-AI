@@ -516,12 +516,12 @@ export async function runProjectDiscovery(
       if (aiAvailable && !options.targetUrl) {
         try {
           const aiRes = await generateAiText({
-            systemPrompt: `You extract structured B2B real-estate, construction, hospitality, healthcare, industrial, or infrastructure project leads from articles.
+            systemPrompt: `You extract structured B2B business opportunities, expansions, capex investments, launches, funding rounds, or procurement tenders from articles for any industry.
 Return strictly JSON:
 {
-  "isRealProject": boolean (false for generic market-size reports, industry forecasts, SEO listicles, or how-to guides; true for a specific named project, hotel/hospital/campus launch, capex expansion, or tender),
-  "name": string (clean concise project name, max 120 chars),
-  "summary": string (2-3 sentence factual project summary),
+  "isRealProject": boolean (false for generic market-size reports, industry forecasts, SEO listicles, or how-to guides; true for a specific named company launch, expansion, capex project, new facility/outlet, funding round, or tender),
+  "name": string (clean concise opportunity/project name, max 120 chars),
+  "summary": string (2-3 sentence factual opportunity summary),
   "location": string | null,
   "projectType": string | null,
   "stage": "Planning" | "Tendering" | "Under Construction" | "Completed" | null,

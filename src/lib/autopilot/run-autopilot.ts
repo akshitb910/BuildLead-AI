@@ -10,6 +10,7 @@ import { runProjectDiscovery } from "@/src/lib/discovery/discover-opportunities"
 import { enrichOpportunityIntelligence } from "@/src/lib/intelligence/enrich-opportunity";
 import { findAndPersistStakeholderContacts } from "@/src/lib/intelligence/find-contacts";
 import { generateOutreachEmailDraft } from "@/src/lib/outreach/generate-email";
+import { runDailyFollowUpSequence } from "@/src/lib/outreach/follow-up-sequence";
 import {
   isEmailDeliveryConfigured,
   sendApprovedEmailDraft,
@@ -39,6 +40,8 @@ export type AutopilotRunSummary = {
   contactsFound: number;
   emailsDrafted: number;
   emailsSent: number;
+  followUpsDrafted: number;
+  followUpsSent: number;
   deliveryConfigured: boolean;
   autopilotMode: "FULL_AUTOPILOT" | "DRAFT_AND_NOTIFY";
   autoSendAuthorized: boolean;
@@ -284,6 +287,24 @@ export async function runAutopilotForBusiness(params: {
       });
     }
 
+    // 4. Execute 30-Day Daily Follow-Up Sequence for previously contacted leads who haven't replied yet
+    let followUpsDrafted = 0;
+    let followUpsSent = 0;
+    if (blueprint.followUpEnabled) {
+      try {
+        const fuRes = await runDailyFollowUpSequence({
+          businessId: business.id,
+          userId: params.userId,
+          userEmail: params.userEmail,
+          userName: params.userName,
+        });
+        followUpsDrafted = fuRes.followUpsGenerated;
+        followUpsSent = fuRes.followUpsSent;
+      } catch (fuErr) {
+        console.warn("Autopilot daily follow-up warning:", fuErr);
+      }
+    }
+
     // Update schedule lastRunAt/nextRunAt
     const nextRun = new Date();
     nextRun.setUTCDate(
@@ -318,6 +339,8 @@ export async function runAutopilotForBusiness(params: {
       contactsFound,
       emailsDrafted,
       emailsSent,
+      followUpsDrafted,
+      followUpsSent,
       deliveryConfigured,
       autopilotMode: blueprint.autopilotMode,
       autoSendAuthorized: blueprint.autoSendAuthorized,
@@ -338,12 +361,18 @@ export async function runAutopilotForBusiness(params: {
       metadata: summaryPayload,
     });
 
-    if (projectsDiscovered > 0 || emailsDrafted > 0 || emailsSent > 0) {
+    if (
+      projectsDiscovered > 0 ||
+      emailsDrafted > 0 ||
+      emailsSent > 0 ||
+      followUpsDrafted > 0 ||
+      followUpsSent > 0
+    ) {
       await createNotification({
         userId: params.userId,
         type: "AUTOPILOT_REPORT",
-        title: `AI Autopilot: ${projectsDiscovered} projects, ${emailsSent} sent, ${emailsDrafted} drafted`,
-        message: `${business.name} cycle #${runId}: enriched ${leadsEnriched} leads, found ${contactsFound} decision-maker emails, created ${emailsDrafted} custom emails (${emailsSent} sent).`,
+        title: `AI Autopilot: ${projectsDiscovered} leads, ${emailsSent + followUpsSent} sent, ${emailsDrafted + followUpsDrafted} drafted`,
+        message: `${business.name} cycle #${runId}: ${emailsSent} initial + ${followUpsSent} follow-ups sent, ${emailsDrafted + followUpsDrafted} drafts prepared, ${contactsFound} emails found.`,
       });
     }
 
@@ -359,6 +388,8 @@ export async function runAutopilotForBusiness(params: {
       contactsFound,
       emailsDrafted,
       emailsSent,
+      followUpsDrafted,
+      followUpsSent,
       deliveryConfigured,
       autopilotMode: blueprint.autopilotMode,
       autoSendAuthorized: blueprint.autoSendAuthorized,

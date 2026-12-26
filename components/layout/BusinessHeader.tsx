@@ -34,6 +34,11 @@ export default function BusinessHeader({
       match: (p: string) => p.startsWith(`${base}/products`),
     },
     {
+      label: "Outbox & Replies",
+      href: `${base}/emails`,
+      match: (p: string) => p.startsWith(`${base}/emails`),
+    },
+    {
       label: "Campaigns",
       href: `${base}/campaigns`,
       match: (p: string) => p.startsWith(`${base}/campaigns`),

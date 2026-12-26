@@ -29,7 +29,7 @@ export type BusinessBlueprint = {
   senderName: string;
   senderTitle: string;
 
-  // 4. Hands-Free AI Autopilot Controls
+  // 4. Hands-Free AI Autopilot & 30-Day Follow-Up Controls
   autopilotEnabled: boolean;
   autopilotMode: AutopilotMode;
   autoSendAuthorized: boolean;
@@ -37,6 +37,10 @@ export type BusinessBlueprint = {
   minAutopilotScore: number;
   maxProjectsPerRun: number;
   maxEmailsPerRun: number;
+  followUpEnabled: boolean;
+  followUpDurationDays: number;
+  followUpIntervalDays: number;
+  stopOnReply: boolean;
 };
 
 export const DEFAULT_BUSINESS_BLUEPRINT: BusinessBlueprint = {
@@ -64,6 +68,10 @@ export const DEFAULT_BUSINESS_BLUEPRINT: BusinessBlueprint = {
   minAutopilotScore: 45,
   maxProjectsPerRun: 12,
   maxEmailsPerRun: 15,
+  followUpEnabled: true,
+  followUpDurationDays: 30,
+  followUpIntervalDays: 1,
+  stopOnReply: true,
 };
 
 const BLUEPRINT_MARKER = "\n---BUILDLEAD_BLUEPRINT_V1---\n";
@@ -139,6 +147,14 @@ export function normalizeBlueprint(
     minAutopilotScore: clampInt(raw.minAutopilotScore, 45, 0, 95),
     maxProjectsPerRun: clampInt(raw.maxProjectsPerRun, 12, 3, 25),
     maxEmailsPerRun: clampInt(raw.maxEmailsPerRun, 15, 1, 50),
+    followUpEnabled:
+      typeof raw.followUpEnabled === "boolean"
+        ? raw.followUpEnabled
+        : DEFAULT_BUSINESS_BLUEPRINT.followUpEnabled,
+    followUpDurationDays: clampInt(raw.followUpDurationDays, 30, 1, 60),
+    followUpIntervalDays: clampInt(raw.followUpIntervalDays, 1, 1, 7),
+    stopOnReply:
+      typeof raw.stopOnReply === "boolean" ? raw.stopOnReply : true,
   };
 }
 

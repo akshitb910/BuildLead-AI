@@ -343,8 +343,8 @@ export async function generateOutreachEmailDraft(params: {
   let inputTokens: number | null = null;
   let outputTokens: number | null = null;
 
-  const systemPrompt = `You are an elite B2B enterprise sales copywriter for construction, real estate, hospitality, and industrial suppliers.
-Write a concise, genuine, high-converting cold outreach email (under 170 words) referencing the specific project, location, and matching products.
+  const systemPrompt = `You are an elite B2B enterprise sales copywriter tailored to the seller's industry (${row.businessIndustry}).
+Write a concise, genuine, high-converting cold outreach email (under 170 words) referencing the specific opportunity/project, location, and matching products or services.
 Tone: ${resolvedTone}.
 If the seller specified industryBenchmarks ("who they want to be positioned like"), match that level of brand authority and polish WITHOUT claiming to be that other company.
 Follow any customOutreachDemands and salesOffer from the business blueprint faithfully.

@@ -312,6 +312,20 @@ export default async function DashboardPage() {
               </Link>
 
               <Link
+                href={`/businesses/${primaryBusiness.id}/emails`}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <path d="M22 2 11 13" />
+                  <path d="m22 2-7 20-4-9-9-4 20-7Z" />
+                </svg>
+                <span>Outbox &amp; Replies</span>
+                <span className="ml-auto rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                  {outreach.sent}/{outreach.sent + outreach.drafts}
+                </span>
+              </Link>
+
+              <Link
                 href={`/businesses/${primaryBusiness.id}/campaigns`}
                 className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >

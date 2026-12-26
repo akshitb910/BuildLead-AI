@@ -146,10 +146,16 @@ export default function AutopilotControlPanel({
 
         <div className="flex flex-wrap items-center gap-2.5">
           <Link
+            href={`/businesses/${businessId}/emails`}
+            className="rounded-xl border border-cyan-500/35 bg-cyan-500/15 px-4 py-2.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25"
+          >
+            Outbox &amp; Email Analytics →
+          </Link>
+          <Link
             href="/onboarding"
             className="rounded-xl border border-slate-700/80 bg-slate-800/80 px-4 py-2.5 text-xs font-semibold text-slate-200 transition hover:bg-slate-700/80"
           >
-            Edit Business Blueprint
+            Edit Blueprint
           </Link>
           <button
             type="button"
