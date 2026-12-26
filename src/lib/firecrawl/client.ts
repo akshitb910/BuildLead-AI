@@ -1,5 +1,5 @@
 const FIRECRAWL_BASE_URL =
-  process.env.FIRECRAWL_BASE_URL || "https://api.firecrawl.dev/v1";
+  process.env.FIRECRAWL_BASE_URL || "https://api.firecrawl.dev/v2";
 
 export type FirecrawlSearchResult = {
   url: string;
@@ -16,6 +16,13 @@ export type FirecrawlScrapeResult = {
   metadata: Record<string, unknown>;
 };
 
+type RawSearchItem = {
+  url?: unknown;
+  title?: unknown;
+  description?: unknown;
+  markdown?: unknown;
+};
+
 export function isFirecrawlConfigured(): boolean {
   return Boolean(process.env.FIRECRAWL_API_KEY?.trim());
 }
@@ -28,6 +35,53 @@ function getApiKey(): string {
     );
   }
   return key;
+}
+
+/**
+ * Normalizes Firecrawl search responses across both v2 (`data.web` / `data.news`)
+ * and v1 (`data` array) payloads.
+ */
+export function extractFirecrawlSearchResults(
+  payload: unknown
+): FirecrawlSearchResult[] {
+  if (!payload || typeof payload !== "object") {
+    return [];
+  }
+
+  const data = (payload as { data?: unknown }).data;
+  const rawItems: RawSearchItem[] = [];
+
+  if (Array.isArray(data)) {
+    rawItems.push(...(data as RawSearchItem[]));
+  } else if (data && typeof data === "object") {
+    const obj = data as { web?: unknown; news?: unknown };
+    if (Array.isArray(obj.web)) {
+      rawItems.push(...(obj.web as RawSearchItem[]));
+    }
+    if (Array.isArray(obj.news)) {
+      rawItems.push(...(obj.news as RawSearchItem[]));
+    }
+  }
+
+  const seen = new Set<string>();
+  const results: FirecrawlSearchResult[] = [];
+
+  for (const item of rawItems) {
+    if (!item || typeof item !== "object") continue;
+    if (typeof item.url !== "string" || !item.url.startsWith("http")) continue;
+    if (seen.has(item.url)) continue;
+    seen.add(item.url);
+
+    results.push({
+      url: item.url,
+      title: typeof item.title === "string" ? item.title.trim() : "",
+      description:
+        typeof item.description === "string" ? item.description.trim() : "",
+      markdown: typeof item.markdown === "string" ? item.markdown : undefined,
+    });
+  }
+
+  return results;
 }
 
 export async function searchWeb(
@@ -67,30 +121,8 @@ export async function searchWeb(
       );
     }
 
-    const payload = (await response.json()) as {
-      success?: boolean;
-      data?: Array<{
-        url?: string;
-        title?: string;
-        description?: string;
-        markdown?: string;
-      }>;
-    };
-
-    if (!Array.isArray(payload.data)) {
-      return [];
-    }
-
-    return payload.data
-      .filter((item): item is { url: string; title?: string; description?: string; markdown?: string } =>
-        typeof item?.url === "string" && item.url.startsWith("http")
-      )
-      .map((item) => ({
-        url: item.url,
-        title: (item.title || "").trim(),
-        description: (item.description || "").trim(),
-        markdown: typeof item.markdown === "string" ? item.markdown : undefined,
-      }));
+    const payload: unknown = await response.json();
+    return extractFirecrawlSearchResults(payload);
   } finally {
     clearTimeout(timeout);
   }
