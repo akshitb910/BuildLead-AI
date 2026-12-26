@@ -1,8 +1,13 @@
 import { auth, signOut } from "@/auth";
+import AutopilotControlPanel from "@/components/dashboard/AutopilotControlPanel";
 import DiscoverProjectsButton from "@/components/dashboard/DiscoverProjectsButton";
 import MatchOpportunitiesButton from "@/components/dashboard/MatchOpportunitiesButton";
 import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
+import {
+  getBusinessSummaryText,
+  parseBusinessBlueprint,
+} from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -357,7 +362,11 @@ export default async function DashboardPage() {
             href="/onboarding"
             className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-blue-400 transition hover:bg-blue-500/10 hover:text-blue-300"
           >
-            <span>+ Add Business &amp; ICP</span>
+            <span>
+              {primaryBusiness
+                ? "Edit AI Blueprint"
+                : "+ Setup Business & AI"}
+            </span>
           </Link>
         </nav>
 
@@ -399,14 +408,14 @@ export default async function DashboardPage() {
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-400">
-                Workspace Command Center
+                Single-Business AI Command Center
               </p>
               <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
                 Welcome back, {session.user.name?.split(" ")[0] || "there"}
               </h1>
               <p className="mt-1.5 text-sm text-slate-400">
-                Live Firecrawl project discovery, ideal client profiling, Gemini
-                intelligence, and outreach in one dark command deck.
+                Autonomous Firecrawl project discovery, responsible contact
+                finding, Gemini intelligence, and customized outreach.
               </p>
             </div>
             <div className="flex items-center gap-2.5">
@@ -415,7 +424,9 @@ export default async function DashboardPage() {
                 href="/onboarding"
                 className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
               >
-                + Add business &amp; ICP
+                {primaryBusiness
+                  ? "Edit Business & AI Blueprint"
+                  : "+ Setup Your Business"}
               </Link>
             </div>
           </header>
@@ -427,9 +438,9 @@ export default async function DashboardPage() {
           >
             {[
               {
-                label: "Businesses",
-                value: businesses.length,
-                hint: "Active ICP profiles",
+                label: "License",
+                value: businesses.length > 0 ? "1 / 1" : "0 / 1",
+                hint: "Single-business ID",
                 bar: "from-blue-500 to-indigo-500",
               },
               {
@@ -478,6 +489,16 @@ export default async function DashboardPage() {
               </div>
             ))}
           </section>
+
+          {/* LIVE HANDS-FREE AI AUTOPILOT COMMAND DECK */}
+          {primaryBusiness && (
+            <div className="mt-6">
+              <AutopilotControlPanel
+                businessId={primaryBusiness.id}
+                businessName={primaryBusiness.name}
+              />
+            </div>
+          )}
 
           {/* PIPELINE FUNNEL */}
           {opportunities.length > 0 && (
@@ -559,38 +580,40 @@ export default async function DashboardPage() {
             </section>
           )}
 
-          {/* BUSINESSES */}
+          {/* DEDICATED BUSINESS PROFILE */}
           <section className="mt-9">
-            <div className="mb-5">
-              <h2 className="text-xl font-extrabold tracking-tight text-white">
-                Your businesses
-              </h2>
-              <p className="mt-1 text-sm text-slate-400">
-                Refine what clients you want, run targeted Firecrawl discovery,
-                and re-score leads anytime.
-              </p>
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-extrabold tracking-tight text-white">
+                  Your dedicated business profile
+                </h2>
+                <p className="mt-1 text-sm text-slate-400">
+                  Each subscription ID powers 1 dedicated business profile with
+                  set-and-forget AI discovery, contact finding, and outreach.
+                </p>
+              </div>
             </div>
 
             {businesses.length === 0 ? (
               <div className="card-elevated rounded-2xl border-dashed border-slate-700 p-12 text-center">
                 <h3 className="text-xl font-bold text-white">
-                  Set up your first business &amp; Ideal Client Profile
+                  Set up your Business &amp; AI Autopilot Blueprint
                 </h3>
                 <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
-                  Tell BuildLead AI exactly what you offer, which clients and
-                  project budgets you want, and start discovering live B2B
-                  projects.
+                  Tell BuildLead AI everything about your business, who you want
+                  to be like in your industry, your exact target clients, and
+                  your email demands — then let AI run hands-free.
                 </p>
                 <Link
                   href="/onboarding"
                   className="mt-6 inline-block rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
                 >
-                  Start 4-step setup →
+                  Start 5-step Blueprint Setup →
                 </Link>
               </div>
             ) : (
-              <div className="grid gap-6 xl:grid-cols-2">
-                {businesses.map((business) => {
+              <div className="grid gap-6">
+                {businesses.slice(0, 1).map((business) => {
                   const businessProducts = products.filter(
                     (p) => p.businessId === business.id
                   );
@@ -602,13 +625,17 @@ export default async function DashboardPage() {
                       businessProducts.flatMap((p) => p.customerSegments ?? [])
                     ),
                   ];
+                  const blueprint = parseBusinessBlueprint(business.description);
+                  const cleanSummary = getBusinessSummaryText(
+                    business.description
+                  );
 
                   return (
                     <article
                       key={business.id}
                       className="card-elevated rounded-2xl p-6"
                     >
-                      <div className="flex items-start justify-between gap-4">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-4">
                           <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 text-lg font-bold text-white shadow-lg shadow-blue-600/25">
                             {business.name.charAt(0).toUpperCase()}
@@ -624,16 +651,34 @@ export default async function DashboardPage() {
                             </p>
                           </div>
                         </div>
-                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
-                          Active
-                        </span>
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]" />
+                            Active Single-ID License
+                          </span>
+                        </div>
                       </div>
 
-                      {business.description && (
-                        <p className="mt-4 line-clamp-2 text-sm text-slate-300">
-                          {business.description}
+                      {cleanSummary && (
+                        <p className="mt-4 line-clamp-3 whitespace-pre-line text-sm text-slate-300">
+                          {cleanSummary}
                         </p>
+                      )}
+
+                      {blueprint.industryBenchmarks.length > 0 && (
+                        <div className="mt-4 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-indigo-400">
+                            Industry Benchmarks:
+                          </span>
+                          {blueprint.industryBenchmarks.map((b) => (
+                            <span
+                              key={b}
+                              className="rounded-lg border border-indigo-500/30 bg-indigo-500/15 px-2.5 py-0.5 text-xs font-semibold text-indigo-200"
+                            >
+                              {b}
+                            </span>
+                          ))}
+                        </div>
                       )}
 
                       <div className="mt-5 grid gap-4 rounded-xl border border-slate-800 bg-slate-900/60 p-4 sm:grid-cols-2">
@@ -643,7 +688,7 @@ export default async function DashboardPage() {
                           </p>
                           {businessProducts.length > 0 ? (
                             <div className="mt-2 flex flex-wrap gap-1.5">
-                              {businessProducts.slice(0, 4).map((product) => (
+                              {businessProducts.slice(0, 6).map((product) => (
                                 <span
                                   key={product.id}
                                   className="rounded-lg border border-slate-700/80 bg-slate-800/80 px-2.5 py-1 text-xs font-medium text-slate-200"
@@ -665,7 +710,7 @@ export default async function DashboardPage() {
                           </p>
                           {allSegments.length > 0 ? (
                             <div className="mt-2 flex flex-wrap gap-1.5">
-                              {allSegments.slice(0, 5).map((segment) => (
+                              {allSegments.slice(0, 6).map((segment) => (
                                 <span
                                   key={segment}
                                   className="rounded-lg border border-violet-500/30 bg-violet-500/15 px-2.5 py-1 text-xs font-semibold text-violet-300"
@@ -711,7 +756,7 @@ export default async function DashboardPage() {
 
                       <div className="mt-4 space-y-3 rounded-xl border border-blue-500/20 bg-gradient-to-br from-blue-500/10 via-slate-900/70 to-indigo-500/10 p-4">
                         <p className="text-[11px] font-bold uppercase tracking-wider text-blue-300">
-                          Discovery &amp; Matching Engine
+                          Manual Discovery &amp; Matching Controls
                         </p>
                         <DiscoverProjectsButton businessId={business.id} />
                         <div className="border-t border-slate-800 pt-3">

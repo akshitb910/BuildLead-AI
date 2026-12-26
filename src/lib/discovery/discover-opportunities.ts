@@ -31,6 +31,7 @@ export type DiscoveryRequestOptions = {
   customQuery?: string;
   targetUrl?: string;
   limit?: number;
+  maxQueries?: number;
 };
 
 export type DiscoveredOpportunityItem = {
@@ -371,7 +372,13 @@ export async function runProjectDiscovery(
 
   const queriesUsed = options.targetUrl
     ? [`URL: ${options.targetUrl}`]
-    : buildDiscoveryQueries(business, products, rules, options.customQuery);
+    : buildDiscoveryQueries(
+        business,
+        products,
+        rules,
+        options.customQuery,
+        options.maxQueries ?? 3
+      );
 
   const runId = await startAgentRun({
     userId: options.userId,

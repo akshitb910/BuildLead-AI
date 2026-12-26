@@ -2,7 +2,17 @@ import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
+import {
+  normalizeBlueprint,
+  parseBusinessBlueprint,
+  serializeBusinessBlueprint,
+  type BusinessBlueprint,
+} from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import {
+  getBusinessSubscription,
+  resolveDefaultPlanTier,
+} from "@/src/lib/quotas/usage";
 
 function cleanList(value: unknown, maxItems = 40): string[] {
   if (!Array.isArray(value)) return [];
@@ -12,12 +22,116 @@ function cleanList(value: unknown, maxItems = 40): string[] {
     if (typeof item !== "string") continue;
     const trimmed = item.trim();
     const key = trimmed.toLowerCase();
-    if (trimmed && trimmed.length <= 200 && !seen.has(key) && out.length < maxItems) {
+    if (
+      trimmed &&
+      trimmed.length <= 200 &&
+      !seen.has(key) &&
+      out.length < maxItems
+    ) {
       seen.add(key);
       out.push(trimmed);
     }
   }
   return out;
+}
+
+/**
+ * Returns the authenticated user's single business profile, parsed AI Blueprint,
+ * products, target rules, discovery/autopilot schedule, and subscription status.
+ */
+export async function GET() {
+  try {
+    const session = await auth();
+    if (!session?.user?.email) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const user = await getUserByEmail(session.user.email);
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 403 });
+    }
+
+    const bizRes = await pool.query<{
+      id: number;
+      name: string;
+      website: string | null;
+      description: string | null;
+      location: string;
+      industry: string;
+      createdAt: string;
+    }>(
+      `
+      SELECT "id", "name", "website", "description", "location", "industry", "createdAt"
+      FROM "business"
+      WHERE "userId" = $1
+      ORDER BY "createdAt" ASC, "id" ASC
+      LIMIT 1
+      `,
+      [user.id]
+    );
+
+    const business = bizRes.rows[0] ?? null;
+    if (!business) {
+      return NextResponse.json({
+        business: null,
+        blueprint: null,
+        products: [],
+        targetRule: null,
+        schedule: null,
+        subscription: null,
+        singleBusinessEnforced: true,
+      });
+    }
+
+    const [productsRes, rulesRes, schedRes, subscription] = await Promise.all([
+      pool.query(
+        `
+        SELECT "id", "name", "category", "description", "applications", "customerSegments"
+        FROM "product"
+        WHERE "businessId" = $1
+        ORDER BY "id" ASC
+        `,
+        [business.id]
+      ),
+      pool.query(
+        `
+        SELECT "id", "locations", "companyTypes", "projectTypes", "targetRoles", "keywords"
+        FROM "targetRule"
+        WHERE "businessId" = $1
+        LIMIT 1
+        `,
+        [business.id]
+      ),
+      pool.query(
+        `
+        SELECT "id", "enabled", "frequency", "minNotifyScore", "lastRunAt", "nextRunAt"
+        FROM "discoverySchedule"
+        WHERE "businessId" = $1
+        LIMIT 1
+        `,
+        [business.id]
+      ),
+      getBusinessSubscription(business.id),
+    ]);
+
+    const blueprint = parseBusinessBlueprint(business.description);
+
+    return NextResponse.json({
+      business,
+      blueprint,
+      products: productsRes.rows,
+      targetRule: rulesRes.rows[0] ?? null,
+      schedule: schedRes.rows[0] ?? null,
+      subscription,
+      singleBusinessEnforced: true,
+    });
+  } catch (error) {
+    console.error("Failed to fetch business profile:", error);
+    return NextResponse.json(
+      { error: "Failed to load business profile" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function POST(request: Request) {
@@ -34,6 +148,22 @@ export async function POST(request: Request) {
       return NextResponse.json(
         { error: "User account not found" },
         { status: 403 }
+      );
+    }
+
+    // Enforce single-business-per-account subscription license
+    const existingBiz = await pool.query<{ id: number; name: string }>(
+      `SELECT "id", "name" FROM "business" WHERE "userId" = $1 ORDER BY "id" ASC LIMIT 1`,
+      [user.id]
+    );
+    if (existingBiz.rows[0]) {
+      return NextResponse.json(
+        {
+          error:
+            "Each subscription ID is limited to 1 business profile. Please edit your existing business blueprint instead.",
+          existingBusinessId: existingBiz.rows[0].id,
+        },
+        { status: 409 }
       );
     }
 
@@ -70,32 +200,69 @@ export async function POST(request: Request) {
         ? body.website.trim().slice(0, 500)
         : null;
 
-    // Combine USP + exact requirement brief + budget/stage preferences into a crisp business description
-    const baseDesc =
-      typeof body.description === "string" ? body.description.trim() : "";
-    const exactGoal =
-      typeof body.exactGoal === "string" ? body.exactGoal.trim() : "";
-    const dealSize =
-      typeof body.dealSize === "string" ? body.dealSize.trim() : "";
-    const preferredStages = cleanList(body.preferredStages, 10);
+    // Build structured AI Business Blueprint (supports both new `blueprint` object and legacy top-level fields)
+    const rawBlueprint =
+      body.blueprint &&
+      typeof body.blueprint === "object" &&
+      !Array.isArray(body.blueprint)
+        ? (body.blueprint as Record<string, unknown>)
+        : {};
 
-    const descriptionParts = [
-      baseDesc,
-      exactGoal ? `Exact Client Requirement: ${exactGoal}` : "",
-      dealSize ? `Target Project / Deal Size: ${dealSize}` : "",
-      preferredStages.length > 0
-        ? `Preferred Project Stages: ${preferredStages.join(", ")}`
-        : "",
-    ].filter(Boolean);
+    const blueprint: BusinessBlueprint = normalizeBlueprint({
+      ...rawBlueprint,
+      usp:
+        typeof rawBlueprint.usp === "string" && rawBlueprint.usp.trim()
+          ? rawBlueprint.usp
+          : typeof body.description === "string"
+            ? body.description
+            : "",
+      primaryGoal:
+        typeof rawBlueprint.primaryGoal === "string" &&
+        rawBlueprint.primaryGoal.trim()
+          ? rawBlueprint.primaryGoal
+          : typeof body.exactGoal === "string"
+            ? body.exactGoal
+            : "",
+      dealSize:
+        typeof rawBlueprint.dealSize === "string" && rawBlueprint.dealSize.trim()
+          ? rawBlueprint.dealSize
+          : typeof body.dealSize === "string"
+            ? body.dealSize
+            : "",
+      preferredStages:
+        Array.isArray(rawBlueprint.preferredStages) &&
+        rawBlueprint.preferredStages.length > 0
+          ? rawBlueprint.preferredStages
+          : cleanList(body.preferredStages, 10),
+      senderName:
+        typeof rawBlueprint.senderName === "string" &&
+        rawBlueprint.senderName.trim()
+          ? rawBlueprint.senderName
+          : user.name || name,
+    });
 
-    const combinedDescription =
-      descriptionParts.length > 0
-        ? descriptionParts.join("\n\n").slice(0, 5000)
-        : null;
+    const serializedDescription = serializeBusinessBlueprint(blueprint);
 
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
+
+      // Double-check inside transaction to prevent concurrent second-business race
+      const txExisting = await client.query<{ id: number }>(
+        `SELECT "id" FROM "business" WHERE "userId" = $1 LIMIT 1`,
+        [user.id]
+      );
+      if (txExisting.rows[0]) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          {
+            error:
+              "Each subscription ID is limited to 1 business profile. Please edit your existing business blueprint instead.",
+            existingBusinessId: txExisting.rows[0].id,
+          },
+          { status: 409 }
+        );
+      }
 
       const businessRes = await client.query(
         `
@@ -103,42 +270,55 @@ export async function POST(request: Request) {
         VALUES ($1, $2, $3, $4, $5, $6)
         RETURNING *
         `,
-        [user.id, name, website, combinedDescription, location, industry]
+        [user.id, name, website, serializedDescription, location, industry]
       );
 
       const business = businessRes.rows[0];
 
-      // Optional flagship product created atomically during detailed onboarding
-      let product = null;
-      if (body.product && typeof body.product === "object" && !Array.isArray(body.product)) {
-        const p = body.product as Record<string, unknown>;
-        const prodName = typeof p.name === "string" ? p.name.trim() : "";
-        if (prodName) {
-          const prodRes = await client.query(
-            `
-            INSERT INTO "product"
-              ("businessId", "name", "category", "description", "applications", "customerSegments")
-            VALUES ($1, $2, $3, $4, $5::text[], $6::text[])
-            RETURNING *
-            `,
-            [
-              business.id,
-              prodName.slice(0, 200),
-              typeof p.category === "string" && p.category.trim()
-                ? p.category.trim().slice(0, 200)
-                : industry,
-              typeof p.description === "string" && p.description.trim()
-                ? p.description.trim().slice(0, 5000)
-                : null,
-              cleanList(p.applications, 30),
-              cleanList(p.customerSegments, 30),
-            ]
-          );
-          product = prodRes.rows[0];
+      // Support either `products: [...]` array or single `product: {...}`
+      const rawProducts: Array<Record<string, unknown>> = [];
+      if (Array.isArray(body.products)) {
+        for (const item of body.products.slice(0, 10)) {
+          if (item && typeof item === "object" && !Array.isArray(item)) {
+            rawProducts.push(item as Record<string, unknown>);
+          }
         }
+      } else if (
+        body.product &&
+        typeof body.product === "object" &&
+        !Array.isArray(body.product)
+      ) {
+        rawProducts.push(body.product as Record<string, unknown>);
       }
 
-      // Optional detailed Client ICP / TargetRule saved atomically
+      const createdProducts = [];
+      for (const p of rawProducts) {
+        const prodName = typeof p.name === "string" ? p.name.trim() : "";
+        if (!prodName) continue;
+        const prodRes = await client.query(
+          `
+          INSERT INTO "product"
+            ("businessId", "name", "category", "description", "applications", "customerSegments")
+          VALUES ($1, $2, $3, $4, $5::text[], $6::text[])
+          RETURNING *
+          `,
+          [
+            business.id,
+            prodName.slice(0, 200),
+            typeof p.category === "string" && p.category.trim()
+              ? p.category.trim().slice(0, 200)
+              : industry,
+            typeof p.description === "string" && p.description.trim()
+              ? p.description.trim().slice(0, 5000)
+              : null,
+            cleanList(p.applications, 30),
+            cleanList(p.customerSegments, 30),
+          ]
+        );
+        createdProducts.push(prodRes.rows[0]);
+      }
+
+      // Detailed Client ICP / TargetRule saved atomically
       let targetRule = null;
       if (
         body.targetRules &&
@@ -152,56 +332,92 @@ export async function POST(request: Request) {
         const targetRoles = cleanList(tr.targetRoles, 50);
         const keywords = cleanList(tr.keywords, 50);
 
-        if (
-          locations.length > 0 ||
-          companyTypes.length > 0 ||
-          projectTypes.length > 0 ||
-          targetRoles.length > 0 ||
-          keywords.length > 0
-        ) {
-          const ruleRes = await client.query(
-            `
-            INSERT INTO "targetRule"
-              ("businessId", "locations", "companyTypes", "projectTypes", "targetRoles", "keywords")
-            VALUES ($1, $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
-            ON CONFLICT ("businessId")
-            DO UPDATE SET
-              "locations" = EXCLUDED."locations",
-              "companyTypes" = EXCLUDED."companyTypes",
-              "projectTypes" = EXCLUDED."projectTypes",
-              "targetRoles" = EXCLUDED."targetRoles",
-              "keywords" = EXCLUDED."keywords"
-            RETURNING *
-            `,
-            [
-              business.id,
-              locations.length > 0 ? locations : [location],
-              companyTypes,
-              projectTypes,
-              targetRoles,
-              keywords,
-            ]
-          );
-          targetRule = ruleRes.rows[0];
-        }
+        const ruleRes = await client.query(
+          `
+          INSERT INTO "targetRule"
+            ("businessId", "locations", "companyTypes", "projectTypes", "targetRoles", "keywords")
+          VALUES ($1, $2::text[], $3::text[], $4::text[], $5::text[], $6::text[])
+          ON CONFLICT ("businessId")
+          DO UPDATE SET
+            "locations" = EXCLUDED."locations",
+            "companyTypes" = EXCLUDED."companyTypes",
+            "projectTypes" = EXCLUDED."projectTypes",
+            "targetRoles" = EXCLUDED."targetRoles",
+            "keywords" = EXCLUDED."keywords"
+          RETURNING *
+          `,
+          [
+            business.id,
+            locations.length > 0 ? locations : [location],
+            companyTypes,
+            projectTypes,
+            targetRoles,
+            keywords,
+          ]
+        );
+        targetRule = ruleRes.rows[0];
       }
+
+      // Initialize Autopilot / DiscoverySchedule automatically
+      const nextRunAt = new Date();
+      nextRunAt.setUTCHours(nextRunAt.getUTCHours() + 1);
+      await client.query(
+        `
+        INSERT INTO "discoverySchedule"
+          ("businessId", "enabled", "frequency", "minNotifyScore", "nextRunAt")
+        VALUES ($1, $2, $3, $4, $5)
+        ON CONFLICT ("businessId")
+        DO UPDATE SET
+          "enabled" = EXCLUDED."enabled",
+          "frequency" = EXCLUDED."frequency",
+          "minNotifyScore" = EXCLUDED."minNotifyScore",
+          "nextRunAt" = EXCLUDED."nextRunAt",
+          "updatedAt" = NOW()
+        `,
+        [
+          business.id,
+          blueprint.autopilotEnabled,
+          blueprint.autopilotFrequency,
+          blueprint.minAutopilotScore,
+          blueprint.autopilotEnabled ? nextRunAt.toISOString() : null,
+        ]
+      );
+
+      // Ensure subscription row exists for this single-business license
+      await client.query(
+        `
+        INSERT INTO "subscription" ("businessId", "plan", "status")
+        VALUES ($1, $2, 'ACTIVE')
+        ON CONFLICT ("businessId") DO NOTHING
+        `,
+        [business.id, resolveDefaultPlanTier()]
+      );
 
       await client.query("COMMIT");
 
       await recordAuditLog({
         userId: user.id,
         businessId: business.id,
-        action: "BUSINESS_ONBOARDED",
+        action: "BUSINESS_BLUEPRINT_CREATED",
         entityType: "Business",
         entityId: business.id,
         metadata: {
-          hasProduct: Boolean(product),
+          productsCount: createdProducts.length,
           hasTargetRule: Boolean(targetRule),
+          autopilotEnabled: blueprint.autopilotEnabled,
+          autopilotMode: blueprint.autopilotMode,
+          autoSendAuthorized: blueprint.autoSendAuthorized,
         },
       });
 
       return NextResponse.json(
-        { ...business, product, targetRule },
+        {
+          ...business,
+          blueprint,
+          products: createdProducts,
+          product: createdProducts[0] ?? null,
+          targetRule,
+        },
         { status: 201 }
       );
     } catch (error) {

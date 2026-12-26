@@ -258,11 +258,12 @@ function BillingContent() {
                     </p>
 
                     <ul className="mt-5 flex-1 space-y-2.5 text-sm text-slate-300">
-                      <li>✓ {plan.monthlyDiscoveryRuns} discovery runs / mo</li>
-                      <li>✓ {plan.monthlyAiEnrichments} AI enrichments / mo</li>
-                      <li>✓ {plan.monthlyAiEmails} AI outreach drafts / mo</li>
-                      <li>✓ Up to {plan.maxProductsPerBusiness} products</li>
-                      <li>✓ Stakeholder contact finder &amp; CSV exports</li>
+                      <li>✓ 1 dedicated business profile per subscription ID</li>
+                      <li>✓ {plan.monthlyDiscoveryRuns} automated discovery runs / mo</li>
+                      <li>✓ {plan.monthlyAiEnrichments} Gemini lead enrichments / mo</li>
+                      <li>✓ {plan.monthlyAiEmails} customized AI outreach emails / mo</li>
+                      <li>✓ Auto decision-maker email finder &amp; hands-free Autopilot</li>
+                      <li>✓ Up to {plan.maxProductsPerBusiness} products &amp; CSV exports</li>
                     </ul>
 
                     {tier === "FREE" ? (

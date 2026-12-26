@@ -1,6 +1,11 @@
 import { NextResponse } from "next/server";
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { requireOwnedBusiness } from "@/src/lib/auth/require-business";
+import {
+  getBusinessSummaryText,
+  parseBusinessBlueprint,
+  serializeBusinessBlueprint,
+} from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 
 type RouteContext = {
@@ -48,6 +53,8 @@ export async function GET(
       [access.business.id]
     );
 
+    const blueprint = parseBusinessBlueprint(access.business.description);
+
     return NextResponse.json({
       business: {
         id: access.business.id,
@@ -55,7 +62,9 @@ export async function GET(
         industry: access.business.industry,
         location: access.business.location,
         website: access.business.website,
-        description: access.business.description,
+        description:
+          blueprint.primaryGoal ||
+          getBusinessSummaryText(access.business.description),
       },
       targetRules: result.rows[0] ?? null,
     });
@@ -155,17 +164,21 @@ export async function PUT(
     );
 
     if (typeof input.businessBrief === "string") {
+      const existingBlueprint = parseBusinessBlueprint(
+        access.business.description
+      );
+      const updatedSerialized = serializeBusinessBlueprint({
+        ...existingBlueprint,
+        primaryGoal: input.businessBrief.trim().slice(0, 1500),
+      });
+
       await pool.query(
         `
         UPDATE "business"
         SET "description" = $1
         WHERE "id" = $2 AND "userId" = $3
         `,
-        [
-          input.businessBrief.trim().slice(0, 5000) || null,
-          access.business.id,
-          access.user.id,
-        ]
+        [updatedSerialized, access.business.id, access.user.id]
       );
     }
 

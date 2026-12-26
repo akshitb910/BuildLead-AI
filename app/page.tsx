@@ -94,21 +94,22 @@ export default async function HomePage() {
           <div className="lg:col-span-6">
             <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold text-blue-300">
               <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" />
-              Firecrawl v2 + Gemini AI · B2B Project Intelligence
+              Single-ID Subscription · Hands-Free B2B AI Autopilot
             </span>
 
             <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-              Tell us the exact clients you want.{" "}
+              Explain your business once.{" "}
               <span className="bg-gradient-to-r from-blue-400 via-indigo-400 to-cyan-300 bg-clip-text text-transparent">
-                We find the projects.
+                Our AI finds clients &amp; sends emails.
               </span>
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
-              Define your products, applications, target customer segments,
-              decision-makers, and deal criteria in detail. BuildLead AI scans
-              the web for real upcoming projects, ranks every match, finds
-              official contacts, and drafts personalized outreach.
+              One subscription ID powers one dedicated business autopilot. Tell
+              BuildLead AI your industry, who you aspire to be like, your exact
+              target clients, goals, and email demands — and our AI
+              automatically discovers projects, pulls responsible decision-maker
+              emails, writes custom pitches, and sends outreach hands-free.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
@@ -117,8 +118,8 @@ export default async function HomePage() {
                 className="rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-blue-600/30 transition hover:brightness-110"
               >
                 {isSignedIn
-                  ? "Go to your workspace →"
-                  : "Get started free with Google"}
+                  ? "Open Your AI Autopilot →"
+                  : "Activate Your AI Autopilot →"}
               </Link>
               <a
                 href="#workflow"
@@ -129,9 +130,9 @@ export default async function HomePage() {
             </div>
 
             <div className="mt-8 flex flex-wrap gap-5 text-xs font-semibold text-slate-400">
-              <span className="text-emerald-400">✓ Live Firecrawl v2 discovery</span>
-              <span className="text-blue-400">✓ Gemini AI lead intelligence</span>
-              <span className="text-violet-400">✓ Human-approved outreach</span>
+              <span className="text-emerald-400">✓ 1 dedicated business per ID</span>
+              <span className="text-blue-400">✓ Auto decision-maker emails</span>
+              <span className="text-violet-400">✓ Set-and-forget AI outreach</span>
             </div>
           </div>
 
@@ -142,7 +143,7 @@ export default async function HomePage() {
                 <div>
                   <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-400">
                     <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                    Discovered &amp; Gemini-Verified Lead
+                    Autopilot Cycle · Gemini-Verified Lead
                   </p>
                   <h2 className="mt-1 text-lg font-bold text-white">
                     Grand Horizon 280-Key Luxury Hotel
@@ -173,7 +174,7 @@ export default async function HomePage() {
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-xs">
                     <p className="font-bold uppercase tracking-wider text-slate-400">
-                      Stakeholder Found
+                      Responsible Contact Found
                     </p>
                     <p className="mt-1.5 font-semibold text-white">
                       Horizon Hospitality Developers
@@ -184,13 +185,13 @@ export default async function HomePage() {
                   </div>
                   <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3.5 text-xs">
                     <p className="font-bold uppercase tracking-wider text-violet-300">
-                      AI Outreach Draft Ready
+                      Custom AI Email Dispatched
                     </p>
                     <p className="mt-1.5 font-semibold text-white">
                       Porcelain Tiles supply for Grand Horizon
                     </p>
-                    <p className="text-violet-300">
-                      Editable draft · Awaiting your approval
+                    <p className="text-emerald-300">
+                      Customized to your brief &amp; offer · Sent on Autopilot
                     </p>
                   </div>
                 </div>
@@ -204,10 +205,10 @@ export default async function HomePage() {
       <section id="workflow" className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
         <div className="max-w-2xl">
           <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
-            End-to-End Revenue Workflow
+            Set-and-Forget Revenue Workflow
           </p>
           <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
-            From your ideal client brief to signed B2B deals in four steps
+            Configure your business blueprint once. Let AI run daily.
           </h2>
         </div>
 
@@ -215,23 +216,23 @@ export default async function HomePage() {
           {[
             {
               step: "01",
-              title: "Define Exact Client & Product ICP",
-              desc: "Tell us what you sell, where it's used, who buys it, target cities, project budgets, decision-makers, and exact buying signals.",
+              title: "Complete Your Business Blueprint",
+              desc: "Elaborate your industry, role-model benchmarks, products, customer segments, target cities, goals, and custom email demands once.",
             },
             {
               step: "02",
-              title: "AI-Filtered Web Discovery",
-              desc: "Firecrawl v2 + Gemini automatically hunt for real upcoming projects while filtering out market reports and SEO listicles.",
+              title: "Automatic High-Volume Discovery",
+              desc: "Firecrawl v2 + Gemini continuously scan the web for real upcoming projects matching your criteria while filtering out market reports.",
             },
             {
               step: "03",
-              title: "Score, Enrich & Find Contacts",
-              desc: "Rank leads with explainable scores, extract budgets & timelines, and pull official procurement contacts from company websites.",
+              title: "Auto-Find Responsible Contacts",
+              desc: "AI enriches project budgets & stakeholders, then automatically discovers official procurement and project decision-maker emails.",
             },
             {
               step: "04",
-              title: "Draft & Launch Outreach",
-              desc: "Generate tailored B2B emails per project or across bulk campaigns, edit every draft, approve before sending, or export CSV.",
+              title: "Custom AI Emails on Autopilot",
+              desc: "Gemini writes tailored outreach following your exact offers and tone, then auto-sends on schedule or saves drafts per your preference.",
             },
           ].map((item) => (
             <div key={item.step} className="card-elevated rounded-2xl p-6">
@@ -371,23 +372,25 @@ export default async function HomePage() {
 
                 <ul className="mt-6 flex-1 space-y-3 text-sm text-slate-300">
                   <li>
-                    ✓ <strong>{limits.monthlyDiscoveryRuns}</strong> web
+                    ✓ <strong>1 dedicated business</strong> per subscription ID
+                  </li>
+                  <li>
+                    ✓ <strong>{limits.monthlyDiscoveryRuns}</strong> automated
                     discovery runs / mo
                   </li>
                   <li>
-                    ✓ <strong>{limits.monthlyAiEnrichments}</strong> AI lead
+                    ✓ <strong>{limits.monthlyAiEnrichments}</strong> Gemini lead
                     enrichments / mo
                   </li>
                   <li>
-                    ✓ <strong>{limits.monthlyAiEmails}</strong> AI outreach
-                    email drafts / mo
+                    ✓ <strong>{limits.monthlyAiEmails}</strong> customized AI
+                    outreach emails / mo
                   </li>
+                  <li>✓ Auto decision-maker email finder &amp; hands-free Autopilot</li>
                   <li>
                     ✓ Up to <strong>{limits.maxProductsPerBusiness}</strong>{" "}
-                    catalog products
+                    catalog products &amp; CSV exports
                   </li>
-                  <li>✓ Stakeholder contact finder &amp; CSV export</li>
-                  <li>✓ Scheduled auto-discovery &amp; campaigns</li>
                 </ul>
 
                 <Link

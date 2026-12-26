@@ -198,6 +198,16 @@ export async function findAndPersistStakeholderContacts(params: {
     throw new Error("Opportunity not found");
   }
 
+  const rulesRes = await pool.query<{ targetRoles: string[] }>(
+    `SELECT "targetRoles" FROM "targetRule" WHERE "businessId" = $1 LIMIT 1`,
+    [params.businessId]
+  );
+  const targetRoles = (rulesRes.rows[0]?.targetRoles ?? []).slice(0, 3);
+  const roleHint =
+    targetRoles.length > 0
+      ? targetRoles.map((r) => `"${r}"`).join(" OR ")
+      : "procurement OR projects OR sales";
+
   const searchedCompany =
     params.targetCompany?.trim() ||
     opp.organizationName ||
@@ -205,9 +215,9 @@ export async function findAndPersistStakeholderContacts(params: {
     opp.projectName;
 
   const locationHint = opp.projectLocation ? ` ${opp.projectLocation}` : "";
-  const query = `"${searchedCompany}"${locationHint} contact email procurement OR projects OR sales official website`;
+  const query = `"${searchedCompany}"${locationHint} contact email (${roleHint} OR vendor) official website`;
 
-  const searchResults = await searchWeb(query, { limit: 4 });
+  const searchResults = await searchWeb(query, { limit: 5 });
   const discovered: DiscoveredBusinessContact[] = [];
   const seenEmails = new Set<string>();
 

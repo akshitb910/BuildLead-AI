@@ -1,5 +1,6 @@
 import { generateAiText, logAiGeneration } from "@/src/lib/ai/provider";
 import { recordAuditLog } from "@/src/lib/audit/log";
+import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import { getBusinessUsageSummary } from "@/src/lib/quotas/usage";
 
@@ -10,7 +11,14 @@ export type EmailDraftContext = {
   businessIndustry: string;
   businessLocation: string;
   businessWebsite: string | null;
+  businessUsp?: string;
+  industryBenchmarks?: string[];
+  certifications?: string[];
+  primaryGoal?: string;
+  salesOffer?: string;
+  customOutreachDemands?: string;
   senderName: string;
+  senderTitle?: string;
   projectName: string;
   projectLocation: string | null;
   projectType: string | null;
@@ -84,7 +92,9 @@ export function composeFallbackOutreachEmail(
         : `I came across the ${ctx.projectName} development${locationPart}${stagePart} and thought our team at ${ctx.businessName} could be a valuable specification and supply partner.`;
 
   const valueLines: string[] = [];
-  if (applications.length > 0) {
+  if (ctx.businessUsp) {
+    valueLines.push(ctx.businessUsp);
+  } else if (applications.length > 0) {
     valueLines.push(
       `We specialize in ${productPhrase} engineered for ${applications.join(", ")}.`
     );
@@ -100,16 +110,24 @@ export function composeFallbackOutreachEmail(
     );
   }
 
+  if (ctx.certifications && ctx.certifications.length > 0) {
+    valueLines.push(`Certified for ${ctx.certifications.slice(0, 3).join(", ")}.`);
+  }
+
   if (ctx.customNotes?.trim()) {
     valueLines.push(ctx.customNotes.trim());
   }
 
-  const cta =
-    ctx.tone === "direct"
+  const cta = ctx.salesOffer?.trim()
+    ? ctx.salesOffer.trim()
+    : ctx.tone === "direct"
       ? "Would you be open to a brief 10-minute call next week, or should I send over our technical spec sheet and sample kit?"
       : "I would be glad to share our project specification brochure and physical sample kit for your evaluation team. Would you have 15 minutes next week for a quick introduction?";
 
   const websiteLine = ctx.businessWebsite ? `\n${ctx.businessWebsite}` : "";
+  const senderLine = ctx.senderTitle
+    ? `${ctx.senderName} · ${ctx.senderTitle}`
+    : ctx.senderName;
 
   const body = [
     greeting,
@@ -121,7 +139,7 @@ export function composeFallbackOutreachEmail(
     cta,
     "",
     "Best regards,",
-    ctx.senderName,
+    senderLine,
     `${ctx.businessName} · ${ctx.businessLocation}${websiteLine}`,
   ].join("\n");
 
@@ -191,8 +209,6 @@ export async function generateOutreachEmailDraft(params: {
     );
   }
 
-  const tone: OutreachTone = params.tone || "consultative";
-
   const oppRes = await pool.query<{
     opportunityId: number;
     qualificationReason: string | null;
@@ -206,6 +222,7 @@ export async function generateOutreachEmailDraft(params: {
     businessIndustry: string;
     businessLocation: string;
     businessWebsite: string | null;
+    businessDescription: string | null;
     organizationName: string | null;
     contactName: string | null;
     contactRole: string | null;
@@ -225,6 +242,7 @@ export async function generateOutreachEmailDraft(params: {
       b."industry" AS "businessIndustry",
       b."location" AS "businessLocation",
       b."website" AS "businessWebsite",
+      b."description" AS "businessDescription",
       org."name" AS "organizationName",
       c."fullName" AS "contactName",
       c."role" AS "contactRole",
@@ -244,6 +262,9 @@ export async function generateOutreachEmailDraft(params: {
   if (!row) {
     throw new Error("Opportunity not found");
   }
+
+  const blueprint = parseBusinessBlueprint(row.businessDescription);
+  const resolvedTone: OutreachTone = params.tone || blueprint.brandVoice || "consultative";
 
   const productsRes = await pool.query<{
     name: string;
@@ -277,12 +298,32 @@ export async function generateOutreachEmailDraft(params: {
     }
   }
 
+  const combinedNotes = [
+    blueprint.customOutreachDemands,
+    params.customNotes?.trim() || "",
+  ]
+    .filter(Boolean)
+    .join(" | ");
+
   const ctx: EmailDraftContext = {
     businessName: row.businessName,
     businessIndustry: row.businessIndustry,
     businessLocation: row.businessLocation,
     businessWebsite: row.businessWebsite,
-    senderName: params.userName || row.businessName,
+    businessUsp: blueprint.usp || undefined,
+    industryBenchmarks:
+      blueprint.industryBenchmarks.length > 0
+        ? blueprint.industryBenchmarks
+        : undefined,
+    certifications:
+      blueprint.certifications.length > 0
+        ? blueprint.certifications
+        : undefined,
+    primaryGoal: blueprint.primaryGoal || undefined,
+    salesOffer: blueprint.salesOffer || undefined,
+    customOutreachDemands: blueprint.customOutreachDemands || undefined,
+    senderName: blueprint.senderName || params.userName || row.businessName,
+    senderTitle: blueprint.senderTitle || undefined,
     projectName: row.projectName,
     projectLocation: row.projectLocation,
     projectType: row.projectType,
@@ -294,17 +335,19 @@ export async function generateOutreachEmailDraft(params: {
     recipientName: row.contactName,
     recipientRole: row.contactRole,
     organizationName: row.organizationName,
-    tone,
-    customNotes: params.customNotes,
+    tone: resolvedTone,
+    customNotes: combinedNotes || undefined,
   };
 
   let composed = composeFallbackOutreachEmail(ctx);
   let inputTokens: number | null = null;
   let outputTokens: number | null = null;
 
-  const systemPrompt = `You are a B2B enterprise sales copywriter for construction, real estate, hospitality, and industrial suppliers.
-Write a concise, genuine, non-spammy cold outreach email (under 160 words) referencing the specific project and matching products.
-Tone: ${tone}.
+  const systemPrompt = `You are an elite B2B enterprise sales copywriter for construction, real estate, hospitality, and industrial suppliers.
+Write a concise, genuine, high-converting cold outreach email (under 170 words) referencing the specific project, location, and matching products.
+Tone: ${resolvedTone}.
+If the seller specified industryBenchmarks ("who they want to be positioned like"), match that level of brand authority and polish WITHOUT claiming to be that other company.
+Follow any customOutreachDemands and salesOffer from the business blueprint faithfully.
 Return strictly valid JSON with keys: { "subject": string, "body": string }.
 Never invent fake case studies, fake discounts, or fake contact details.`;
 
@@ -399,7 +442,7 @@ Never invent fake case studies, fake discounts, or fake contact details.`;
     metadata: {
       opportunityId: params.opportunityId,
       modelUsed: composed.modelUsed,
-      tone,
+      tone: resolvedTone,
     },
   });
 
