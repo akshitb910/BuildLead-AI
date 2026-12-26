@@ -77,30 +77,36 @@ export default async function HomePage() {
       </header>
 
       {/* HERO */}
-      <section className="relative overflow-hidden border-b border-slate-200 bg-white">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:py-24">
+      <section className="bg-grid-subtle relative overflow-hidden border-b border-slate-200 bg-white">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-24 left-1/2 h-96 w-[760px] -translate-x-1/2 rounded-full bg-gradient-to-r from-blue-500/15 via-indigo-500/15 to-sky-400/15 blur-3xl"
+        />
+        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:py-24">
           <div className="lg:col-span-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-semibold text-blue-700">
+            <span className="inline-flex items-center gap-2 rounded-full border border-blue-200/80 bg-blue-50/90 px-3.5 py-1 text-xs font-semibold text-blue-700 shadow-xs">
               <span className="h-2 w-2 rounded-full bg-blue-600" />
-              B2B Project Intelligence &amp; Sales Outreach Platform
+              Firecrawl v2 + Gemini AI · B2B Project Intelligence
             </span>
 
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[52px] lg:leading-[1.1]">
+            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
               Turn upcoming projects into{" "}
-              <span className="text-blue-600">qualified B2B pipeline</span>
+              <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                qualified B2B pipeline
+              </span>
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-7 text-slate-600 sm:text-lg">
-              BuildLead AI discovers commercial, hospitality, healthcare,
+              BuildLead AI discovers real commercial, hospitality, healthcare,
               residential, and infrastructure projects across the web, matches
               them to your exact products &amp; customer segments, finds
-              stakeholder contacts, and drafts personalized outreach emails.
+              official contacts, and drafts personalized outreach emails.
             </p>
 
             <div className="mt-8 flex flex-wrap items-center gap-3">
               <Link
                 href={isSignedIn ? "/dashboard" : "/login"}
-                className="rounded-xl bg-blue-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-200 transition hover:bg-blue-700"
+                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition hover:from-blue-700 hover:to-indigo-700"
               >
                 {isSignedIn
                   ? "Go to your workspace →"
@@ -108,16 +114,16 @@ export default async function HomePage() {
               </Link>
               <a
                 href="#workflow"
-                className="rounded-xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="rounded-xl border border-slate-200 bg-white px-6 py-3.5 text-sm font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
               >
                 See how it works
               </a>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-6 text-xs font-medium text-slate-500">
-              <span>✓ Live Firecrawl web discovery</span>
-              <span>✓ Explainable product &amp; segment scoring</span>
-              <span>✓ Human-approved AI outreach</span>
+            <div className="mt-8 flex flex-wrap gap-5 text-xs font-semibold text-slate-500">
+              <span>✓ Live Firecrawl v2 discovery</span>
+              <span>✓ Gemini AI lead intelligence</span>
+              <span>✓ Human-approved outreach</span>
             </div>
           </div>
 

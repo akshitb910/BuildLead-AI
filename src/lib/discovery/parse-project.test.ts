@@ -7,11 +7,38 @@ import {
   extractStage,
   extractStakeholders,
   extractTimeline,
+  isLikelyNonProjectSource,
   normalizeSourceUrl,
   parseProjectFromSource,
 } from "./parse-project";
 
 describe("project discovery parser", () => {
+  it("filters out generic market-research reports and SEO listicles", () => {
+    expect(
+      isLikelyNonProjectSource({
+        url: "https://www.mordorintelligence.com/industry-reports/india-residential-construction-market",
+        title: "India Residential Construction Market Size & Share Analysis (2026 - 2031)",
+        description: "Market size is estimated at USD 263.89 Billion.",
+      })
+    ).toBe(true);
+
+    expect(
+      isLikelyNonProjectSource({
+        url: "https://blog.example.com/delhi-projects",
+        title: "Upcoming Projects in Delhi NCR 2026: Living Database",
+        description: "Top 10 upcoming real estate launches in Delhi NCR",
+      })
+    ).toBe(true);
+
+    expect(
+      parseProjectFromSource({
+        url: "https://www.mordorintelligence.com/industry-reports/india-construction",
+        title: "India Construction Market Size (2026",
+        description: "Market share analysis and forecast 2026-2031",
+      })
+    ).toBeNull();
+  });
+
   it("normalizes source URLs and strips hash & tracking params", () => {
     expect(
       normalizeSourceUrl(
@@ -83,6 +110,7 @@ describe("buildDiscoveryQueries", () => {
     expect(queries.length).toBeGreaterThanOrEqual(2);
     expect(queries.length).toBeLessThanOrEqual(3);
     expect(queries[0]).toContain("Bengaluru");
+    expect(queries[0]).toContain("-site:mordorintelligence.com");
     expect(queries.some((q) => q.includes("Hotels"))).toBe(true);
   });
 

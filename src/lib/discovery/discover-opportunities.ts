@@ -1,3 +1,4 @@
+import { generateAiText, getConfiguredAiProvider } from "@/src/lib/ai/provider";
 import { pool } from "@/src/lib/db/pool";
 import {
   completeAgentRun,
@@ -12,6 +13,7 @@ import {
 } from "@/src/lib/firecrawl/client";
 import { buildDiscoveryQueries } from "@/src/lib/discovery/build-queries";
 import {
+  isLikelyNonProjectSource,
   normalizeSourceUrl,
   parseProjectFromSource,
   type ParsedProject,
@@ -50,6 +52,7 @@ export type DiscoveryRunResult = {
   discoveredCount: number;
   reusedCount: number;
   skippedDuplicateCount: number;
+  filteredOutCount: number;
   cachedSourceCount: number;
   opportunities: DiscoveredOpportunityItem[];
   quotaRemaining: number;
@@ -478,11 +481,111 @@ export async function runProjectDiscovery(
     let discoveredCount = 0;
     let reusedCount = 0;
     let skippedDuplicateCount = 0;
+    let filteredOutCount = 0;
     const opportunities: DiscoveredOpportunityItem[] = [];
+    const aiAvailable = getConfiguredAiProvider() !== "none";
 
     for (const candidate of candidates) {
-      const parsed = parseProjectFromSource(candidate);
-      if (!parsed) continue;
+      if (!options.targetUrl && isLikelyNonProjectSource(candidate)) {
+        filteredOutCount += 1;
+        continue;
+      }
+
+      let parsed = parseProjectFromSource(candidate, {
+        allowNoise: Boolean(options.targetUrl),
+      });
+      if (!parsed) {
+        filteredOutCount += 1;
+        continue;
+      }
+
+      // When Gemini/OpenAI is configured, validate & refine project extraction
+      if (aiAvailable && !options.targetUrl) {
+        try {
+          const aiRes = await generateAiText({
+            systemPrompt: `You extract structured B2B real-estate, construction, hospitality, healthcare, industrial, or infrastructure project leads from articles.
+Return strictly JSON:
+{
+  "isRealProject": boolean (false for generic market-size reports, industry forecasts, SEO listicles, or how-to guides; true for a specific named project, hotel/hospital/campus launch, capex expansion, or tender),
+  "name": string (clean concise project name, max 120 chars),
+  "summary": string (2-3 sentence factual project summary),
+  "location": string | null,
+  "projectType": string | null,
+  "stage": "Planning" | "Tendering" | "Under Construction" | "Completed" | null,
+  "estimatedBudget": string | null,
+  "timeline": string | null,
+  "developer": string | null
+}`,
+            userPrompt: JSON.stringify({
+              url: candidate.url,
+              title: candidate.title || "",
+              excerpt: (candidate.markdown || candidate.description || "").slice(
+                0,
+                2500
+              ),
+            }),
+            jsonMode: true,
+            temperature: 0.1,
+            timeoutMs: 12_000,
+          });
+
+          if (aiRes) {
+            const refined = JSON.parse(aiRes.text) as Record<string, unknown>;
+            if (refined.isRealProject === false) {
+              filteredOutCount += 1;
+              continue;
+            }
+            parsed = {
+              ...parsed,
+              name:
+                typeof refined.name === "string" && refined.name.trim().length >= 5
+                  ? refined.name.trim().slice(0, 180)
+                  : parsed.name,
+              description:
+                typeof refined.summary === "string" &&
+                refined.summary.trim().length >= 25
+                  ? refined.summary.trim().slice(0, 1800)
+                  : parsed.description,
+              location:
+                typeof refined.location === "string" && refined.location.trim()
+                  ? refined.location.trim()
+                  : parsed.location,
+              projectType:
+                typeof refined.projectType === "string" &&
+                refined.projectType.trim()
+                  ? refined.projectType.trim()
+                  : parsed.projectType,
+              stage:
+                typeof refined.stage === "string" && refined.stage.trim()
+                  ? refined.stage.trim()
+                  : parsed.stage,
+              estimatedBudget:
+                typeof refined.estimatedBudget === "string" &&
+                refined.estimatedBudget.trim()
+                  ? refined.estimatedBudget.trim()
+                  : parsed.estimatedBudget,
+              timeline:
+                typeof refined.timeline === "string" && refined.timeline.trim()
+                  ? refined.timeline.trim()
+                  : parsed.timeline,
+              stakeholders:
+                typeof refined.developer === "string" && refined.developer.trim()
+                  ? [
+                      { name: refined.developer.trim(), role: "Developer" },
+                      ...parsed.stakeholders.filter(
+                        (s) =>
+                          s.name.toLowerCase() !==
+                          (refined.developer as string).trim().toLowerCase()
+                      ),
+                    ].slice(0, 5)
+                  : parsed.stakeholders,
+              confidenceScore: Math.min(100, parsed.confidenceScore + 10),
+            };
+          }
+        } catch {
+          // Keep deterministic parser result on transient AI error
+        }
+      }
 
       const persisted = await persistParsedProject(
         options.businessId,
@@ -511,6 +614,7 @@ export async function runProjectDiscovery(
         discoveredCount,
         reusedCount,
         skippedDuplicateCount,
+        filteredOutCount,
         cachedSourceCount,
       },
     });
@@ -525,6 +629,7 @@ export async function runProjectDiscovery(
         discoveredCount,
         reusedCount,
         skippedDuplicateCount,
+        filteredOutCount,
         cachedSourceCount,
       },
     });
@@ -534,7 +639,7 @@ export async function runProjectDiscovery(
         userId: options.userId,
         type: "DISCOVERY_COMPLETE",
         title: `Discovered ${discoveredCount + reusedCount} new project opportunities`,
-        message: `Discovery run #${runId} for ${business.name} found ${discoveredCount} new and ${reusedCount} reused opportunities.`,
+        message: `Discovery run #${runId} for ${business.name} found ${discoveredCount} new and ${reusedCount} reused projects (${filteredOutCount} non-project pages filtered).`,
       });
     }
 
@@ -544,6 +649,7 @@ export async function runProjectDiscovery(
       discoveredCount,
       reusedCount,
       skippedDuplicateCount,
+      filteredOutCount,
       cachedSourceCount,
       opportunities,
       quotaRemaining: Math.max(0, usage.discoveryRuns.remaining - 1),

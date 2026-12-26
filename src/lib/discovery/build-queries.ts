@@ -17,6 +17,16 @@ export type DiscoveryRulesContext = {
   keywords: string[];
 };
 
+const EXCLUDED_REPORT_SITES = [
+  "-site:mordorintelligence.com",
+  "-site:statista.com",
+  "-site:grandviewresearch.com",
+  "-site:fortunebusinessinsights.com",
+  "-site:imarcgroup.com",
+  "-site:researchandmarkets.com",
+  "-site:marketsandmarkets.com",
+].join(" ");
+
 function uniqueNonEmpty(items: Array<string | null | undefined>): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
@@ -32,8 +42,9 @@ function uniqueNonEmpty(items: Array<string | null | undefined>): string[] {
 }
 
 /**
- * Builds focused B2B project discovery search queries from a business's
- * location, products (applications + customerSegments), and target rules.
+ * Builds high-signal B2B project discovery queries targeting real named
+ * developments, capex announcements, and tenders while excluding generic
+ * market-size research reports and listicles.
  */
 export function buildDiscoveryQueries(
   business: DiscoveryBusinessContext,
@@ -63,33 +74,33 @@ export function buildDiscoveryQueries(
     ...rules.keywords,
     ...products.flatMap((p) => [p.category, p.name, ...p.applications]),
     business.industry,
-  ]).slice(0, 3);
+  ]).slice(0, 2);
 
   const primaryLocation = locations[0] || "India";
   const queries: string[] = [];
 
   if (projectTypes.length > 0) {
     queries.push(
-      `upcoming ${projectTypes[0]} construction project ${primaryLocation} capex expansion 2026 OR 2027`
+      `new ${projectTypes[0]} project "${primaryLocation}" (announces OR "under construction" OR groundbreaking OR crore OR tender) -"market size" -"market share" ${EXCLUDED_REPORT_SITES}`
     );
   }
 
   if (segments.length > 0) {
     queries.push(
-      `new ${segments[0]} project announced ${primaryLocation} tender OR under construction`
+      `"${segments[0]}" expansion OR new project "${primaryLocation}" (developer OR opens OR launches OR capex) -"market report" -"forecast" ${EXCLUDED_REPORT_SITES}`
     );
   }
 
   if (productAngles.length > 0) {
     const loc = locations[1] || primaryLocation;
     queries.push(
-      `new commercial real estate OR infrastructure project ${loc} "${productAngles[0]}"`
+      `upcoming commercial OR hotel OR hospital project "${loc}" "${productAngles[0]}" (construction OR tender OR approved) -"market size" ${EXCLUDED_REPORT_SITES}`
     );
   }
 
   if (queries.length === 0) {
     queries.push(
-      `upcoming commercial construction projects ${primaryLocation} capex investment`
+      `new commercial construction OR hotel OR hospital project "${primaryLocation}" (announces OR crore OR tender OR groundbreaking) -"market size" ${EXCLUDED_REPORT_SITES}`
     );
   }
 

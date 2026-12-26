@@ -208,18 +208,20 @@ export default async function DashboardPage() {
     WON: opportunities.filter((o) => o.status === "WON").length,
   };
 
+  const totalPipeline = Math.max(1, opportunities.length);
   const recentOpportunities = opportunities.slice(0, 6);
   const primaryBusiness = businesses[0];
 
   return (
-    <main className="min-h-screen bg-[#f5f7fb] text-slate-900 lg:flex">
-      <aside className="flex flex-col border-b border-slate-200 bg-white px-5 py-6 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r lg:px-5">
-        <Link href="/dashboard" className="flex items-center gap-3">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-600 text-white shadow-lg shadow-blue-200">
+    <main className="min-h-screen bg-[#f8fafc] text-slate-900 lg:flex">
+      {/* EXECUTIVE SIDEBAR */}
+      <aside className="flex flex-col border-b border-slate-200/90 bg-white px-5 py-6 lg:sticky lg:top-0 lg:h-screen lg:w-68 lg:shrink-0 lg:border-b-0 lg:border-r">
+        <Link href="/dashboard" className="group flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-600/20 transition group-hover:scale-105">
             <svg
               viewBox="0 0 24 24"
               fill="none"
-              className="h-6 w-6"
+              className="h-5 w-5"
               stroke="currentColor"
               strokeWidth="2"
             >
@@ -230,79 +232,111 @@ export default async function DashboardPage() {
             </svg>
           </span>
           <span>
-            <span className="block text-lg font-bold tracking-tight text-slate-900">
-              BuildLead <span className="text-blue-600">AI</span>
+            <span className="block text-base font-extrabold tracking-tight text-slate-900">
+              BuildLead{" "}
+              <span className="bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                AI
+              </span>
             </span>
-            <span className="block text-[11px] font-medium tracking-wide text-slate-400">
-              B2B LEAD INTELLIGENCE
+            <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
+              Lead Intelligence
             </span>
           </span>
         </Link>
 
         <nav
-          className="mt-9 flex flex-wrap gap-1.5 lg:flex-col"
+          className="mt-8 flex flex-wrap gap-1 lg:flex-col"
           aria-label="Main navigation"
         >
-          <p className="mb-1 hidden px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 lg:block">
+          <p className="mb-1.5 hidden px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400 lg:block">
             Workspace
           </p>
 
           <Link
             href="/dashboard"
             aria-current="page"
-            className="flex items-center gap-3 rounded-xl bg-blue-50 px-3 py-2.5 text-sm font-semibold text-blue-700"
+            className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50/70 px-3 py-2.5 text-sm font-semibold text-blue-700 ring-1 ring-blue-100"
           >
+            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="3" width="8" height="8" rx="2" />
+              <rect x="13" y="3" width="8" height="5" rx="2" />
+              <rect x="13" y="10" width="8" height="11" rx="2" />
+              <rect x="3" y="13" width="8" height="8" rx="2" />
+            </svg>
             <span>Overview</span>
-            <span className="ml-auto h-2 w-2 rounded-full bg-blue-600" />
+            <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-600" />
           </Link>
 
           {primaryBusiness && (
             <>
               <Link
                 href={`/businesses/${primaryBusiness.id}/opportunities`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
               >
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="9" />
+                  <circle cx="12" cy="12" r="4" />
+                </svg>
                 <span>Opportunities</span>
-                <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                   {opportunities.length}
                 </span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/products`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
               >
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <path d="m12 3 9 5-9 5-9-5 9-5Z" />
+                  <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
+                </svg>
                 <span>Products</span>
-                <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-600">
+                <span className="ml-auto rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                   {products.length}
                 </span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/campaigns`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
               >
-                <span>Campaigns & Outreach</span>
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 6h16v12H4z" />
+                  <path d="m4 7 8 6 8-6" />
+                </svg>
+                <span>Campaigns</span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/targets`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
               >
-                <span>Target Customers</span>
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+                  <circle cx="12" cy="12" r="5" />
+                </svg>
+                <span>Target Rules</span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/analytics`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
               >
-                <span>Analytics &amp; Quotas</span>
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" strokeLinecap="round" />
+                </svg>
+                <span>Analytics &amp; Cron</span>
               </Link>
 
               <Link
                 href={`/businesses/${primaryBusiness.id}/billing`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
               >
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <rect x="2" y="5" width="20" height="14" rx="2" />
+                  <path d="M2 10h20" />
+                </svg>
                 <span>Plans &amp; Billing</span>
               </Link>
             </>
@@ -312,24 +346,21 @@ export default async function DashboardPage() {
 
           <Link
             href="/onboarding"
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-blue-600 transition hover:bg-blue-50"
           >
             <span>+ Add Business</span>
           </Link>
         </nav>
 
-        <div className="mt-8 rounded-2xl border border-slate-100 bg-slate-50 p-4 lg:mt-auto">
-          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.16em] text-slate-400">
-            Signed in as
-          </p>
+        <div className="mt-8 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-4 lg:mt-auto">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-sm font-bold text-blue-700">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-xs font-bold text-white shadow-sm">
               {(session.user.name || session.user.email || "U")
                 .charAt(0)
                 .toUpperCase()}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-semibold text-slate-800">
+              <p className="truncate text-sm font-semibold text-slate-900">
                 {session.user.name || "Your account"}
               </p>
               <p className="truncate text-xs text-slate-500">
@@ -345,7 +376,7 @@ export default async function DashboardPage() {
           >
             <button
               type="submit"
-              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:border-red-200 hover:bg-red-50 hover:text-red-600"
+              className="mt-3.5 flex w-full items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:border-red-200 hover:bg-red-50 hover:text-red-600"
             >
               Sign out
             </button>
@@ -353,26 +384,27 @@ export default async function DashboardPage() {
         </div>
       </aside>
 
-      <div className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-12">
+      {/* MAIN CANVAS */}
+      <div className="min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-10">
         <div className="mx-auto max-w-7xl">
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-blue-600">
-                Workspace / Overview
+              <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-blue-600">
+                Workspace Overview
               </p>
-              <h1 className="mt-1.5 text-3xl font-bold tracking-tight sm:text-4xl">
-                Good to see you, {session.user.name?.split(" ")[0] || "there"}
+              <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
+                Welcome back, {session.user.name?.split(" ")[0] || "there"}
               </h1>
               <p className="mt-1.5 text-sm text-slate-500">
-                Discover upcoming projects, match your catalog by applications &amp;
-                customer segments, and run personalized AI outreach.
+                Live Firecrawl project discovery, segment-aware scoring, Gemini
+                intelligence, and outreach in one command center.
               </p>
             </div>
             <div className="flex items-center gap-2.5">
               <NotificationsPanel />
               <Link
                 href="/onboarding"
-                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm shadow-blue-600/20 transition hover:from-blue-700 hover:to-indigo-700"
               >
                 + Add business
               </Link>
@@ -389,7 +421,7 @@ export default async function DashboardPage() {
                 label: "Businesses",
                 value: businesses.length,
                 hint: "Active profiles",
-                accent: "bg-blue-50 text-blue-700",
+                bar: "from-blue-500 to-indigo-500",
               },
               {
                 label: "Products",
@@ -397,81 +429,121 @@ export default async function DashboardPage() {
                 hint: `${
                   new Set(products.flatMap((p) => p.customerSegments ?? [])).size
                 } customer segments`,
-                accent: "bg-violet-50 text-violet-700",
+                bar: "from-violet-500 to-purple-500",
               },
               {
                 label: "Opportunities",
                 value: opportunities.length,
                 hint: `${pipelineCounts.QUALIFIED} qualified leads`,
-                accent: "bg-amber-50 text-amber-700",
+                bar: "from-amber-500 to-orange-500",
               },
               {
-                label: "Avg. relevance",
+                label: "Avg. Relevance",
                 value: averageScore === null ? "—" : `${averageScore}%`,
                 hint: `${highMatches} scored 70%+`,
-                accent: "bg-emerald-50 text-emerald-700",
+                bar: "from-emerald-500 to-teal-500",
               },
               {
                 label: "Outreach",
                 value: outreach.sent,
-                hint: `${outreach.drafts} drafts pending approval`,
-                accent: "bg-sky-50 text-sky-700",
+                hint: `${outreach.drafts} drafts ready`,
+                bar: "from-sky-500 to-blue-500",
               },
             ].map((stat) => (
               <div
                 key={stat.label}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
+                className="card-elevated relative overflow-hidden rounded-2xl p-5"
               >
-                <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                    {stat.label}
-                  </p>
-                  <span
-                    className={`rounded-lg px-2 py-0.5 text-[10px] font-bold ${stat.accent}`}
-                  >
-                    LIVE
-                  </span>
-                </div>
-                <p className="mt-4 text-3xl font-bold tracking-tight text-slate-900">
+                <div
+                  className={`absolute inset-x-0 top-0 h-1 bg-gradient-to-r ${stat.bar}`}
+                />
+                <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
+                  {stat.label}
+                </p>
+                <p className="mt-3 text-3xl font-extrabold tracking-tight text-slate-900">
                   {stat.value}
                 </p>
-                <p className="mt-1.5 text-xs text-slate-400">{stat.hint}</p>
+                <p className="mt-1.5 text-xs font-medium text-slate-500">
+                  {stat.hint}
+                </p>
               </div>
             ))}
           </section>
 
           {/* PIPELINE FUNNEL */}
           {opportunities.length > 0 && (
-            <section className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <section className="card-elevated mt-6 rounded-2xl p-6">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="text-sm font-bold text-slate-900">
-                  Lead Pipeline
-                </h2>
+                <div>
+                  <h2 className="text-sm font-bold text-slate-900">
+                    Lead Pipeline Funnel
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Distribution of your {opportunities.length} tracked
+                    opportunities across revenue stages.
+                  </p>
+                </div>
                 {primaryBusiness && (
                   <Link
                     href={`/businesses/${primaryBusiness.id}/analytics`}
-                    className="text-xs font-semibold text-blue-600 hover:underline"
+                    className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                   >
-                    Full analytics &amp; quotas →
+                    Analytics &amp; Schedule →
                   </Link>
                 )}
               </div>
+
+              <div className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+                <div
+                  className="bg-slate-400"
+                  style={{
+                    width: `${(pipelineCounts.DISCOVERED / totalPipeline) * 100}%`,
+                  }}
+                />
+                <div
+                  className="bg-blue-600"
+                  style={{
+                    width: `${(pipelineCounts.QUALIFIED / totalPipeline) * 100}%`,
+                  }}
+                />
+                <div
+                  className="bg-violet-600"
+                  style={{
+                    width: `${(pipelineCounts.CONTACTED / totalPipeline) * 100}%`,
+                  }}
+                />
+                <div
+                  className="bg-amber-500"
+                  style={{
+                    width: `${(pipelineCounts.REPLIED / totalPipeline) * 100}%`,
+                  }}
+                />
+                <div
+                  className="bg-emerald-500"
+                  style={{
+                    width: `${(pipelineCounts.WON / totalPipeline) * 100}%`,
+                  }}
+                />
+              </div>
+
               <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
                 {(
                   [
-                    ["Discovered", pipelineCounts.DISCOVERED, "bg-slate-100 text-slate-700"],
-                    ["Qualified", pipelineCounts.QUALIFIED, "bg-blue-50 text-blue-700"],
-                    ["Contacted", pipelineCounts.CONTACTED, "bg-violet-50 text-violet-700"],
-                    ["Replied", pipelineCounts.REPLIED, "bg-amber-50 text-amber-700"],
-                    ["Won", pipelineCounts.WON, "bg-emerald-50 text-emerald-700"],
+                    ["Discovered", pipelineCounts.DISCOVERED, "bg-slate-50 text-slate-700 border-slate-200/80"],
+                    ["Qualified", pipelineCounts.QUALIFIED, "bg-blue-50/70 text-blue-700 border-blue-100"],
+                    ["Contacted", pipelineCounts.CONTACTED, "bg-violet-50/70 text-violet-700 border-violet-100"],
+                    ["Replied", pipelineCounts.REPLIED, "bg-amber-50/70 text-amber-700 border-amber-100"],
+                    ["Won", pipelineCounts.WON, "bg-emerald-50/70 text-emerald-700 border-emerald-100"],
                   ] as const
                 ).map(([label, count, color]) => (
                   <div
                     key={label}
-                    className={`rounded-xl px-4 py-3 ${color}`}
+                    className={`rounded-xl border px-4 py-3 ${color}`}
                   >
-                    <p className="text-xs font-medium opacity-80">{label}</p>
-                    <p className="mt-1 text-2xl font-bold">{count}</p>
+                    <p className="text-[11px] font-semibold uppercase tracking-wide opacity-80">
+                      {label}
+                    </p>
+                    <p className="mt-1 text-2xl font-extrabold">{count}</p>
                   </div>
                 ))}
               </div>
@@ -481,27 +553,29 @@ export default async function DashboardPage() {
           {/* BUSINESSES */}
           <section className="mt-9">
             <div className="mb-5">
-              <h2 className="text-xl font-bold">Your businesses</h2>
+              <h2 className="text-xl font-extrabold tracking-tight text-slate-900">
+                Your businesses
+              </h2>
               <p className="mt-1 text-sm text-slate-500">
-                Manage products, customer segments, automated discovery, and
-                lead matching.
+                Run targeted Firecrawl discovery, update customer segments, and
+                re-score leads anytime.
               </p>
             </div>
 
             {businesses.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center">
-                <h3 className="text-xl font-semibold">
+              <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+                <h3 className="text-xl font-bold text-slate-900">
                   Set up your first business
                 </h3>
-                <p className="mt-2 text-sm text-slate-500">
+                <p className="mx-auto mt-2 max-w-md text-sm text-slate-500">
                   Add your business and products to discover and score upcoming
                   B2B projects.
                 </p>
                 <Link
                   href="/onboarding"
-                  className="mt-6 inline-block rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
+                  className="mt-6 inline-block rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-700"
                 >
-                  Get started
+                  Get started →
                 </Link>
               </div>
             ) : (
@@ -522,11 +596,11 @@ export default async function DashboardPage() {
                   return (
                     <article
                       key={business.id}
-                      className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm"
+                      className="card-elevated rounded-2xl p-6"
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div className="flex min-w-0 items-center gap-4">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-xl font-bold text-blue-700">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-lg font-bold text-white shadow-sm">
                             {business.name.charAt(0).toUpperCase()}
                           </div>
                           <div className="min-w-0">
@@ -540,7 +614,8 @@ export default async function DashboardPage() {
                             </p>
                           </div>
                         </div>
-                        <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
                           Active
                         </span>
                       </div>
@@ -551,8 +626,7 @@ export default async function DashboardPage() {
                         </p>
                       )}
 
-                      {/* Products & Customer Segments */}
-                      <div className="mt-5 grid gap-4 rounded-xl border border-slate-100 bg-slate-50/70 p-4 sm:grid-cols-2">
+                      <div className="mt-5 grid gap-4 rounded-xl border border-slate-100 bg-slate-50/80 p-4 sm:grid-cols-2">
                         <div>
                           <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                             Products ({businessProducts.length})
@@ -584,7 +658,7 @@ export default async function DashboardPage() {
                               {allSegments.slice(0, 5).map((segment) => (
                                 <span
                                   key={segment}
-                                  className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-medium text-violet-700"
+                                  className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700 ring-1 ring-violet-100"
                                 >
                                   {segment}
                                 </span>
@@ -592,48 +666,45 @@ export default async function DashboardPage() {
                             </div>
                           ) : (
                             <p className="mt-2 text-xs text-slate-400">
-                              Add customer segments on products to boost match
-                              precision.
+                              Add segments on products for higher match accuracy.
                             </p>
                           )}
                         </div>
                       </div>
 
-                      {/* Navigation Actions */}
                       <div className="mt-5 flex flex-wrap gap-2">
                         <Link
                           href={`/businesses/${business.id}/opportunities`}
-                          className="inline-flex flex-1 items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+                          className="inline-flex flex-1 items-center justify-center rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
                         >
                           Opportunities ({businessOpportunities.length}) →
                         </Link>
                         <Link
                           href={`/businesses/${business.id}/products`}
-                          className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                         >
                           Products
                         </Link>
                         <Link
                           href={`/businesses/${business.id}/campaigns`}
-                          className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                         >
                           Campaigns
                         </Link>
                         <Link
                           href={`/businesses/${business.id}/targets`}
-                          className="rounded-xl border border-slate-200 px-3.5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
                         >
                           Targets
                         </Link>
                       </div>
 
-                      {/* Discovery & Matching Actions */}
-                      <div className="mt-4 space-y-3 rounded-xl border border-blue-100 bg-blue-50/50 p-4">
-                        <p className="text-xs font-semibold text-slate-700">
-                          Lead Discovery &amp; Matching Engine
+                      <div className="mt-4 space-y-3 rounded-xl border border-blue-100/80 bg-gradient-to-br from-blue-50/60 to-indigo-50/40 p-4">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                          Discovery &amp; Matching Engine
                         </p>
                         <DiscoverProjectsButton businessId={business.id} />
-                        <div className="border-t border-blue-100 pt-3">
+                        <div className="border-t border-blue-100/80 pt-3">
                           <MatchOpportunitiesButton businessId={business.id} />
                         </div>
                       </div>
@@ -644,22 +715,22 @@ export default async function DashboardPage() {
             )}
           </section>
 
-          {/* TOP & RECENT OPPORTUNITIES */}
-          <section className="mt-9 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {/* TOP MATCHED OPPORTUNITIES */}
+          <section className="card-elevated mt-9 overflow-hidden rounded-2xl">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-5">
               <div>
-                <h2 className="text-xl font-bold text-slate-900">
+                <h2 className="text-lg font-extrabold text-slate-900">
                   Top matched opportunities
                 </h2>
-                <p className="mt-0.5 text-sm text-slate-500">
-                  Prioritized by relevance score, product fit, and customer
-                  segments.
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Click any lead to open Gemini Lead Intelligence, Contact
+                  Finder, and AI Email Studio.
                 </p>
               </div>
               {primaryBusiness && (
                 <Link
                   href={`/businesses/${primaryBusiness.id}/opportunities`}
-                  className="rounded-lg px-3 py-2 text-sm font-semibold text-blue-600 hover:bg-blue-50"
+                  className="rounded-xl bg-blue-50 px-3.5 py-2 text-xs font-semibold text-blue-700 hover:bg-blue-100"
                 >
                   View all opportunities →
                 </Link>
@@ -672,8 +743,8 @@ export default async function DashboardPage() {
                   No opportunities yet
                 </h3>
                 <p className="mx-auto mt-1 max-w-md text-sm text-slate-500">
-                  Use <strong>Discover projects</strong> above to search the web
-                  with Firecrawl, or add a project manually.
+                  Click <strong>Discover projects</strong> above to find real
+                  projects with Firecrawl v2, or add one manually.
                 </p>
               </div>
             ) : (
@@ -687,24 +758,24 @@ export default async function DashboardPage() {
                     score === null
                       ? "bg-slate-100 text-slate-500"
                       : score >= 70
-                        ? "bg-emerald-50 text-emerald-700"
+                        ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200/70"
                         : score >= 45
-                          ? "bg-blue-50 text-blue-700"
-                          : "bg-amber-50 text-amber-700";
+                          ? "bg-blue-50 text-blue-700 ring-1 ring-blue-200/70"
+                          : "bg-amber-50 text-amber-700 ring-1 ring-amber-200/70";
 
                   return (
                     <div
                       key={opportunity.id}
-                      className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 transition-colors hover:bg-slate-50/80"
+                      className="flex flex-wrap items-center justify-between gap-4 px-6 py-5 transition hover:bg-slate-50/80"
                     >
                       <div className="min-w-0 flex-1">
                         <Link
                           href={`/businesses/${opportunity.businessId}/opportunities/${opportunity.id}`}
-                          className="block truncate text-base font-semibold text-slate-900 hover:text-blue-600"
+                          className="block truncate text-base font-bold text-slate-900 hover:text-blue-600"
                         >
                           {opportunity.projectName}
                         </Link>
-                        <p className="mt-1 text-sm text-slate-500">
+                        <p className="mt-1 text-xs font-medium text-slate-500">
                           {[
                             opportunity.projectLocation,
                             opportunity.projectType,
@@ -716,11 +787,11 @@ export default async function DashboardPage() {
                         </p>
 
                         {explanation?.reasons && explanation.reasons.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-2">
+                          <div className="mt-2.5 flex flex-wrap gap-1.5">
                             {explanation.reasons.slice(0, 2).map((reason, i) => (
                               <span
                                 key={i}
-                                className="inline-flex items-center rounded-md bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
+                                className="inline-flex items-center rounded-lg bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700"
                               >
                                 ✓ {reason}
                               </span>
@@ -736,18 +807,18 @@ export default async function DashboardPage() {
                         <div
                           className={`min-w-[74px] rounded-xl px-3 py-2 text-center ${scoreColor}`}
                         >
-                          <p className="text-lg font-bold leading-none">
+                          <p className="text-lg font-extrabold leading-none">
                             {score === null ? "—" : `${score}%`}
                           </p>
-                          <p className="mt-1 text-[10px] font-semibold uppercase opacity-75">
+                          <p className="mt-1 text-[10px] font-bold uppercase opacity-75">
                             Match
                           </p>
                         </div>
                         <Link
                           href={`/businesses/${opportunity.businessId}/opportunities/${opportunity.id}`}
-                          className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                          className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
                         >
-                          Open →
+                          AI Workspace →
                         </Link>
                       </div>
                     </div>
