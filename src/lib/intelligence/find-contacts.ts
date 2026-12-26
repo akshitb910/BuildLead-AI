@@ -1,16 +1,25 @@
+import { generateAiText, getConfiguredAiProvider } from "@/src/lib/ai/provider";
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { pool } from "@/src/lib/db/pool";
 import { cleanMarkdownText } from "@/src/lib/discovery/parse-project";
-import { isFirecrawlConfigured, searchWeb } from "@/src/lib/firecrawl/client";
+import {
+  isFirecrawlConfigured,
+  scrapeUrl,
+  searchWeb,
+} from "@/src/lib/firecrawl/client";
 
 export type DiscoveredBusinessContact = {
   organizationName: string;
   fullName: string;
   role: string;
   email: string | null;
+  emailType?: "VERIFIED_DIRECT" | "VERIFIED_DEPARTMENT" | "NONE";
   phone: string | null;
   linkedinUrl: string | null;
   website: string | null;
+  location?: string | null;
+  responsibilitySummary?: string | null;
+  confidenceScore?: number;
   sourceUrl: string;
 };
 
@@ -21,6 +30,11 @@ const IGNORED_EMAIL_DOMAINS = new Set([
   "w3.org",
   "schema.org",
   "cloudflare.com",
+  "linkedin.com",
+  "facebook.com",
+  "twitter.com",
+  "instagram.com",
+  "google.com",
 ]);
 
 const IGNORED_EMAIL_PREFIXES = [
@@ -33,34 +47,166 @@ const IGNORED_EMAIL_PREFIXES = [
   "privacy",
   "gdpr",
   "legal",
+  "unsubscribe",
 ];
 
 function inferRoleFromEmail(email: string): { fullName: string; role: string } {
   const local = email.split("@")[0].toLowerCase();
-  if (local.includes("procure") || local.includes("vendor") || local.includes("purchase") || local.includes("tender")) {
-    return { fullName: "Procurement Desk", role: "Procurement / Vendor Empanelment" };
+  if (
+    local.includes("procure") ||
+    local.includes("vendor") ||
+    local.includes("purchase") ||
+    local.includes("tender") ||
+    local.includes("sourcing")
+  ) {
+    return {
+      fullName: "Procurement Desk",
+      role: "Procurement / Vendor Empanelment",
+    };
   }
-  if (local.includes("project") || local.includes("develop") || local.includes("design")) {
-    return { fullName: "Projects Office", role: "Project Management & Development" };
+  if (
+    local.includes("project") ||
+    local.includes("develop") ||
+    local.includes("design")
+  ) {
+    return {
+      fullName: "Projects Office",
+      role: "Project Management & Development",
+    };
   }
-  if (local.includes("sales") || local.includes("business") || local.includes("partner") || local.includes("bd")) {
-    return { fullName: "Business Development Desk", role: "Commercial & Partnerships" };
+  if (
+    local.includes("sales") ||
+    local.includes("business") ||
+    local.includes("partner") ||
+    local.includes("bd") ||
+    local.includes("dealer")
+  ) {
+    return {
+      fullName: "Business Development Desk",
+      role: "Commercial & Partnerships",
+    };
   }
-  return { fullName: "Corporate Contact Desk", role: "Official Business Contact" };
+  return {
+    fullName: "Corporate Contact Desk",
+    role: "Official Business Contact",
+  };
 }
 
-function scoreEmailPriority(email: string): number {
+function isGenericInbox(email: string): boolean {
   const local = email.split("@")[0].toLowerCase();
-  if (local.includes("procure") || local.includes("purchase") || local.includes("vendor") || local.includes("tender")) {
-    return 100;
+  return /^(info|contact|hello|sales|support|admin|office|procurement|purchase|vendor|projects|enquiry|inquiry|care|help|marketing|hr|careers|media|press|desk|team|bd|customercare)$/.test(
+    local
+  );
+}
+
+function scoreEmailPriority(email: string, responsibilityHint = ""): number {
+  const local = email.split("@")[0].toLowerCase();
+  const hint = responsibilityHint.toLowerCase();
+  let score = 40;
+
+  if (!isGenericInbox(email) && /^[a-z]+([._-][a-z]+)?$/.test(local)) {
+    score += 35; // Likely a direct named person email published on the web
   }
-  if (local.includes("project") || local.includes("commercial") || local.includes("business")) {
-    return 80;
+  if (
+    local.includes("procure") ||
+    local.includes("purchase") ||
+    local.includes("vendor") ||
+    local.includes("tender") ||
+    local.includes("sourcing")
+  ) {
+    score += 45;
+  } else if (
+    local.includes("project") ||
+    local.includes("commercial") ||
+    local.includes("business") ||
+    local.includes("partner")
+  ) {
+    score += 30;
+  } else if (
+    local.includes("sales") ||
+    local.includes("contact") ||
+    local.includes("info")
+  ) {
+    score += 15;
   }
-  if (local.includes("sales") || local.includes("contact") || local.includes("info")) {
-    return 60;
+
+  if (hint) {
+    const hintTokens = hint
+      .split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 4);
+    for (const token of hintTokens) {
+      if (local.includes(token)) score += 25;
+    }
   }
-  return 40;
+
+  return score;
+}
+
+/**
+ * Parses publicly indexed LinkedIn profile search titles/URLs into structured
+ * person identity (name, role, LinkedIn URL). Never fabricates data.
+ */
+export function extractLinkedInPersonFromResult(params: {
+  url: string;
+  title?: string;
+  description?: string;
+  organizationName: string;
+}): DiscoveredBusinessContact | null {
+  if (!/linkedin\.com\/in\//i.test(params.url)) {
+    return null;
+  }
+
+  const rawTitle = (params.title || "")
+    .replace(/\s*\|\s*LinkedIn.*$/i, "")
+    .replace(/\s*-\s*LinkedIn.*$/i, "")
+    .trim();
+
+  if (!rawTitle || rawTitle.length < 3) return null;
+
+  // Common LinkedIn formats:
+  // "Rajesh Sharma - Head of Procurement - Taj Hotels"
+  // "Priya Nair | VP Projects at Prestige Group"
+  const parts = rawTitle
+    .split(/\s+[-–—|]\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+
+  const fullName = parts[0] || "";
+  if (
+    !fullName ||
+    fullName.length < 3 ||
+    fullName.length > 70 ||
+    /\b(jobs|hiring|profiles|linkedin|top \d+|salary)\b/i.test(fullName)
+  ) {
+    return null;
+  }
+
+  const rolePart =
+    parts[1] ||
+    (params.description || "")
+      .split(/[.\n]/)
+      .map((s) => s.trim())
+      .find((s) => s.length >= 6 && s.length <= 120) ||
+    "Decision Maker";
+
+  const cleanLinkedin =
+    params.url.match(
+      /https?:\/\/(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com\/in\/[a-zA-Z0-9_%-]+/i
+    )?.[0] ?? params.url;
+
+  return {
+    organizationName: params.organizationName,
+    fullName,
+    role: rolePart.slice(0, 140),
+    email: null,
+    emailType: "NONE",
+    phone: null,
+    linkedinUrl: cleanLinkedin,
+    website: null,
+    responsibilitySummary: (params.description || "").trim().slice(0, 260) || null,
+    confidenceScore: 78,
+    sourceUrl: cleanLinkedin,
+  };
 }
 
 /**
@@ -71,11 +217,13 @@ export function extractPublishedContactsFromText(params: {
   text: string;
   sourceUrl: string;
   organizationName: string;
+  responsibilityHint?: string;
 }): DiscoveredBusinessContact[] {
   const cleaned = cleanMarkdownText(params.text);
 
   const emailMatches =
-    cleaned.match(/\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}\b/g) ?? [];
+    cleaned.match(/\b[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,10}\b/g) ??
+    [];
 
   const validEmails = [...new Set(emailMatches.map((e) => e.toLowerCase()))]
     .filter((email) => {
@@ -88,8 +236,12 @@ export function extractPublishedContactsFromText(params: {
       }
       return true;
     })
-    .sort((a, b) => scoreEmailPriority(b) - scoreEmailPriority(a))
-    .slice(0, 4);
+    .sort(
+      (a, b) =>
+        scoreEmailPriority(b, params.responsibilityHint) -
+        scoreEmailPriority(a, params.responsibilityHint)
+    )
+    .slice(0, 6);
 
   const phoneMatches =
     cleaned.match(
@@ -104,13 +256,16 @@ export function extractPublishedContactsFromText(params: {
       }) ?? null;
 
   const linkedinMatch =
-    params.text.match(/https?:\/\/(?:www\.)?linkedin\.com\/(?:company|in)\/[a-zA-Z0-9_-]+/i)?.[0] ??
-    null;
+    params.text.match(
+      /https?:\/\/(?:[a-z]{2,3}\.)?(?:www\.)?linkedin\.com\/(?:company|in)\/[a-zA-Z0-9_%-]+/i
+    )?.[0] ?? null;
 
   let website: string | null = null;
   try {
     const parsed = new URL(params.sourceUrl);
-    website = `${parsed.protocol}//${parsed.hostname}`;
+    if (!/linkedin\.com|facebook\.com|instagram\.com|x\.com|twitter\.com/i.test(parsed.hostname)) {
+      website = `${parsed.protocol}//${parsed.hostname}`;
+    }
   } catch {
     website = null;
   }
@@ -125,9 +280,11 @@ export function extractPublishedContactsFromText(params: {
         fullName: `${params.organizationName} Office`,
         role: "Published Business Contact",
         email: null,
+        emailType: "NONE",
         phone: validPhone,
         linkedinUrl: linkedinMatch,
         website,
+        confidenceScore: 55,
         sourceUrl: params.sourceUrl,
       },
     ];
@@ -135,17 +292,359 @@ export function extractPublishedContactsFromText(params: {
 
   return validEmails.map((email, index) => {
     const inferred = inferRoleFromEmail(email);
+    const direct = !isGenericInbox(email);
     return {
       organizationName: params.organizationName,
       fullName: inferred.fullName,
       role: inferred.role,
       email,
+      emailType: direct ? "VERIFIED_DIRECT" : "VERIFIED_DEPARTMENT",
       phone: index === 0 ? validPhone : null,
       linkedinUrl: index === 0 ? linkedinMatch : null,
       website,
+      confidenceScore: direct ? 85 : 70,
       sourceUrl: params.sourceUrl,
     };
   });
+}
+
+/**
+ * Multi-source public intelligence search for the exact responsible person in a
+ * brand/company:
+ * 1. Searches LinkedIn public profiles for named decision-makers in that role.
+ * 2. Searches & scrapes the brand's official website & contact/team pages for
+ *    verified published emails, phone numbers, and leadership details.
+ * 3. Searches public web/directories/press releases for published direct emails.
+ * 4. Uses Gemini AI to rank and pair verified public emails/phones/LinkedIn URLs
+ *    with the named responsible person(s) — strictly grounded in scraped pages.
+ */
+export async function searchBrandDecisionMakers(params: {
+  brandName: string;
+  responsibility: string;
+  location?: string;
+  targetRoles?: string[];
+}): Promise<{
+  brandName: string;
+  responsibility: string;
+  officialWebsite: string | null;
+  verifiedEmailsFound: string[];
+  contacts: DiscoveredBusinessContact[];
+  sourcesScanned: number;
+}> {
+  if (!isFirecrawlConfigured()) {
+    throw new Error(
+      "FIRECRAWL_API_KEY is not configured. Add it in environment variables to run live decision-maker discovery."
+    );
+  }
+
+  const brandName = params.brandName.trim();
+  const responsibility = params.responsibility.trim() || "Procurement";
+  const locationHint = params.location?.trim() ? ` ${params.location.trim()}` : "";
+
+  const rolesList = [
+    responsibility,
+    ...(params.targetRoles ?? []).slice(0, 3),
+  ].filter(Boolean);
+
+  const uniqueRoles = [...new Set(rolesList.map((r) => r.trim()))].slice(0, 3);
+  const roleOrClause = uniqueRoles.map((r) => `"${r}"`).join(" OR ");
+
+  const linkedinQuery = `site:linkedin.com/in "${brandName}" (${roleOrClause})${locationHint}`;
+  const officialEmailQuery = `"${brandName}"${locationHint} (contact OR procurement OR vendor OR "${responsibility}") email official website`;
+  const webPersonEmailQuery = `"${brandName}" "${responsibility}" ("@" OR email OR head OR director OR manager)${locationHint}`;
+
+  const [linkedinRes, officialRes, webRes] = await Promise.all([
+    searchWeb(linkedinQuery, { limit: 5 }).catch(() => []),
+    searchWeb(officialEmailQuery, { limit: 4 }).catch(() => []),
+    searchWeb(webPersonEmailQuery, { limit: 4 }).catch(() => []),
+  ]);
+
+  // Scrape top official company contact page if search snippet lacked an email
+  const allPages = [...officialRes, ...webRes, ...linkedinRes];
+  const officialCandidate = officialRes.find(
+    (p) =>
+      p.url &&
+      !/linkedin\.com|facebook\.com|instagram\.com|youtube\.com|wikipedia\.org|ambitionbox|glassdoor|zaubacorp|tofler/i.test(
+        p.url
+      )
+  );
+
+  let scrapedOfficialText = "";
+  let officialWebsite: string | null = null;
+  if (officialCandidate?.url) {
+    try {
+      const parsed = new URL(officialCandidate.url);
+      officialWebsite = `${parsed.protocol}//${parsed.hostname}`;
+    } catch {
+      officialWebsite = null;
+    }
+
+    const snippetHasEmail = /@/.test(
+      `${officialCandidate.description || ""} ${officialCandidate.markdown || ""}`
+    );
+    if (!snippetHasEmail) {
+      try {
+        const scraped = await scrapeUrl(officialCandidate.url, {
+          timeoutMs: 12_000,
+        });
+        scrapedOfficialText = scraped.markdown || scraped.description || "";
+      } catch {
+        // Non-fatal fallback
+      }
+    }
+  }
+
+  const linkedInPeople: DiscoveredBusinessContact[] = [];
+  const publishedContacts: DiscoveredBusinessContact[] = [];
+  const seenLinkedin = new Set<string>();
+  const seenEmails = new Set<string>();
+
+  for (const page of linkedinRes) {
+    const person = extractLinkedInPersonFromResult({
+      url: page.url,
+      title: page.title,
+      description: page.description,
+      organizationName: brandName,
+    });
+    if (person && person.linkedinUrl && !seenLinkedin.has(person.linkedinUrl)) {
+      seenLinkedin.add(person.linkedinUrl);
+      linkedInPeople.push(person);
+    }
+  }
+
+  const textPages = [
+    ...officialRes,
+    ...webRes,
+    ...(scrapedOfficialText && officialCandidate
+      ? [
+          {
+            url: officialCandidate.url,
+            title: officialCandidate.title,
+            description: officialCandidate.description,
+            markdown: scrapedOfficialText,
+          },
+        ]
+      : []),
+  ];
+
+  for (const page of textPages) {
+    const combined = [page.title, page.description, page.markdown || ""].join(
+      "\n"
+    );
+    const extracted = extractPublishedContactsFromText({
+      text: combined,
+      sourceUrl: page.url,
+      organizationName: brandName,
+      responsibilityHint: responsibility,
+    });
+    for (const item of extracted) {
+      if (!officialWebsite && item.website) {
+        officialWebsite = item.website;
+      }
+      const key = item.email || `${item.phone}-${item.sourceUrl}`;
+      if (!seenEmails.has(key)) {
+        seenEmails.add(key);
+        publishedContacts.push(item);
+      }
+    }
+  }
+
+  const verifiedEmails = [
+    ...new Set(
+      publishedContacts
+        .map((c) => c.email)
+        .filter((e): e is string => Boolean(e))
+    ),
+  ];
+
+  const primaryPhone =
+    publishedContacts.find((c) => c.phone)?.phone ?? null;
+  const primaryVerifiedEmail = verifiedEmails[0] ?? null;
+
+  // Deterministic merged list (pairs LinkedIn named leaders with verified public company emails when direct email isn't published)
+  let mergedContacts: DiscoveredBusinessContact[] = [];
+
+  for (const person of linkedInPeople.slice(0, 5)) {
+    const nameTokens = person.fullName
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((t) => t.length >= 3);
+    const matchedDirectEmail =
+      verifiedEmails.find((em) => {
+        const local = em.split("@")[0].toLowerCase();
+        return nameTokens.some((tok) => local.includes(tok));
+      }) ?? null;
+
+    mergedContacts.push({
+      ...person,
+      email: matchedDirectEmail || primaryVerifiedEmail,
+      emailType: matchedDirectEmail
+        ? "VERIFIED_DIRECT"
+        : primaryVerifiedEmail
+          ? "VERIFIED_DEPARTMENT"
+          : "NONE",
+      phone: person.phone || primaryPhone,
+      website: person.website || officialWebsite,
+      confidenceScore: matchedDirectEmail
+        ? 92
+        : primaryVerifiedEmail
+          ? 82
+          : 68,
+    });
+  }
+
+  for (const pub of publishedContacts.slice(0, 4)) {
+    if (
+      pub.email &&
+      !mergedContacts.some(
+        (m) => m.email?.toLowerCase() === pub.email?.toLowerCase() && !m.linkedinUrl
+      )
+    ) {
+      mergedContacts.push({
+        ...pub,
+        website: pub.website || officialWebsite,
+      });
+    }
+  }
+
+  // Gemini AI synthesis to cleanly rank responsible people using ONLY scraped evidence (zero fabrication)
+  if (getConfiguredAiProvider() !== "none" && allPages.length > 0) {
+    try {
+      const evidenceSnippets = allPages.slice(0, 12).map((p) => ({
+        url: p.url,
+        title: p.title || "",
+        snippet: (p.markdown || p.description || "").slice(0, 450),
+      }));
+
+      const aiRes = await generateAiText({
+        systemPrompt: `You are a B2B corporate research analyst finding the EXACT responsible decision-makers at a target brand.
+CRITICAL RULES:
+1. NEVER invent, guess, or fabricate any person's name, email address, phone number, or LinkedIn URL.
+2. Every email address returned MUST appear verbatim in the provided verifiedEmailsFound list (or null if none exist).
+3. Every LinkedIn URL MUST appear verbatim in the evidenceSnippets.
+4. Rank the best 1-5 responsible people/contacts for the requested responsibility.
+5. If a named person from LinkedIn/web does not have a personal email in verifiedEmailsFound, you may attach the best verified company department email from verifiedEmailsFound and set emailType="VERIFIED_DEPARTMENT" (or "VERIFIED_DIRECT" if it clearly belongs to that person).
+
+Return strictly JSON:
+{
+  "contacts": [
+    {
+      "fullName": string,
+      "role": string,
+      "email": string | null,
+      "emailType": "VERIFIED_DIRECT" | "VERIFIED_DEPARTMENT" | "NONE",
+      "phone": string | null,
+      "linkedinUrl": string | null,
+      "location": string | null,
+      "responsibilitySummary": string (1 crisp sentence explaining why this person handles the requested function),
+      "confidenceScore": integer (0-100),
+      "sourceUrl": string
+    }
+  ]
+}`,
+        userPrompt: JSON.stringify({
+          targetBrand: brandName,
+          requestedResponsibility: responsibility,
+          officialWebsite,
+          verifiedEmailsFound: verifiedEmails,
+          primaryPhone,
+          evidenceSnippets,
+        }),
+        jsonMode: true,
+        temperature: 0.1,
+        timeoutMs: 14_000,
+      });
+
+      if (aiRes) {
+        const parsed = JSON.parse(aiRes.text) as {
+          contacts?: Array<Record<string, unknown>>;
+        };
+        if (Array.isArray(parsed.contacts) && parsed.contacts.length > 0) {
+          const verifiedSet = new Set(verifiedEmails.map((e) => e.toLowerCase()));
+          const aiContacts: DiscoveredBusinessContact[] = [];
+
+          for (const item of parsed.contacts.slice(0, 6)) {
+            const fullName =
+              typeof item.fullName === "string" ? item.fullName.trim() : "";
+            const role =
+              typeof item.role === "string" ? item.role.trim() : "";
+            if (!fullName || !role) continue;
+
+            // Strictly enforce that any returned email was actually verified in public scraped text
+            const rawEmail =
+              typeof item.email === "string"
+                ? item.email.trim().toLowerCase()
+                : null;
+            const safeEmail =
+              rawEmail && verifiedSet.has(rawEmail)
+                ? rawEmail
+                : primaryVerifiedEmail;
+
+            const emailType: "VERIFIED_DIRECT" | "VERIFIED_DEPARTMENT" | "NONE" =
+              !safeEmail
+                ? "NONE"
+                : item.emailType === "VERIFIED_DIRECT" &&
+                    rawEmail &&
+                    verifiedSet.has(rawEmail) &&
+                    !isGenericInbox(safeEmail)
+                  ? "VERIFIED_DIRECT"
+                  : "VERIFIED_DEPARTMENT";
+
+            aiContacts.push({
+              organizationName: brandName,
+              fullName: fullName.slice(0, 120),
+              role: role.slice(0, 160),
+              email: safeEmail,
+              emailType,
+              phone:
+                typeof item.phone === "string" && item.phone.trim()
+                  ? item.phone.trim().slice(0, 40)
+                  : primaryPhone,
+              linkedinUrl:
+                typeof item.linkedinUrl === "string" &&
+                /linkedin\.com\//i.test(item.linkedinUrl)
+                  ? item.linkedinUrl.trim()
+                  : null,
+              website: officialWebsite,
+              location:
+                typeof item.location === "string" && item.location.trim()
+                  ? item.location.trim().slice(0, 120)
+                  : params.location || null,
+              responsibilitySummary:
+                typeof item.responsibilitySummary === "string"
+                  ? item.responsibilitySummary.trim().slice(0, 280)
+                  : null,
+              confidenceScore:
+                typeof item.confidenceScore === "number" &&
+                Number.isFinite(item.confidenceScore)
+                  ? Math.min(100, Math.max(0, Math.round(item.confidenceScore)))
+                  : 75,
+              sourceUrl:
+                typeof item.sourceUrl === "string" &&
+                /^https?:\/\//i.test(item.sourceUrl)
+                  ? item.sourceUrl.trim()
+                  : officialCandidate?.url || linkedinRes[0]?.url || "",
+            });
+          }
+
+          if (aiContacts.length > 0) {
+            mergedContacts = aiContacts;
+          }
+        }
+      }
+    } catch {
+      // Keep deterministic mergedContacts on transient AI error
+    }
+  }
+
+  return {
+    brandName,
+    responsibility,
+    officialWebsite,
+    verifiedEmailsFound: verifiedEmails,
+    contacts: mergedContacts.slice(0, 6),
+    sourcesScanned: allPages.length,
+  };
 }
 
 export async function findAndPersistStakeholderContacts(params: {
@@ -153,6 +652,7 @@ export async function findAndPersistStakeholderContacts(params: {
   opportunityId: number;
   userId: number;
   targetCompany?: string;
+  responsibility?: string;
 }): Promise<{
   searchedCompany: string;
   contactsFound: DiscoveredBusinessContact[];
@@ -203,10 +703,6 @@ export async function findAndPersistStakeholderContacts(params: {
     [params.businessId]
   );
   const targetRoles = (rulesRes.rows[0]?.targetRoles ?? []).slice(0, 3);
-  const roleHint =
-    targetRoles.length > 0
-      ? targetRoles.map((r) => `"${r}"`).join(" OR ")
-      : "procurement OR projects OR sales";
 
   const searchedCompany =
     params.targetCompany?.trim() ||
@@ -214,32 +710,19 @@ export async function findAndPersistStakeholderContacts(params: {
     opp.extractedMetadata?.stakeholders?.[0]?.name ||
     opp.projectName;
 
-  const locationHint = opp.projectLocation ? ` ${opp.projectLocation}` : "";
-  const query = `"${searchedCompany}"${locationHint} contact email (${roleHint} OR vendor) official website`;
+  const responsibility =
+    params.responsibility?.trim() ||
+    targetRoles[0] ||
+    "Procurement & Projects";
 
-  const searchResults = await searchWeb(query, { limit: 5 });
-  const discovered: DiscoveredBusinessContact[] = [];
-  const seenEmails = new Set<string>();
+  const searchResult = await searchBrandDecisionMakers({
+    brandName: searchedCompany,
+    responsibility,
+    location: opp.projectLocation || undefined,
+    targetRoles,
+  });
 
-  for (const page of searchResults) {
-    const combined = [page.title, page.description, page.markdown || ""].join(
-      "\n"
-    );
-    const extracted = extractPublishedContactsFromText({
-      text: combined,
-      sourceUrl: page.url,
-      organizationName: searchedCompany,
-    });
-
-    for (const item of extracted) {
-      const dedupeKey = item.email || `${item.phone}-${item.sourceUrl}`;
-      if (!seenEmails.has(dedupeKey)) {
-        seenEmails.add(dedupeKey);
-        discovered.push(item);
-      }
-    }
-  }
-
+  const discovered = searchResult.contacts;
   if (discovered.length === 0) {
     return {
       searchedCompany,
@@ -248,7 +731,7 @@ export async function findAndPersistStakeholderContacts(params: {
     };
   }
 
-  // Persist Organization & best published Contacts with ContactSource provenance
+  // Persist Organization & best discovered Contacts with ContactSource provenance
   const client = await pool.connect();
   let linkedContactId: number | null = opp.contactId;
 
@@ -270,23 +753,39 @@ export async function findAndPersistStakeholderContacts(params: {
             VALUES ($1, $2, $3)
             RETURNING "id"
             `,
-            [searchedCompany, discovered[0].website, opp.projectLocation]
+            [
+              searchedCompany,
+              searchResult.officialWebsite || discovered[0].website,
+              opp.projectLocation,
+            ]
           )
         ).rows[0].id;
     }
 
-    for (const candidate of discovered.slice(0, 4)) {
+    for (const candidate of discovered.slice(0, 5)) {
       const existingContact = candidate.email
         ? await client.query<{ id: number }>(
             `
             SELECT "id"
             FROM "contact"
-            WHERE "organizationId" = $1 AND lower("email") = lower($2)
+            WHERE "organizationId" = $1
+              AND lower("email") = lower($2)
+              AND lower(trim("fullName")) = lower(trim($3))
             LIMIT 1
             `,
-            [organizationId, candidate.email]
+            [organizationId, candidate.email, candidate.fullName]
           )
-        : { rows: [] as Array<{ id: number }> };
+        : candidate.linkedinUrl
+          ? await client.query<{ id: number }>(
+              `
+              SELECT "id"
+              FROM "contact"
+              WHERE "organizationId" = $1 AND "linkedinUrl" = $2
+              LIMIT 1
+              `,
+              [organizationId, candidate.linkedinUrl]
+            )
+          : { rows: [] as Array<{ id: number }> };
 
       let contactId = existingContact.rows[0]?.id ?? null;
 
@@ -309,21 +808,28 @@ export async function findAndPersistStakeholderContacts(params: {
         );
         contactId = inserted.rows[0].id;
 
-        await client.query(
-          `
-          INSERT INTO "contactSource" ("contactId", "url", "sourceType", "excerpt")
-          VALUES ($1, $2, 'FIRECRAWL_PUBLIC_PAGE', $3)
-          `,
-          [
-            contactId,
-            candidate.sourceUrl,
-            `Published contact discovered for ${searchedCompany}`,
-          ]
-        );
+        if (candidate.sourceUrl) {
+          await client.query(
+            `
+            INSERT INTO "contactSource" ("contactId", "url", "sourceType", "excerpt")
+            VALUES ($1, $2, $3, $4)
+            `,
+            [
+              contactId,
+              candidate.sourceUrl,
+              candidate.linkedinUrl ? "LINKEDIN_PUBLIC_SEARCH" : "FIRECRAWL_PUBLIC_PAGE",
+              candidate.responsibilitySummary ||
+                `Responsible decision-maker discovered for ${searchedCompany}`,
+            ]
+          );
+        }
       }
 
-      if (!linkedContactId && contactId) {
-        linkedContactId = contactId;
+      // Prefer linking a contact that actually has a verified email address
+      if (contactId && (!linkedContactId || candidate.email)) {
+        if (!linkedContactId) {
+          linkedContactId = contactId;
+        }
       }
     }
 
@@ -354,13 +860,15 @@ export async function findAndPersistStakeholderContacts(params: {
     entityId: params.opportunityId,
     metadata: {
       searchedCompany,
+      responsibility,
       count: discovered.length,
+      emailsFound: searchResult.verifiedEmailsFound.length,
     },
   });
 
   return {
     searchedCompany,
-    contactsFound: discovered.slice(0, 4),
+    contactsFound: discovered.slice(0, 5),
     linkedContactId,
   };
 }

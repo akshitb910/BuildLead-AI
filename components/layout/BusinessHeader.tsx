@@ -29,6 +29,11 @@ export default function BusinessHeader({
       match: (p: string) => p.startsWith(`${base}/opportunities`),
     },
     {
+      label: "Find Person",
+      href: `${base}/contacts`,
+      match: (p: string) => p.startsWith(`${base}/contacts`),
+    },
+    {
       label: "Products",
       href: `${base}/products`,
       match: (p: string) => p.startsWith(`${base}/products`),

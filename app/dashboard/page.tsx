@@ -298,6 +298,17 @@ export default async function DashboardPage() {
               </Link>
 
               <Link
+                href={`/businesses/${primaryBusiness.id}/contacts`}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
+                  <circle cx="11" cy="8" r="4" />
+                  <path d="M4 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
+                </svg>
+                <span>Find Person &amp; Mail</span>
+              </Link>
+
+              <Link
                 href={`/businesses/${primaryBusiness.id}/products`}
                 className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
               >

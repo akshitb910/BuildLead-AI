@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { extractPublishedContactsFromText } from "./find-contacts";
+import {
+  extractLinkedInPersonFromResult,
+  extractPublishedContactsFromText,
+} from "./find-contacts";
 
 describe("extractPublishedContactsFromText", () => {
   it("extracts and prioritizes published procurement/project emails, phone, and LinkedIn", () => {
@@ -38,5 +41,34 @@ describe("extractPublishedContactsFromText", () => {
       organizationName: "Company",
     });
     expect(contacts).toEqual([]);
+  });
+});
+
+describe("extractLinkedInPersonFromResult", () => {
+  it("parses named decision-makers, exact title, and LinkedIn profile URL", () => {
+    const person = extractLinkedInPersonFromResult({
+      url: "https://in.linkedin.com/in/rajesh-sharma-procurement?trk=public",
+      title: "Rajesh Sharma - Head of Procurement - Prestige Group | LinkedIn",
+      description:
+        "Leading vendor empanelment and building materials sourcing across South India.",
+      organizationName: "Prestige Group",
+    });
+
+    expect(person).not.toBeNull();
+    expect(person!.fullName).toBe("Rajesh Sharma");
+    expect(person!.role).toBe("Head of Procurement");
+    expect(person!.linkedinUrl).toBe(
+      "https://in.linkedin.com/in/rajesh-sharma-procurement"
+    );
+    expect(person!.organizationName).toBe("Prestige Group");
+  });
+
+  it("ignores non-profile LinkedIn URLs", () => {
+    const result = extractLinkedInPersonFromResult({
+      url: "https://www.linkedin.com/company/prestige-group",
+      title: "Prestige Group | LinkedIn",
+      organizationName: "Prestige Group",
+    });
+    expect(result).toBeNull();
   });
 });
