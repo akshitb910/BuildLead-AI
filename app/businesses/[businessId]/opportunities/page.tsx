@@ -204,12 +204,20 @@ export default function OpportunitiesPage() {
         title="Project Opportunities"
         subtitle="Discover upcoming projects from the web, evaluate product & customer segment fit, enrich lead intelligence, and launch outreach."
         action={
-          <Link
-            href={`/businesses/${businessId}/opportunities/new`}
-            className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
-          >
-            + Add Manually
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href={`/api/businesses/${businessId}/opportunities/export?status=${encodeURIComponent(statusFilter)}`}
+              className="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
+            >
+              Export CSV
+            </a>
+            <Link
+              href={`/businesses/${businessId}/opportunities/new`}
+              className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+            >
+              + Add Manually
+            </Link>
+          </div>
         }
       />
 

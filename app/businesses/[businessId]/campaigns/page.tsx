@@ -46,6 +46,10 @@ export default function CampaignsPage() {
   const [newName, setNewName] = useState("");
   const [selectedOppIds, setSelectedOppIds] = useState<number[]>([]);
   const [creating, setCreating] = useState(false);
+  const [generatingCampaignId, setGeneratingCampaignId] = useState<
+    number | null
+  >(null);
+  const [notice, setNotice] = useState("");
 
   const loadAll = useCallback(async () => {
     try {
@@ -149,6 +153,34 @@ export default function CampaignsPage() {
     await loadAll();
   }
 
+  async function handleGenerateBulkDrafts(campaignId: number) {
+    setGeneratingCampaignId(campaignId);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/campaigns/${campaignId}/generate-drafts`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tone: "consultative" }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Bulk draft generation failed");
+      setNotice(
+        data.generated > 0
+          ? `Generated ${data.generated} personalized email draft${data.generated === 1 ? "" : "s"} (saved for your review — nothing sent automatically).`
+          : data.message || "No pending leads to draft."
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Bulk drafting failed");
+    } finally {
+      setGeneratingCampaignId(null);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
       <BusinessHeader
@@ -158,6 +190,14 @@ export default function CampaignsPage() {
       />
 
       <main className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
+        {notice && (
+          <div
+            role="status"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+          >
+            {notice}
+          </div>
+        )}
         {error && (
           <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             {error}
@@ -297,6 +337,21 @@ export default function CampaignsPage() {
                       <p className="text-[11px] text-slate-500">Sent</p>
                     </div>
                   </div>
+
+                  {campLeads.some((l) => l.status === "PENDING") && (
+                    <div className="mt-3">
+                      <button
+                        type="button"
+                        onClick={() => handleGenerateBulkDrafts(camp.id)}
+                        disabled={generatingCampaignId === camp.id}
+                        className="w-full rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white hover:bg-violet-700 disabled:opacity-50"
+                      >
+                        {generatingCampaignId === camp.id
+                          ? "Generating AI drafts..."
+                          : "Generate AI Drafts for Pending Leads"}
+                      </button>
+                    </div>
+                  )}
 
                   {campLeads.length > 0 && (
                     <div className="mt-4 space-y-2 border-t border-slate-100 pt-4">

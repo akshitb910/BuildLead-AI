@@ -1,6 +1,7 @@
 import { auth, signOut } from "@/auth";
 import DiscoverProjectsButton from "@/components/dashboard/DiscoverProjectsButton";
 import MatchOpportunitiesButton from "@/components/dashboard/MatchOpportunitiesButton";
+import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
 import { pool } from "@/src/lib/db/pool";
 import Link from "next/link";
@@ -295,7 +296,14 @@ export default async function DashboardPage() {
                 href={`/businesses/${primaryBusiness.id}/analytics`}
                 className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
               >
-                <span>Analytics & Quotas</span>
+                <span>Analytics &amp; Quotas</span>
+              </Link>
+
+              <Link
+                href={`/businesses/${primaryBusiness.id}/billing`}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+              >
+                <span>Plans &amp; Billing</span>
               </Link>
             </>
           )}
@@ -360,12 +368,15 @@ export default async function DashboardPage() {
                 customer segments, and run personalized AI outreach.
               </p>
             </div>
-            <Link
-              href="/onboarding"
-              className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
-            >
-              + Add business
-            </Link>
+            <div className="flex items-center gap-2.5">
+              <NotificationsPanel />
+              <Link
+                href="/onboarding"
+                className="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700"
+              >
+                + Add business
+              </Link>
+            </div>
           </header>
 
           {/* KPI STATS */}

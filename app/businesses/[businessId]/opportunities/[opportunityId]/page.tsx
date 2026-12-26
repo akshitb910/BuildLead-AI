@@ -124,6 +124,7 @@ export default function OpportunityDetailsPage() {
   const [enriching, setEnriching] = useState(false);
 
   // Phase 3 stakeholder contact form
+  const [findingContacts, setFindingContacts] = useState(false);
   const [showContactForm, setShowContactForm] = useState(false);
   const [contactForm, setContactForm] = useState({
     organizationName: "",
@@ -249,6 +250,33 @@ export default function OpportunityDetailsPage() {
       setError(err instanceof Error ? err.message : "Enrichment failed");
     } finally {
       setEnriching(false);
+    }
+  }
+
+  async function handleFindContacts() {
+    setFindingContacts(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/opportunities/${opportunityId}/find-contacts`,
+        { method: "POST" }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Contact search failed");
+      const count = Array.isArray(data.contactsFound)
+        ? data.contactsFound.length
+        : 0;
+      setNotice(
+        count > 0
+          ? `Found ${count} published business contact${count === 1 ? "" : "s"} for ${data.searchedCompany} via Firecrawl.`
+          : `No public contact emails found automatically for ${data.searchedCompany}. You can add one manually below.`
+      );
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Contact discovery failed");
+    } finally {
+      setFindingContacts(false);
     }
   }
 
@@ -692,17 +720,27 @@ export default function OpportunityDetailsPage() {
         {/* STAKEHOLDERS & CONTACTS + SOURCES */}
         <section className="grid gap-6 lg:grid-cols-2">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-base font-bold text-slate-900">
                 Stakeholders &amp; Decision-Maker Contact
               </h2>
-              <button
-                type="button"
-                onClick={() => setShowContactForm((prev) => !prev)}
-                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                {showContactForm ? "Cancel" : "+ Add / Link Contact"}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={handleFindContacts}
+                  disabled={findingContacts}
+                  className="rounded-xl bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 disabled:opacity-50"
+                >
+                  {findingContacts ? "Searching web..." : "Find Official Contacts"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowContactForm((prev) => !prev)}
+                  className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  {showContactForm ? "Cancel" : "+ Add / Link Contact"}
+                </button>
+              </div>
             </div>
 
             {opportunity.organizationName || opportunity.contactName ? (
