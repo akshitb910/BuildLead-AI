@@ -1,12 +1,7 @@
-
 import { auth } from "@/auth";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
+import { pool } from "@/src/lib/db/pool";
 import { NextResponse } from "next/server";
-import { Pool } from "pg";
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 type RouteContext = {
   params: Promise<{ businessId: string }>;

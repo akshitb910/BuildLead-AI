@@ -1,13 +1,14 @@
-
 "use client";
 
+import BusinessHeader from "@/components/layout/BusinessHeader";
 import Link from "next/link";
-import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-type Opportunity = {
+type OpportunityDetail = {
   id: number;
   businessId: number;
+  projectId: number;
   status: string;
   relevanceScore: number | null;
   qualificationReason: string | null;
@@ -17,310 +18,1091 @@ type Opportunity = {
   projectLocation: string | null;
   projectType: string | null;
   projectStage: string | null;
+  estimatedBudget: string | null;
+  timeline: string | null;
+  confidenceScore: number | null;
+  extractedMetadata: {
+    materialsNeeded?: string[];
+    stakeholders?: Array<{ name: string; role: string }>;
+    procurementWindow?: string;
+    recommendedAngle?: string;
+    qualificationSummary?: string;
+    modelUsed?: string;
+    enrichedAt?: string;
+  } | null;
+  organizationName: string | null;
+  organizationIndustry: string | null;
+  contactName: string | null;
+  contactRole: string | null;
+  contactEmail: string | null;
+  contactPhone: string | null;
+  contactLinkedinUrl: string | null;
   sourceUrl: string | null;
   sourceTitle: string | null;
 };
 
-function formatQualificationReason(value: string | null): string[] {
-  if (!value) {
-    return ["This opportunity has not been evaluated yet."];
-  }
+type ProjectSourceItem = {
+  id: number;
+  url: string;
+  title: string | null;
+  sourceType: string;
+  retrievedAt: string;
+  excerpt: string | null;
+};
 
+type EmailItem = {
+  id: number;
+  toEmail: string;
+  subject: string;
+  body: string;
+  status: string;
+  sentAt: string | null;
+  createdAt: string;
+};
+
+type ParsedMatch = {
+  reasons: string[];
+  unknowns: string[];
+  matchedProducts: Array<{ productName: string; matchedVia: string[] }>;
+  matchedCustomerSegments: string[];
+  algorithm: string;
+};
+
+const STATUSES = [
+  "DISCOVERED",
+  "QUALIFIED",
+  "CONTACTED",
+  "REPLIED",
+  "WON",
+  "REJECTED",
+  "ARCHIVED",
+];
+
+function parseMatch(value: string | null): ParsedMatch | null {
+  if (!value) return null;
   try {
-    const parsed = JSON.parse(value) as {
-      reasons?: unknown;
-      matchedPoints?: unknown;
-      availablePoints?: unknown;
-      algorithm?: unknown;
+    const raw = JSON.parse(value) as Record<string, unknown>;
+    return {
+      reasons: Array.isArray(raw.reasons)
+        ? raw.reasons.filter((x): x is string => typeof x === "string")
+        : [],
+      unknowns: Array.isArray(raw.unknowns)
+        ? raw.unknowns.filter((x): x is string => typeof x === "string")
+        : [],
+      matchedProducts: Array.isArray(raw.matchedProducts)
+        ? (raw.matchedProducts as Array<{
+            productName: string;
+            matchedVia: string[];
+          }>)
+        : [],
+      matchedCustomerSegments: Array.isArray(raw.matchedCustomerSegments)
+        ? raw.matchedCustomerSegments.filter(
+            (x): x is string => typeof x === "string"
+          )
+        : [],
+      algorithm: typeof raw.algorithm === "string" ? raw.algorithm : "RULE_BASED",
     };
-
-    const lines: string[] = [];
-
-    if (Array.isArray(parsed.reasons)) {
-      lines.push(
-        ...parsed.reasons.filter(
-          (reason): reason is string => typeof reason === "string"
-        )
-      );
-    }
-
-    if (typeof parsed.matchedPoints === "number") {
-      lines.push(`Matched points: ${parsed.matchedPoints}`);
-    }
-
-    if (typeof parsed.availablePoints === "number") {
-      lines.push(`Available points: ${parsed.availablePoints}`);
-    }
-
-    if (typeof parsed.algorithm === "string") {
-      lines.push(
-        `Scoring method: ${parsed.algorithm.replaceAll("_", " ")}`
-      );
-    }
-
-    return lines.length > 0 ? lines : [value];
   } catch {
-    return [value];
+    return null;
   }
 }
 
 export default function OpportunityDetailsPage() {
   const params = useParams();
-
+  const router = useRouter();
   const businessId = String(params.businessId);
   const opportunityId = String(params.opportunityId);
 
-  const [opportunity, setOpportunity] =
-    useState<Opportunity | null>(null);
+  const [opportunity, setOpportunity] = useState<OpportunityDetail | null>(null);
+  const [sources, setSources] = useState<ProjectSourceItem[]>([]);
+  const [emails, setEmails] = useState<EmailItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
 
-  const fetchOpportunity = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  // Phase 3 enrichment state
+  const [enriching, setEnriching] = useState(false);
 
+  // Phase 3 stakeholder contact form
+  const [showContactForm, setShowContactForm] = useState(false);
+  const [contactForm, setContactForm] = useState({
+    organizationName: "",
+    organizationIndustry: "",
+    fullName: "",
+    role: "",
+    email: "",
+    phone: "",
+    linkedinUrl: "",
+    sourceUrl: "",
+  });
+  const [savingContact, setSavingContact] = useState(false);
+
+  // Phase 4 email studio state
+  const [tone, setTone] = useState<"consultative" | "executive" | "direct">(
+    "consultative"
+  );
+  const [customNotes, setCustomNotes] = useState("");
+  const [generatingEmail, setGeneratingEmail] = useState(false);
+  const [activeDraft, setActiveDraft] = useState<EmailItem | null>(null);
+  const [savingDraft, setSavingDraft] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+
+  const loadDetail = useCallback(async () => {
     try {
-      const response = await fetch(
-        `/api/businesses/${businessId}/opportunities`
+      const res = await fetch(
+        `/api/businesses/${businessId}/opportunities/${opportunityId}`,
+        { cache: "no-store" }
       );
-
-      const data: {
-        opportunities?: Opportunity[];
-        error?: string;
-      } = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          data.error || "Failed to load opportunity."
-        );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to load opportunity");
+      setOpportunity(data.opportunity);
+      setSources(data.sources || []);
+      const emailList: EmailItem[] = data.emails || [];
+      setEmails(emailList);
+      const latestDraft = emailList.find((e) => e.status === "DRAFT") ?? null;
+      setActiveDraft(latestDraft);
+      if (data.opportunity?.organizationName) {
+        setContactForm((prev) => ({
+          ...prev,
+          organizationName:
+            prev.organizationName || data.opportunity.organizationName,
+        }));
       }
-
-      const selected = (data.opportunities || []).find(
-        (item) => String(item.id) === opportunityId
-      );
-
-      if (!selected) {
-        throw new Error("Opportunity not found.");
-      }
-
-      setOpportunity(selected);
+      setError("");
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong."
-      );
+      setError(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setLoading(false);
     }
   }, [businessId, opportunityId]);
 
   useEffect(() => {
-    fetchOpportunity();
-  }, [fetchOpportunity]);
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/businesses/${businessId}/opportunities/${opportunityId}`,
+          { cache: "no-store" }
+        );
+        const data = await res.json();
+        if (!active) return;
+        if (!res.ok) throw new Error(data.error || "Failed to load opportunity");
+        setOpportunity(data.opportunity);
+        setSources(data.sources || []);
+        const emailList: EmailItem[] = data.emails || [];
+        setEmails(emailList);
+        const latestDraft = emailList.find((e) => e.status === "DRAFT") ?? null;
+        setActiveDraft(latestDraft);
+        if (data.opportunity?.organizationName) {
+          setContactForm((prev) => ({
+            ...prev,
+            organizationName:
+              prev.organizationName || data.opportunity.organizationName,
+          }));
+        }
+        setError("");
+      } catch (err) {
+        if (active) {
+          setError(err instanceof Error ? err.message : "Something went wrong");
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [businessId, opportunityId]);
 
-  function formatDate(value: string) {
-    if (!value) return "Date unavailable";
+  async function handleStatusChange(newStatus: string) {
+    setNotice("");
+    const res = await fetch(
+      `/api/businesses/${businessId}/opportunities/${opportunityId}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      }
+    );
+    if (res.ok) {
+      setOpportunity((prev) => (prev ? { ...prev, status: newStatus } : prev));
+      setNotice(`Status updated to ${newStatus}.`);
+    }
+  }
 
-    return new Date(value).toLocaleDateString("en-IN", {
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    });
+  async function handleEnrich() {
+    setEnriching(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/opportunities/${opportunityId}/enrich`,
+        { method: "POST" }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Enrichment failed");
+      setNotice(
+        `Lead intelligence enriched (${data.intelligence?.modelUsed || "complete"}).`
+      );
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Enrichment failed");
+    } finally {
+      setEnriching(false);
+    }
+  }
+
+  async function handleAddContact(event: FormEvent) {
+    event.preventDefault();
+    setSavingContact(true);
+    setError("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/opportunities/${opportunityId}/contacts`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(contactForm),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save contact");
+      setShowContactForm(false);
+      setNotice("Stakeholder organization & contact linked.");
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save contact");
+    } finally {
+      setSavingContact(false);
+    }
+  }
+
+  async function handleGenerateEmail() {
+    setGeneratingEmail(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/opportunities/${opportunityId}/emails`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tone,
+            customNotes,
+            toEmail: opportunity?.contactEmail || undefined,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Email generation failed");
+      setNotice(
+        `Personalized email draft generated (${data.modelUsed}). Review and edit before sending.`
+      );
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Email generation failed");
+    } finally {
+      setGeneratingEmail(false);
+    }
+  }
+
+  async function handleSaveDraft() {
+    if (!activeDraft) return;
+    setSavingDraft(true);
+    setError("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/emails/${activeDraft.id}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            toEmail: activeDraft.toEmail,
+            subject: activeDraft.subject,
+            body: activeDraft.body,
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to save draft");
+      setNotice("Draft saved.");
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save draft");
+    } finally {
+      setSavingDraft(false);
+    }
+  }
+
+  async function handleApproveAndSend() {
+    if (!activeDraft) return;
+    const confirmed = window.confirm(
+      `Approve and send this outreach email to ${activeDraft.toEmail}?\n\nSubject: ${activeDraft.subject}`
+    );
+    if (!confirmed) return;
+
+    setSendingEmail(true);
+    setError("");
+    setNotice("");
+    try {
+      // Save any last edits first
+      await fetch(`/api/businesses/${businessId}/emails/${activeDraft.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          toEmail: activeDraft.toEmail,
+          subject: activeDraft.subject,
+          body: activeDraft.body,
+        }),
+      });
+
+      const res = await fetch(
+        `/api/businesses/${businessId}/emails/${activeDraft.id}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ confirmed: true }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Sending failed");
+      setNotice("Email approved and sent! Opportunity moved to CONTACTED.");
+      await loadDetail();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to send email");
+    } finally {
+      setSendingEmail(false);
+    }
+  }
+
+  async function handleDeleteOpportunity() {
+    if (!window.confirm("Remove this opportunity from your pipeline?")) return;
+    const res = await fetch(
+      `/api/businesses/${businessId}/opportunities/${opportunityId}`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      router.push(`/businesses/${businessId}/opportunities`);
+      router.refresh();
+    }
   }
 
   if (loading) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
-        <p className="text-slate-400">Loading opportunity...</p>
-      </main>
+      <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+        <BusinessHeader businessId={businessId} title="Loading Opportunity..." />
+        <p className="py-16 text-center text-sm text-slate-500">
+          Loading lead intelligence &amp; outreach workspace...
+        </p>
+      </div>
     );
   }
 
-  if (error || !opportunity) {
+  if (!opportunity) {
     return (
-      <main className="min-h-screen bg-slate-950 p-8 text-white">
-        <div className="mx-auto max-w-4xl">
+      <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+        <BusinessHeader businessId={businessId} title="Opportunity Not Found" />
+        <main className="mx-auto max-w-4xl px-5 py-10">
+          <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
+            {error || "Could not load this opportunity."}
+          </div>
           <Link
             href={`/businesses/${businessId}/opportunities`}
-            className="text-sm text-blue-400 hover:underline"
+            className="mt-4 inline-block text-sm font-semibold text-blue-600 hover:underline"
           >
             ← Back to Opportunities
           </Link>
-
-          <div className="mt-8 rounded-xl border border-red-800 bg-red-950 p-6 text-red-300">
-            {error || "Opportunity not found."}
-          </div>
-
-          <button
-            onClick={fetchOpportunity}
-            className="mt-4 rounded-lg bg-slate-800 px-4 py-2 text-sm hover:bg-slate-700"
-          >
-            Try Again
-          </button>
-        </div>
-      </main>
+        </main>
+      </div>
     );
   }
 
+  const match = parseMatch(opportunity.qualificationReason);
+  const intel = opportunity.extractedMetadata;
+
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-10 text-white">
-      <div className="mx-auto max-w-5xl">
-
-        <Link
-          href={`/businesses/${businessId}/opportunities`}
-          className="text-sm text-blue-400 hover:underline"
-        >
-          ← Back to Opportunities
-        </Link>
-
-        <div className="mt-8 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-sm font-medium text-blue-400">
-              OPPORTUNITY DETAILS
-            </p>
-
-            <h1 className="mt-3 text-3xl font-bold">
-              {opportunity.projectName}
-            </h1>
-
-            <p className="mt-3 text-sm text-slate-400">
-              Discovered on {formatDate(opportunity.discoveredAt)}
-            </p>
+    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+      <BusinessHeader
+        businessId={businessId}
+        title={opportunity.projectName}
+        subtitle={[
+          opportunity.projectLocation,
+          opportunity.projectType,
+          opportunity.projectStage,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Pipeline status"
+              value={opportunity.status}
+              onChange={(e) => handleStatusChange(e.target.value)}
+              className="rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700"
+            >
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={handleEnrich}
+              disabled={enriching}
+              className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+            >
+              {enriching ? "Enriching..." : "Run AI Lead Intelligence"}
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteOpportunity}
+              className="rounded-xl border border-red-200 bg-white px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+            >
+              Delete
+            </button>
           </div>
+        }
+      />
 
-          <span className="rounded-full bg-blue-950 px-4 py-2 text-sm font-semibold text-blue-300">
-            {opportunity.status}
-          </span>
-        </div>
+      <main className="mx-auto max-w-7xl space-y-6 px-5 py-8 sm:px-8">
+        {notice && (
+          <div
+            role="status"
+            className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+          >
+            {notice}
+          </div>
+        )}
+        {error && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700"
+          >
+            {error}
+          </div>
+        )}
 
-        <div className="mt-8 grid gap-5 md:grid-cols-3">
-
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <p className="text-sm text-slate-400">
-              Relevance Score
+        {/* TOP METRICS */}
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Match Score
             </p>
-            <p className="mt-2 text-3xl font-bold text-blue-400">
+            <p className="mt-2 text-3xl font-bold text-blue-600">
               {opportunity.relevanceScore != null
                 ? `${opportunity.relevanceScore}%`
-                : "Not evaluated"}
+                : "—"}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {match?.algorithm || "Not scored yet"}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <p className="text-sm text-slate-400">
-              Project Type
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Estimated Budget
             </p>
-            <p className="mt-2 text-xl font-semibold">
-              {opportunity.projectType || "Not specified"}
+            <p className="mt-2 text-xl font-bold text-slate-900">
+              {opportunity.estimatedBudget || "Not extracted"}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Run AI Enrichment to estimate
+            </p>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Project Timeline
+            </p>
+            <p className="mt-2 text-xl font-bold text-slate-900">
+              {opportunity.timeline || "Not extracted"}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              Stage: {opportunity.projectStage || "Unknown"}
             </p>
           </div>
 
-          <div className="rounded-xl border border-slate-800 bg-slate-900 p-5">
-            <p className="text-sm text-slate-400">
-              Project Stage
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <p className="text-xs font-semibold uppercase text-slate-400">
+              Extraction Confidence
             </p>
-            <p className="mt-2 text-xl font-semibold">
-              {opportunity.projectStage || "Not specified"}
+            <p className="mt-2 text-3xl font-bold text-emerald-600">
+              {opportunity.confidenceScore != null
+                ? `${opportunity.confidenceScore}%`
+                : "—"}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {sources.length} verified source{sources.length === 1 ? "" : "s"}
             </p>
           </div>
-        </div>
-
-        <div className="mt-6 grid gap-6 md:grid-cols-2">
-
-          <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="text-lg font-semibold">
-              Project Information
-            </h2>
-
-            <div className="mt-5 space-y-5">
-              <div>
-                <p className="text-xs text-slate-500">
-                  Location
-                </p>
-                <p className="mt-1 text-slate-200">
-                  {opportunity.projectLocation || "Not specified"}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs text-slate-500">
-                  Description
-                </p>
-                <p className="mt-1 whitespace-pre-wrap text-sm leading-7 text-slate-300">
-                  {opportunity.projectDescription ||
-                    "No description available."}
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section className="rounded-xl border border-slate-800 bg-slate-900 p-6">
-            <h2 className="text-lg font-semibold">
-              Qualification
-            </h2>
-
-            <div className="mt-5">
-              <p className="text-xs text-slate-500">
-                Qualification Reason
-              </p>
-
-
-<ul className="mt-3 space-y-3">
-  {formatQualificationReason(opportunity.qualificationReason).map(
-    (reason, index) => (
-      <li
-        key={index}
-        className="flex items-start gap-2 text-sm leading-6 text-slate-300"
-      >
-        <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-blue-400" />
-        <span>{reason}</span>
-      </li>
-    )
-  )}
-</ul>
-
-            </div>
-
-            <div className="mt-6 border-t border-slate-800 pt-5">
-              <p className="text-xs text-slate-500">
-                Current Status
-              </p>
-              <p className="mt-2 font-semibold">
-                {opportunity.status}
-              </p>
-            </div>
-          </section>
-        </div>
-
-        <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-6">
-          <h2 className="text-lg font-semibold">
-            Original Project Source
-          </h2>
-
-          {opportunity.sourceUrl ? (
-            <div className="mt-4">
-              <p className="text-sm text-slate-300">
-                {opportunity.sourceTitle || "Project Source"}
-              </p>
-
-              <a
-                href={opportunity.sourceUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-3 inline-block break-all text-sm text-blue-400 hover:underline"
-              >
-                {opportunity.sourceUrl} ↗
-              </a>
-            </div>
-          ) : (
-            <p className="mt-3 text-sm text-slate-400">
-              No source information available.
-            </p>
-          )}
         </section>
 
-      </div>
-    </main>
+        {/* PROJECT BRIEF + MATCHING BREAKDOWN */}
+        <section className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-base font-bold text-slate-900">
+              Project Intelligence Brief
+            </h2>
+
+            {intel?.qualificationSummary && (
+              <p className="mt-3 rounded-xl bg-blue-50/70 p-3.5 text-sm text-slate-700">
+                {intel.qualificationSummary}
+              </p>
+            )}
+
+            <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+              {opportunity.projectDescription || "No project description recorded."}
+            </p>
+
+            {intel?.procurementWindow && (
+              <div className="mt-4 rounded-xl border border-amber-100 bg-amber-50/60 p-3.5">
+                <p className="text-xs font-bold uppercase text-amber-800">
+                  Procurement Window
+                </p>
+                <p className="mt-1 text-sm text-amber-900">
+                  {intel.procurementWindow}
+                </p>
+              </div>
+            )}
+
+            {intel?.recommendedAngle && (
+              <div className="mt-3 rounded-xl border border-emerald-100 bg-emerald-50/60 p-3.5">
+                <p className="text-xs font-bold uppercase text-emerald-800">
+                  Recommended B2B Sales Angle
+                </p>
+                <p className="mt-1 text-sm text-emerald-900">
+                  {intel.recommendedAngle}
+                </p>
+              </div>
+            )}
+
+            {intel?.materialsNeeded && intel.materialsNeeded.length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-bold uppercase text-slate-400">
+                  Likely Required Materials
+                </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {intel.materialsNeeded.map((mat) => (
+                    <span
+                      key={mat}
+                      className="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700"
+                    >
+                      {mat}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* MATCHING & CUSTOMER SEGMENT ATTRIBUTION */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-base font-bold text-slate-900">
+              Product &amp; Customer Segment Match Breakdown
+            </h2>
+
+            {match ? (
+              <div className="mt-4 space-y-4">
+                {match.matchedCustomerSegments.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase text-violet-600">
+                      Matched Customer Segments
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {match.matchedCustomerSegments.map((seg) => (
+                        <span
+                          key={seg}
+                          className="rounded-lg bg-violet-50 px-2.5 py-1 text-xs font-semibold text-violet-700"
+                        >
+                          {seg}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {match.matchedProducts.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase text-slate-400">
+                      Matched Products
+                    </p>
+                    <div className="mt-2 space-y-2">
+                      {match.matchedProducts.map((mp) => (
+                        <div
+                          key={mp.productName}
+                          className="rounded-xl border border-slate-100 bg-slate-50 p-3"
+                        >
+                          <p className="text-sm font-semibold text-slate-900">
+                            {mp.productName}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {mp.matchedVia.join(" · ")}
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-xs font-bold uppercase text-emerald-700">
+                    Reasons
+                  </p>
+                  <ul className="mt-2 space-y-1.5">
+                    {match.reasons.length > 0 ? (
+                      match.reasons.map((r, idx) => (
+                        <li key={idx} className="text-sm text-emerald-800">
+                          ✓ {r}
+                        </li>
+                      ))
+                    ) : (
+                      <li className="text-sm text-slate-400">
+                        No positive match signals recorded yet.
+                      </li>
+                    )}
+                  </ul>
+                </div>
+
+                {match.unknowns.length > 0 && (
+                  <div>
+                    <p className="text-xs font-bold uppercase text-amber-600">
+                      Missing Information
+                    </p>
+                    <ul className="mt-2 space-y-1">
+                      {match.unknowns.map((u, idx) => (
+                        <li key={idx} className="text-xs text-slate-500">
+                          • {u}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-slate-500">
+                Not scored yet. Run matching from the Opportunities page to
+                evaluate product fit.
+              </p>
+            )}
+          </div>
+        </section>
+
+        {/* STAKEHOLDERS & CONTACTS + SOURCES */}
+        <section className="grid gap-6 lg:grid-cols-2">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-slate-900">
+                Stakeholders &amp; Decision-Maker Contact
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowContactForm((prev) => !prev)}
+                className="rounded-xl border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                {showContactForm ? "Cancel" : "+ Add / Link Contact"}
+              </button>
+            </div>
+
+            {opportunity.organizationName || opportunity.contactName ? (
+              <div className="mt-4 rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm">
+                <p className="font-bold text-slate-900">
+                  {opportunity.organizationName || "Organization"}
+                  {opportunity.organizationIndustry && (
+                    <span className="ml-2 text-xs font-normal text-slate-500">
+                      ({opportunity.organizationIndustry})
+                    </span>
+                  )}
+                </p>
+                {opportunity.contactName && (
+                  <div className="mt-2 space-y-0.5 text-slate-600">
+                    <p>
+                      <strong>{opportunity.contactName}</strong>
+                      {opportunity.contactRole
+                        ? ` — ${opportunity.contactRole}`
+                        : ""}
+                    </p>
+                    {opportunity.contactEmail && (
+                      <p>Email: {opportunity.contactEmail}</p>
+                    )}
+                    {opportunity.contactPhone && (
+                      <p>Phone: {opportunity.contactPhone}</p>
+                    )}
+                    {opportunity.contactLinkedinUrl && (
+                      <a
+                        href={opportunity.contactLinkedinUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-block text-xs font-semibold text-blue-600 hover:underline"
+                      >
+                        LinkedIn Profile ↗
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-slate-500">
+                No primary decision-maker linked yet. Add a public business
+                contact to personalize outreach.
+              </p>
+            )}
+
+            {intel?.stakeholders && intel.stakeholders.length > 0 && (
+              <div className="mt-4">
+                <p className="text-xs font-bold uppercase text-slate-400">
+                  Extracted Project Entities
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {intel.stakeholders.map((st, idx) => (
+                    <span
+                      key={idx}
+                      className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs text-slate-700"
+                    >
+                      <strong>{st.name}</strong> · {st.role}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {showContactForm && (
+              <form
+                onSubmit={handleAddContact}
+                className="mt-4 space-y-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4"
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <input
+                    required
+                    placeholder="Organization / Developer *"
+                    value={contactForm.organizationName}
+                    onChange={(e) =>
+                      setContactForm((f) => ({
+                        ...f,
+                        organizationName: e.target.value,
+                      }))
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    placeholder="Role type (Developer, EPC, Architect)"
+                    value={contactForm.organizationIndustry}
+                    onChange={(e) =>
+                      setContactForm((f) => ({
+                        ...f,
+                        organizationIndustry: e.target.value,
+                      }))
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    required
+                    placeholder="Contact full name *"
+                    value={contactForm.fullName}
+                    onChange={(e) =>
+                      setContactForm((f) => ({
+                        ...f,
+                        fullName: e.target.value,
+                      }))
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    placeholder="Job title (e.g. Head of Procurement)"
+                    value={contactForm.role}
+                    onChange={(e) =>
+                      setContactForm((f) => ({ ...f, role: e.target.value }))
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    type="email"
+                    placeholder="Business email"
+                    value={contactForm.email}
+                    onChange={(e) =>
+                      setContactForm((f) => ({ ...f, email: e.target.value }))
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                  <input
+                    placeholder="Phone number"
+                    value={contactForm.phone}
+                    onChange={(e) =>
+                      setContactForm((f) => ({ ...f, phone: e.target.value }))
+                    }
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                  />
+                </div>
+                <input
+                  type="url"
+                  placeholder="Public source URL (company page / LinkedIn)"
+                  value={contactForm.sourceUrl}
+                  onChange={(e) =>
+                    setContactForm((f) => ({ ...f, sourceUrl: e.target.value }))
+                  }
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs"
+                />
+                <button
+                  type="submit"
+                  disabled={savingContact}
+                  className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {savingContact ? "Saving..." : "Save & Link Contact"}
+                </button>
+              </form>
+            )}
+          </div>
+
+          {/* SOURCE TRACEABILITY */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <h2 className="text-base font-bold text-slate-900">
+              Source Traceability ({sources.length})
+            </h2>
+            {sources.length === 0 ? (
+              <p className="mt-3 text-sm text-slate-500">
+                No source records attached.
+              </p>
+            ) : (
+              <div className="mt-4 space-y-3">
+                {sources.map((src) => (
+                  <div
+                    key={src.id}
+                    className="rounded-xl border border-slate-100 bg-slate-50 p-3.5"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="rounded-md bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-500">
+                        {src.sourceType}
+                      </span>
+                      <span className="text-[11px] text-slate-400">
+                        {new Date(src.retrievedAt).toLocaleDateString("en-IN")}
+                      </span>
+                    </div>
+                    <a
+                      href={src.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-2 block break-all text-sm font-semibold text-blue-600 hover:underline"
+                    >
+                      {src.title || src.url} ↗
+                    </a>
+                    {src.excerpt && (
+                      <p className="mt-1.5 line-clamp-3 text-xs text-slate-600">
+                        {src.excerpt}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* PHASE 4: AI OUTREACH EMAIL STUDIO */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900">
+                AI Outreach Email Studio
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Drafts are always saved for your review — BuildLead AI never
+                sends emails without your explicit approval.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Email tone"
+                value={tone}
+                onChange={(e) =>
+                  setTone(
+                    e.target.value as "consultative" | "executive" | "direct"
+                  )
+                }
+                className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-medium"
+              >
+                <option value="consultative">Tone: Consultative</option>
+                <option value="executive">Tone: Executive</option>
+                <option value="direct">Tone: Direct</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleGenerateEmail}
+                disabled={generatingEmail}
+                className="rounded-xl bg-violet-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-violet-700 disabled:opacity-50"
+              >
+                {generatingEmail
+                  ? "Generating draft..."
+                  : "Generate Personalized Email"}
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <input
+              value={customNotes}
+              onChange={(e) => setCustomNotes(e.target.value)}
+              placeholder="Optional instructions for AI (e.g., mention ISO certification, offer free sample box, reference Q3 delivery)..."
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm focus:border-violet-500 focus:bg-white focus:outline-none"
+            />
+          </div>
+
+          {activeDraft ? (
+            <div className="mt-5 space-y-4 rounded-xl border border-slate-200 bg-slate-50/70 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+                  DRAFT #{activeDraft.id} — Editable before sending
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(
+                        `Subject: ${activeDraft.subject}\n\n${activeDraft.body}`
+                      );
+                      setNotice("Copied draft to clipboard.");
+                    }}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  >
+                    Copy Text
+                  </button>
+                  <a
+                    href={`mailto:${encodeURIComponent(
+                      activeDraft.toEmail
+                    )}?subject=${encodeURIComponent(
+                      activeDraft.subject
+                    )}&body=${encodeURIComponent(activeDraft.body)}`}
+                    className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                  >
+                    Open in Mail App ↗
+                  </a>
+                </div>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-600">
+                    Recipient Email
+                  </span>
+                  <input
+                    type="email"
+                    value={activeDraft.toEmail}
+                    onChange={(e) =>
+                      setActiveDraft((d) =>
+                        d ? { ...d, toEmail: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-slate-600">
+                    Subject Line
+                  </span>
+                  <input
+                    value={activeDraft.subject}
+                    onChange={(e) =>
+                      setActiveDraft((d) =>
+                        d ? { ...d, subject: e.target.value } : d
+                      )
+                    }
+                    className="mt-1 w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm"
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className="text-xs font-semibold text-slate-600">
+                  Email Body
+                </span>
+                <textarea
+                  rows={9}
+                  value={activeDraft.body}
+                  onChange={(e) =>
+                    setActiveDraft((d) =>
+                      d ? { ...d, body: e.target.value } : d
+                    )
+                  }
+                  className="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3.5 font-sans text-sm leading-6"
+                />
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  onClick={handleSaveDraft}
+                  disabled={savingDraft}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+                >
+                  {savingDraft ? "Saving..." : "Save Draft"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleApproveAndSend}
+                  disabled={sendingEmail}
+                  className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-emerald-700 disabled:opacity-50"
+                >
+                  {sendingEmail ? "Sending..." : "Approve & Send Email"}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-5 text-sm text-slate-500">
+              No active draft yet. Click{" "}
+              <strong>Generate Personalized Email</strong> to draft outreach
+              tailored to this project and your matched products.
+            </p>
+          )}
+
+          {/* SENT & HISTORICAL EMAILS */}
+          {emails.length > 0 && (
+            <div className="mt-6 border-t border-slate-100 pt-5">
+              <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Outreach History ({emails.length})
+              </h3>
+              <div className="mt-3 space-y-2">
+                {emails.map((email) => (
+                  <div
+                    key={email.id}
+                    className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-sm"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-semibold text-slate-900">
+                        {email.subject}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        To: {email.toEmail} ·{" "}
+                        {new Date(email.createdAt).toLocaleString("en-IN")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                          email.status === "SENT"
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-amber-100 text-amber-700"
+                        }`}
+                      >
+                        {email.status}
+                      </span>
+                      {email.status === "DRAFT" && (
+                        <button
+                          type="button"
+                          onClick={() => setActiveDraft(email)}
+                          className="text-xs font-semibold text-blue-600 hover:underline"
+                        >
+                          Edit
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </section>
+      </main>
+    </div>
   );
 }

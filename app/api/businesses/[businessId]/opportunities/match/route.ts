@@ -1,18 +1,13 @@
-
-import { auth } from "@/auth";
-import { getUserByEmail } from "@/src/lib/auth/sync-user";
+import { NextResponse } from "next/server";
+import { recordAuditLog } from "@/src/lib/audit/log";
+import { requireOwnedBusiness } from "@/src/lib/auth/require-business";
+import { pool } from "@/src/lib/db/pool";
 import {
   scoreOpportunity,
   type MatchingProduct,
   type MatchingProject,
   type MatchingRules,
 } from "@/src/lib/matching/score-opportunity";
-import { NextResponse } from "next/server";
-import { Pool } from "pg";
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 type RouteContext = {
   params: Promise<{ businessId: string }>;
@@ -28,110 +23,84 @@ export async function POST(
   _request: Request,
   { params }: RouteContext
 ) {
-  const session = await auth();
-
-  if (!session?.user?.email) {
-    return NextResponse.json(
-      { error: "Unauthorized" },
-      { status: 401 }
-    );
-  }
-
-  const user = await getUserByEmail(session.user.email);
-
-  if (!user) {
-    return NextResponse.json(
-      { error: "User not found" },
-      { status: 403 }
-    );
-  }
-
   const { businessId } = await params;
-  const id = Number(businessId);
+  const access = await requireOwnedBusiness(businessId);
 
-  if (!Number.isSafeInteger(id) || id <= 0) {
+  if (!access.ok) {
     return NextResponse.json(
-      { error: "Invalid business ID" },
-      { status: 400 }
+      { error: access.error },
+      { status: access.status }
     );
   }
 
+  const id = access.business.id;
   const client = await pool.connect();
 
   try {
     await client.query("BEGIN");
 
-    // Only process businesses owned by the signed-in user.
-    const businessResult = await client.query(
-      `
-      SELECT "id"
-      FROM "business"
-      WHERE "id" = $1 AND "userId" = $2
-      FOR UPDATE
-      `,
-      [id, user.id]
+    // Lock the business row to prevent concurrent matching races
+    await client.query(
+      `SELECT "id" FROM "business" WHERE "id" = $1 FOR UPDATE`,
+      [id]
     );
 
-    if (businessResult.rowCount === 0) {
-      await client.query("ROLLBACK");
+    // Load products including configured applications AND customerSegments
+    const productResult = await client.query<MatchingProduct>(
+      `
+      SELECT
+        "id",
+        "name",
+        "category",
+        "description",
+        "applications",
+        "customerSegments"
+      FROM "product"
+      WHERE "businessId" = $1
+      `,
+      [id]
+    );
 
-      return NextResponse.json(
-        { error: "Business not found" },
-        { status: 404 }
-      );
-    }
+    // Load saved target preferences
+    const rulesResult = await client.query<TargetRuleRow>(
+      `
+      SELECT
+        "locations",
+        "projectTypes",
+        "keywords",
+        "companyTypes"
+      FROM "targetRule"
+      WHERE "businessId" = $1
+      LIMIT 1
+      `,
+      [id]
+    );
 
-    // Load products belonging to this business.
-    const productResult =
-      await client.query<MatchingProduct>(
-        `
-        SELECT "name", "category", "applications"
-        FROM "product"
-        WHERE "businessId" = $1
-        `,
-        [id]
-      );
+    const rules: MatchingRules = rulesResult.rows[0] ?? {
+      locations: [],
+      projectTypes: [],
+      keywords: [],
+      companyTypes: [],
+    };
 
-    // Load saved target preferences.
-    const rulesResult =
-      await client.query<TargetRuleRow>(
-        `
-        SELECT
-          "locations",
-          "projectTypes",
-          "keywords"
-        FROM "targetRule"
-        WHERE "businessId" = $1
-        LIMIT 1
-        `,
-        [id]
-      );
-
-    const rules: MatchingRules =
-      rulesResult.rows[0] ?? {
-        locations: [],
-        projectTypes: [],
-        keywords: [],
-      };
-
-    // Load this business's opportunities and projects.
-    const opportunityResult =
-      await client.query<OpportunityRow>(
-        `
-        SELECT
-          o."id",
-          p."name",
-          p."description",
-          p."location",
-          p."projectType"
-        FROM "opportunity" o
-        INNER JOIN "project" p
-          ON p."id" = o."projectId"
-        WHERE o."businessId" = $1
-        ORDER BY o."id"
-        `,
-        [id]
-      );
+    // Load this business's opportunities and projects
+    const opportunityResult = await client.query<OpportunityRow>(
+      `
+      SELECT
+        o."id",
+        p."name",
+        p."description",
+        p."location",
+        p."projectType",
+        p."stage"
+      FROM "opportunity" o
+      INNER JOIN "project" p
+        ON p."id" = o."projectId"
+      WHERE o."businessId" = $1
+      ORDER BY o."id"
+      `,
+      [id]
+    );
 
     const results = [];
 
@@ -142,6 +111,7 @@ export async function POST(
           description: opportunity.description,
           location: opportunity.location,
           projectType: opportunity.projectType,
+          stage: opportunity.stage,
         },
         productResult.rows,
         rules
@@ -152,7 +122,9 @@ export async function POST(
         unknowns: match.unknowns,
         matchedPoints: match.matchedPoints,
         availablePoints: match.availablePoints,
-        algorithm: "RULE_BASED_V1",
+        matchedProducts: match.matchedProducts,
+        matchedCustomerSegments: match.matchedCustomerSegments,
+        algorithm: match.algorithm,
       });
 
       await client.query(
@@ -175,6 +147,18 @@ export async function POST(
 
     await client.query("COMMIT");
 
+    await recordAuditLog({
+      userId: access.user.id,
+      businessId: id,
+      action: "OPPORTUNITIES_MATCHED",
+      entityType: "Business",
+      entityId: id,
+      metadata: {
+        processed: results.length,
+        algorithm: "RULE_BASED_V2",
+      },
+    });
+
     return NextResponse.json({
       businessId: id,
       processed: results.length,
@@ -182,7 +166,6 @@ export async function POST(
     });
   } catch (error) {
     await client.query("ROLLBACK");
-
     console.error("Opportunity matching failed:", error);
 
     return NextResponse.json(

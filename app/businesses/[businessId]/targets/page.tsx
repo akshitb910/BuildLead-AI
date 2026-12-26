@@ -1,13 +1,8 @@
-
 import { auth } from "@/auth";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
+import { pool } from "@/src/lib/db/pool";
 import TargetPreferencesForm from "@/components/targets/TargetPreferencesForm";
 import { notFound, redirect } from "next/navigation";
-import { Pool } from "pg";
-
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-});
 
 type PageProps = {
   params: Promise<{

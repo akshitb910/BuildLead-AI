@@ -1,9 +1,8 @@
-
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import BusinessHeader from "@/components/layout/BusinessHeader";
 import { useParams, useRouter } from "next/navigation";
-import Link from "next/link";
+import { useEffect, useState, type FormEvent } from "react";
 
 type TargetRules = {
   locations: string;
@@ -29,27 +28,27 @@ const fields: {
   {
     key: "locations",
     label: "Target locations",
-    placeholder: "Bengaluru, Mumbai, Delhi",
+    placeholder: "Bengaluru, Mumbai, Delhi, Hyderabad",
   },
   {
     key: "companyTypes",
     label: "Company types",
-    placeholder: "Developers, Contractors, Architects",
+    placeholder: "Developers, EPC Contractors, Architects, Hotel Chains",
   },
   {
     key: "projectTypes",
     label: "Project types",
-    placeholder: "Residential, Commercial, Hotels",
+    placeholder: "Hospitality, Commercial, Residential, Healthcare",
   },
   {
     key: "targetRoles",
     label: "Decision-maker roles",
-    placeholder: "Procurement Managers, Project Managers",
+    placeholder: "Procurement Head, VP Projects, Lead Architect",
   },
   {
     key: "keywords",
     label: "Opportunity keywords",
-    placeholder: "Flooring, New Construction, Renovation",
+    placeholder: "Flooring, Interiors, New Construction, Capex Expansion",
   },
 ];
 
@@ -64,13 +63,14 @@ function toList(value: string): string[] {
   ];
 }
 
-export default function TargetSetupPage() {
+export default function TargetPreferencesForm() {
   const { businessId } = useParams<{ businessId: string }>();
   const router = useRouter();
 
   const [form, setForm] = useState<TargetRules>(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [savedNotice, setSavedNotice] = useState("");
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -82,11 +82,9 @@ export default function TargetSetupPage() {
 
       try {
         const response = await fetch(
-  `/api/businesses/${businessId}/target-rules`,
-  {
-    cache: "no-store",
-  }
-);
+          `/api/businesses/${businessId}/target-rules`,
+          { cache: "no-store" }
+        );
 
         if (!response.ok) {
           throw new Error("Could not load target preferences.");
@@ -97,19 +95,17 @@ export default function TargetSetupPage() {
 
         if (active && rules) {
           setForm({
-            locations: rules.locations.join(", "),
-            companyTypes: rules.companyTypes.join(", "),
-            projectTypes: rules.projectTypes.join(", "),
-            targetRoles: rules.targetRoles.join(", "),
-            keywords: rules.keywords.join(", "),
+            locations: (rules.locations || []).join(", "),
+            companyTypes: (rules.companyTypes || []).join(", "),
+            projectTypes: (rules.projectTypes || []).join(", "),
+            targetRoles: (rules.targetRoles || []).join(", "),
+            keywords: (rules.keywords || []).join(", "),
           });
         }
       } catch (err) {
         if (active) {
           setError(
-            err instanceof Error
-              ? err.message
-              : "Something went wrong."
+            err instanceof Error ? err.message : "Something went wrong."
           );
         }
       } finally {
@@ -118,32 +114,27 @@ export default function TargetSetupPage() {
     }
 
     loadRules();
-
     return () => {
       active = false;
     };
   }, [businessId]);
 
   function update(field: keyof TargetRules, value: string) {
-    setForm((previous) => ({
-      ...previous,
-      [field]: value,
-    }));
+    setForm((previous) => ({ ...previous, [field]: value }));
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
     setError("");
+    setSavedNotice("");
 
     try {
       const response = await fetch(
         `/api/businesses/${businessId}/target-rules`,
         {
           method: "PUT",
-          headers: {
-            "Content-Type": "application/json",
-          },
+          headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             locations: toList(form.locations),
             companyTypes: toList(form.companyTypes),
@@ -156,92 +147,82 @@ export default function TargetSetupPage() {
 
       if (!response.ok) {
         const data = await response.json();
-        throw new Error(
-          data.error || "Failed to save target preferences."
-        );
+        throw new Error(data.error || "Failed to save target preferences.");
       }
 
-      router.push("/dashboard");
+      setSavedNotice("Target preferences saved.");
       router.refresh();
     } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Something went wrong."
-      );
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <main className="min-h-screen bg-slate-950 px-6 py-12 text-white">
-      <div className="mx-auto max-w-2xl">
-        <Link
-          href="/dashboard"
-          className="text-sm text-blue-400 hover:underline"
-        >
-          ← Back to dashboard
-        </Link>
+    <div className="min-h-screen bg-[#f5f7fb] text-slate-900">
+      <BusinessHeader
+        businessId={businessId}
+        title="Target Customer & Project Rules"
+        subtitle="Guide automated web discovery and opportunity relevance scoring."
+      />
 
-        <h1 className="mt-8 text-3xl font-bold">
-          Target customer setup
-        </h1>
-
-        <p className="mt-3 text-slate-400">
-          Define which companies, projects and decision-makers
-          BuildLead AI should look for.
-        </p>
-
+      <main className="mx-auto max-w-2xl px-5 py-8 sm:px-8">
         {loading ? (
-          <p className="mt-8 text-slate-400">
+          <p className="py-12 text-center text-sm text-slate-500">
             Loading preferences...
           </p>
         ) : (
           <form
             onSubmit={handleSubmit}
-            className="mt-8 space-y-6"
+            className="space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
           >
             {fields.map((field) => (
               <label key={field.key} className="block">
-                <span className="mb-2 block font-medium">
+                <span className="block text-sm font-semibold text-slate-800">
                   {field.label}
                 </span>
-
                 <textarea
                   rows={2}
                   value={form[field.key]}
-                  onChange={(event) =>
-                    update(field.key, event.target.value)
-                  }
+                  onChange={(event) => update(field.key, event.target.value)}
                   placeholder={field.placeholder}
-                  className="w-full rounded-lg border border-slate-700 bg-slate-900 p-3"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-blue-500 focus:bg-white focus:outline-none"
                 />
-
-                <span className="mt-1 block text-xs text-slate-500">
+                <span className="mt-1 block text-xs text-slate-400">
                   Separate multiple entries with commas.
                 </span>
               </label>
             ))}
 
+            {savedNotice && (
+              <p
+                role="status"
+                className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700"
+              >
+                {savedNotice}
+              </p>
+            )}
+
             {error && (
-              <p role="alert" className="text-red-400">
+              <p
+                role="alert"
+                className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+              >
                 {error}
               </p>
             )}
 
             <button
               type="submit"
-              disabled={saving || Boolean(error)}
-              className="w-full rounded-lg bg-blue-600 p-3 font-semibold hover:bg-blue-500 disabled:opacity-50"
+              disabled={saving}
+              className="w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
             >
-              {saving
-                ? "Saving..."
-                : "Save target preferences"}
+              {saving ? "Saving..." : "Save target preferences"}
             </button>
           </form>
         )}
-      </div>
-    </main>
+      </main>
+    </div>
   );
 }
