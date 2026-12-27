@@ -29,6 +29,13 @@ type AutopilotStatusData = {
     whatsappStatus?: WhatsAppStatus;
     deliveryConfigured: boolean;
   };
+  diagnostics?: {
+    cronSecretConfigured: boolean;
+    deliveryConfigured: boolean;
+    autoSendReady: boolean;
+    backgroundScheduleReady: boolean;
+    blockers: string[];
+  };
   whatsappStats?: {
     sentCount: number;
     queuedCount: number;
@@ -124,7 +131,7 @@ export default function AutopilotControlPanel({
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const autoTriggeredRef = useRef<Set<number>>(new Set());
+  const lastAutoRunAtRef = useRef<Map<number, number>>(new Map());
 
   const activeName =
     businesses?.find((b) => b.id === activeId)?.name ?? businessName;
@@ -147,7 +154,8 @@ export default function AutopilotControlPanel({
 
   useEffect(() => {
     let active = true;
-    (async () => {
+
+    async function checkAndAutoRun() {
       try {
         const res = await fetch(`/api/businesses/${activeId}/autopilot`, {
           cache: "no-store",
@@ -158,23 +166,30 @@ export default function AutopilotControlPanel({
         setStatus(json);
         const initialNum =
           json.autopilot?.whatsappSenderNumber || json.verifiedMobileNumber || "";
-        if (initialNum) setWaNumberInput(initialNum);
+        if (initialNum) setWaNumberInput((prev) => prev || initialNum);
 
-        // Automatic background recurring cycle when schedule is due and auto-send is active
+        // Automatic background recurring cycle when schedule is due (or ready drafts are sitting)
         const nextRunAt = json.schedule?.nextRunAt
           ? new Date(json.schedule.nextRunAt).getTime()
           : null;
-        const isDue = nextRunAt !== null && nextRunAt <= Date.now();
+        const isDue =
+          nextRunAt === null ||
+          nextRunAt <= Date.now() ||
+          (json.readyDraftsCount ?? 0) > 0;
         const canAutoCycle =
           json.autopilot.enabled &&
           json.autopilot.autoSendAuthorized &&
           json.autopilot.mode === "FULL_AUTOPILOT" &&
+          json.autopilot.deliveryConfigured &&
           !json.dailyQuota?.exceeded;
 
-        if (isDue && canAutoCycle && !autoTriggeredRef.current.has(activeId)) {
-          autoTriggeredRef.current.add(activeId);
+        const lastAttempt = lastAutoRunAtRef.current.get(activeId) ?? 0;
+        const cooldownElapsed = Date.now() - lastAttempt > 4 * 60_000;
+
+        if (isDue && canAutoCycle && cooldownElapsed) {
+          lastAutoRunAtRef.current.set(activeId, Date.now());
           setNotice(
-            "Scheduled worldwide discovery & zero-unsent sweep is due — running automatically..."
+            "Scheduled worldwide discovery & automatic email cycle is due — running automatically..."
           );
           setRunning(true);
           try {
@@ -203,9 +218,17 @@ export default function AutopilotControlPanel({
       } catch {
         // Ignore transient load error
       }
-    })();
+    }
+
+    void checkAndAutoRun();
+    // Re-check every 3 minutes so recurring cycles run continuously without manual clicks
+    const pollTimer = setInterval(() => {
+      void checkAndAutoRun();
+    }, 3 * 60_000);
+
     return () => {
       active = false;
+      clearInterval(pollTimer);
     };
   }, [activeId]);
 
@@ -590,14 +613,34 @@ export default function AutopilotControlPanel({
         </div>
       )}
 
-      {/* HANDS-FREE REASSURANCE STRIP */}
-      {isFullAutoSend && ap?.whatsappAuthorized && (
-        <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5 text-[11px] text-emerald-200/90">
-          <strong>100% Hands-Free Mode Active:</strong> You don&apos;t need to
-          open BuildLead AI again. Worldwide discovery, verified email &amp;
-          WhatsApp outreach, STOP opt-out protection, and daily inbox summaries
-          all run automatically.
+      {/* HANDS-FREE REASSURANCE / DIAGNOSTICS STRIP */}
+      {status?.diagnostics && status.diagnostics.blockers.length > 0 ? (
+        <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/[0.08] px-4 py-3 text-xs text-amber-100">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="font-semibold text-amber-200">
+              Action needed for 100% hands-free 24/7 sending:
+            </p>
+            <Link
+              href={`/assistant?businessId=${activeId}`}
+              className="font-semibold text-sky-300 hover:underline"
+            >
+              Ask Personal AI how to fix →
+            </Link>
+          </div>
+          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-[11px] text-amber-100/90">
+            {status.diagnostics.blockers.map((blocker) => (
+              <li key={blocker}>{blocker}</li>
+            ))}
+          </ul>
         </div>
+      ) : (
+        isFullAutoSend && (
+          <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5 text-[11px] text-emerald-200/90">
+            <strong>24/7 Hands-Free Autopilot Armed:</strong> Server cron +
+            worldwide project discovery + ICP brand fallback + 30-day follow-ups
+            run automatically every interval even while this page is closed.
+          </div>
+        )
       )}
 
       {/* ZERO-UNSENT DRAFTS BAR */}

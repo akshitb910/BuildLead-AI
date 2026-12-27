@@ -99,7 +99,7 @@ export const DEFAULT_BUSINESS_BLUEPRINT: BusinessBlueprint = {
   whatsappConsentAt: "",
   whatsappFollowUpEnabled: true,
   whatsappDefaultCountryCode: "91",
-  minAutopilotScore: 45,
+  minAutopilotScore: 20,
   maxProjectsPerRun: 14,
   maxEmailsPerRun: 20,
   followUpEnabled: true,
@@ -208,7 +208,7 @@ export function normalizeBlueprint(
         ? raw.whatsappFollowUpEnabled
         : DEFAULT_BUSINESS_BLUEPRINT.whatsappFollowUpEnabled,
     whatsappDefaultCountryCode: countryDigits || "91",
-    minAutopilotScore: clampInt(raw.minAutopilotScore, 45, 0, 95),
+    minAutopilotScore: clampInt(raw.minAutopilotScore, 20, 0, 95),
     maxProjectsPerRun: clampInt(raw.maxProjectsPerRun, 14, 3, 25),
     maxEmailsPerRun: clampInt(raw.maxEmailsPerRun, 20, 1, 50),
     followUpEnabled:

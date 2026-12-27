@@ -4,6 +4,7 @@ import { isStripeConfigured } from "@/src/lib/billing/stripe";
 import { pool } from "@/src/lib/db/pool";
 import { isFirecrawlConfigured } from "@/src/lib/firecrawl/client";
 import { getMessageOtpGatewayStatus } from "@/src/lib/auth/verify-contact";
+import { isCronSecretConfigured } from "@/src/lib/autopilot/diagnostics";
 import { isEmailDeliveryConfigured } from "@/src/lib/outreach/send-email";
 import { getWhatsAppProviderStatus } from "@/src/lib/outreach/whatsapp";
 
@@ -56,6 +57,7 @@ export async function GET() {
         firecrawl: isFirecrawlConfigured(),
         aiProvider: getConfiguredAiProvider(),
         emailDelivery: isEmailDeliveryConfigured(),
+        cronConfigured: isCronSecretConfigured(),
         smsMessageOtp: getMessageOtpGatewayStatus().provider,
         whatsappOutreach: getWhatsAppProviderStatus().provider,
         stripeBilling: isStripeConfigured(),

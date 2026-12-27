@@ -267,6 +267,20 @@ export default async function DashboardPage() {
             <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-400" />
           </Link>
 
+          <Link
+            href={
+              primaryBusiness
+                ? `/assistant?businessId=${primaryBusiness.id}`
+                : "/assistant"
+            }
+            className="flex items-center gap-3 rounded-xl border border-sky-500/25 bg-sky-500/10 px-3 py-2.5 text-sm font-semibold text-sky-200 transition hover:bg-sky-500/20 hover:text-white"
+          >
+            <span>Personal AI Chat</span>
+            <span className="ml-auto rounded-full bg-sky-400/20 px-1.5 py-0.5 text-[10px] font-bold text-sky-300">
+              AI
+            </span>
+          </Link>
+
           {primaryBusiness && (
             <>
               <Link
@@ -301,6 +315,16 @@ export default async function DashboardPage() {
                 className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
               >
                 <span>Plans &amp; Limits</span>
+              </Link>
+
+              <Link
+                href="/mobile-app"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <span>Mobile App</span>
+                <span className="ml-auto rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
+                  iOS / Android
+                </span>
               </Link>
 
               <details className="mt-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-1.5">

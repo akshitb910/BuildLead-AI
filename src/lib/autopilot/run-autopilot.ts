@@ -13,7 +13,9 @@ import { pool } from "@/src/lib/db/pool";
 import { runProjectDiscovery } from "@/src/lib/discovery/discover-opportunities";
 import { enrichOpportunityIntelligence } from "@/src/lib/intelligence/enrich-opportunity";
 import {
+  discoverIcpTargetBrands,
   findAndPersistStakeholderContacts,
+  searchBrandDecisionMakers,
   type DiscoveredBusinessContact,
 } from "@/src/lib/intelligence/find-contacts";
 import { generateOutreachEmailDraft } from "@/src/lib/outreach/generate-email";
@@ -79,8 +81,174 @@ function isValidDeliverableEmail(email: string | null | undefined): boolean {
 
 /** Upper bound of leads handled in one serverless cycle (cron chains more cycles). */
 const MAX_LEADS_PER_CYCLE = 14;
-/** Stop starting new leads after 42s so the function finishes safely within Vercel's 60s maxDuration. */
-const CYCLE_TIME_BUDGET_MS = 42_000;
+/** Total wall-clock budget for the entire cycle so Vercel's 60s maxDuration is never hit. */
+const DEFAULT_TOTAL_BUDGET_MS = 44_000;
+/** Hard cap for web project discovery so sending always has guaranteed time. */
+const DISCOVERY_TIMEOUT_MS = 18_000;
+
+async function persistAutopilotBrandLead(params: {
+  businessId: number;
+  brandName: string;
+  responsibility: string;
+  location: string | null;
+  fullName: string;
+  role: string;
+  email: string;
+  phone: string | null;
+  linkedinUrl: string | null;
+  website: string | null;
+  sourceUrl: string;
+}): Promise<{ opportunityId: number }> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const existingOrg = await client.query<{ id: number }>(
+      `SELECT "id" FROM "organization" WHERE lower(trim("name")) = lower(trim($1)) LIMIT 1`,
+      [params.brandName]
+    );
+    const organizationId =
+      existingOrg.rows[0]?.id ??
+      (
+        await client.query<{ id: number }>(
+          `
+          INSERT INTO "organization" ("name", "website", "location", "industry")
+          VALUES ($1, $2, $3, $4)
+          RETURNING "id"
+          `,
+          [params.brandName, params.website, params.location, params.responsibility]
+        )
+      ).rows[0].id;
+
+    const existingContact = await client.query<{ id: number }>(
+      `
+      SELECT "id"
+      FROM "contact"
+      WHERE "organizationId" = $1
+        AND lower(COALESCE("email", '')) = lower($2)
+      LIMIT 1
+      `,
+      [organizationId, params.email]
+    );
+
+    let contactId = existingContact.rows[0]?.id ?? null;
+    if (!contactId) {
+      const inserted = await client.query<{ id: number }>(
+        `
+        INSERT INTO "contact"
+          ("organizationId", "fullName", "role", "email", "phone", "linkedinUrl")
+        VALUES ($1, $2, $3, $4, $5, $6)
+        RETURNING "id"
+        `,
+        [
+          organizationId,
+          params.fullName,
+          params.role,
+          params.email,
+          params.phone,
+          params.linkedinUrl,
+        ]
+      );
+      contactId = inserted.rows[0].id;
+      await client.query(
+        `
+        INSERT INTO "contactSource" ("contactId", "url", "sourceType", "excerpt")
+        VALUES ($1, $2, 'AUTOPILOT_ICP_DISCOVERY', $3)
+        `,
+        [
+          contactId,
+          params.sourceUrl || params.website || "https://buildlead.akshitb.com",
+          `${params.fullName} (${params.role}) at ${params.brandName}`,
+        ]
+      );
+    }
+
+    const projectName = `${params.brandName} — ${params.responsibility}`.slice(0, 200);
+    const existingOpp = await client.query<{ id: number }>(
+      `
+      SELECT o."id"
+      FROM "opportunity" o
+      INNER JOIN "project" p ON p."id" = o."projectId"
+      WHERE o."businessId" = $1
+        AND o."organizationId" = $2
+        AND lower(trim(p."name")) = lower(trim($3))
+      LIMIT 1
+      `,
+      [params.businessId, organizationId, projectName]
+    );
+
+    let opportunityId: number;
+    if (existingOpp.rows[0]) {
+      opportunityId = existingOpp.rows[0].id;
+      await client.query(
+        `UPDATE "opportunity" SET "contactId" = $1 WHERE "id" = $2 AND "businessId" = $3`,
+        [contactId, opportunityId, params.businessId]
+      );
+    } else {
+      const projRes = await client.query<{ id: number }>(
+        `
+        INSERT INTO "project"
+          ("name", "description", "location", "projectType", "stage", "website", "confidenceScore")
+        VALUES ($1, $2, $3, $4, 'Active Outreach', $5, 85)
+        RETURNING "id"
+        `,
+        [
+          projectName,
+          `Autonomous ICP target outreach to ${params.fullName} (${params.role}) handling ${params.responsibility} at ${params.brandName}.`,
+          params.location,
+          params.responsibility,
+          params.website,
+        ]
+      );
+      const projectId = projRes.rows[0].id;
+      await client.query(
+        `
+        INSERT INTO "projectSource" ("projectId", "url", "title", "sourceType", "excerpt")
+        VALUES ($1, $2, $3, 'AUTOPILOT_ICP_DISCOVERY', $4)
+        `,
+        [
+          projectId,
+          params.sourceUrl || params.website || "https://buildlead.akshitb.com",
+          `${params.brandName} — ${params.fullName}`,
+          `Verified target contact: ${params.fullName}, ${params.role} (${params.email})`,
+        ]
+      );
+      const oppRes = await client.query<{ id: number }>(
+        `
+        INSERT INTO "opportunity"
+          ("businessId", "projectId", "organizationId", "contactId", "status", "relevanceScore", "qualificationReason")
+        VALUES ($1, $2, $3, $4, 'QUALIFIED', 85, $5)
+        RETURNING "id"
+        `,
+        [
+          params.businessId,
+          projectId,
+          organizationId,
+          contactId,
+          JSON.stringify({
+            reasons: [
+              `Autonomous ICP brand match: ${params.brandName}`,
+              `Decision-maker email identified: ${params.fullName} (${params.role})`,
+            ],
+            unknowns: [],
+            matchedProducts: [],
+            matchedCustomerSegments: [],
+            algorithm: "AUTOPILOT_ICP_FALLBACK_V1",
+          }),
+        ]
+      );
+      opportunityId = oppRes.rows[0].id;
+    }
+
+    await client.query("COMMIT");
+    return { opportunityId };
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  } finally {
+    client.release();
+  }
+}
 
 /**
  * Apollo-style recipient choice: a verified personal address of the responsible
@@ -113,12 +281,14 @@ export function pickBestRecipient(
 
 /**
  * Autonomous Set-and-Forget Global AI Pipeline:
- * 1. Worldwide + regional rotating project discovery & live project updates
+ * 0. Priority immediate send for already-ready DRAFT emails (never blocked by slow discovery)
+ * 1. Time-bounded worldwide + regional rotating project discovery & live project updates
  * 2. Gemini Lead Intelligence enrichment (budget, timeline, stakeholders, sales angle)
- * 3. Persistent responsible decision-maker & email discovery (constantly retries missing emails)
- * 4. Blueprint-customized AI email writing + automatic live delivery + zero-unsent draft sweep
- * 5. Optional automatic WhatsApp Business Cloud outreach when mobile numbers are discovered
- * 6. 30-day automatic daily follow-ups until the receiver replies
+ * 3. Persistent responsible decision-maker & email discovery (retries every 2h until found)
+ * 4. Blueprint-customized AI email writing + automatic live delivery + zero-unsent sweep
+ * 5. Direct ICP Brand Discovery fallback when project articles lack emails
+ * 6. Optional automatic ethical WhatsApp Business Cloud outreach
+ * 7. 30-day automatic daily follow-ups until the receiver replies
  */
 export async function runAutopilotForBusiness(params: {
   businessId: number;
@@ -126,17 +296,25 @@ export async function runAutopilotForBusiness(params: {
   userEmail: string;
   userName: string | null;
   trigger?: "MANUAL" | "CRON";
+  timeBudgetMs?: number;
 }): Promise<AutopilotRunSummary> {
   const trigger = params.trigger ?? "MANUAL";
+  const totalStartedAt = Date.now();
+  const totalBudgetMs = Math.min(
+    48_000,
+    Math.max(20_000, params.timeBudgetMs ?? DEFAULT_TOTAL_BUDGET_MS)
+  );
+  const remainingMs = () => totalBudgetMs - (Date.now() - totalStartedAt);
 
   const [bizRes, contactProfile] = await Promise.all([
     pool.query<{
       id: number;
       name: string;
       industry: string;
+      location: string;
       description: string | null;
     }>(
-      `SELECT "id", "name", "industry", "description" FROM "business" WHERE "id" = $1 AND "userId" = $2 LIMIT 1`,
+      `SELECT "id", "name", "industry", "location", "description" FROM "business" WHERE "id" = $1 AND "userId" = $2 LIMIT 1`,
       [params.businessId, params.userId]
     ),
     getUserContactProfile(params.userId).catch(() => null),
@@ -169,44 +347,108 @@ export async function runAutopilotForBusiness(params: {
   });
 
   try {
-    // Only treat a CRON tick within 2 hours as an immediate continuation burst
-    // so every 6h / 12h / daily interval always discovers fresh global projects.
+    // Only treat a CRON tick within 90 minutes as an immediate continuation burst
+    // so every 2h / 6h / 12h / daily interval always discovers fresh global projects.
     const lastRunRes = await pool.query<{ recent: boolean }>(
-      `SELECT ("lastRunAt" IS NOT NULL AND "lastRunAt" > NOW() - INTERVAL '2 hours') AS "recent"
+      `SELECT ("lastRunAt" IS NOT NULL AND "lastRunAt" > NOW() - INTERVAL '90 minutes') AS "recent"
        FROM "discoverySchedule" WHERE "businessId" = $1 LIMIT 1`,
       [business.id]
     );
     const isContinuation = trigger === "CRON" && Boolean(lastRunRes.rows[0]?.recent);
 
-    // 1. High-yield worldwide rotating project discovery (up to 6 diverse queries)
-    let projectsDiscovered = 0;
-    let projectsUpdated = 0;
-    let projectsFiltered = 0;
-    if (!isContinuation) try {
-      const discoveryResult = await runProjectDiscovery({
-        businessId: business.id,
-        userId: params.userId,
-        maxQueries: 5,
-        worldwideMode: blueprint.worldwideDiscovery,
-        limit: Math.min(6, Math.max(3, Math.ceil(blueprint.maxProjectsPerRun / 3))),
-      });
-      projectsDiscovered =
-        discoveryResult.discoveredCount + discoveryResult.reusedCount;
-      projectsUpdated = discoveryResult.updatedCount ?? 0;
-      projectsFiltered = discoveryResult.filteredOutCount;
-    } catch (err) {
-      // Continue processing existing un-emailed opportunities even if discovery quota hit or transient error
-      console.warn("Autopilot discovery step warning:", err);
-    }
-
-    // 2. Select highest-scoring opportunities that have NOT been emailed yet,
-    //    constantly retrying missing-email leads every 4 hours + sweeping all unsent drafts.
     const usage = await getBusinessUsageSummary(business.id, params.userId);
     let dailySendRemaining = usage.dailyEmailsSent.remaining;
     const fullAutoSend =
       blueprint.autopilotMode === "FULL_AUTOPILOT" &&
       blueprint.autoSendAuthorized &&
       deliveryConfigured;
+
+    let leadsEnriched = 0;
+    let contactsFound = 0;
+    let emailsDrafted = 0;
+    let emailsSent = 0;
+    let draftsSweptSent = 0;
+    let whatsappSent = 0;
+    let whatsappQueued = 0;
+    let whatsappFollowUpsSent = 0;
+
+    // 0. PRIORITY IMMEDIATE SEND: Deliver any already-ready DRAFT emails FIRST
+    //    before discovery consumes wall-clock budget, guaranteeing ready emails go out every cycle.
+    if (fullAutoSend && dailySendRemaining > 0 && remainingMs() > 14_000) {
+      try {
+        const readyNow = await pool.query<{ id: number; toEmail: string }>(
+          `
+          SELECT e."id", e."toEmail"
+          FROM "email" e
+          INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+          WHERE ea."businessId" = $1
+            AND e."status" = 'DRAFT'
+            AND e."toEmail" ~* '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$'
+            AND lower(e."toEmail") <> 'recipient@example.com'
+          ORDER BY e."createdAt" ASC
+          LIMIT $2
+          `,
+          [business.id, Math.min(dailySendRemaining, 8)]
+        );
+
+        for (const draft of readyNow.rows) {
+          if (dailySendRemaining <= 0 || remainingMs() < 16_000) break;
+          try {
+            await sendApprovedEmailDraft({
+              businessId: business.id,
+              emailId: draft.id,
+              userId: params.userId,
+              confirmed: true,
+            });
+            draftsSweptSent += 1;
+            emailsSent += 1;
+            dailySendRemaining = Math.max(0, dailySendRemaining - 1);
+          } catch {
+            // Skip suppressed or invalid addresses without halting sweep
+          }
+        }
+      } catch (preSweepErr) {
+        console.warn("Autopilot priority pre-sweep warning:", preSweepErr);
+      }
+    }
+
+    // 1. Time-bounded worldwide rotating project discovery (strict 18s ceiling so sending never times out)
+    let projectsDiscovered = 0;
+    let projectsUpdated = 0;
+    let projectsFiltered = 0;
+    if (!isContinuation && remainingMs() > 18_000) {
+      try {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const discoveryPromise = runProjectDiscovery({
+          businessId: business.id,
+          userId: params.userId,
+          maxQueries: 3,
+          worldwideMode: blueprint.worldwideDiscovery,
+          limit: Math.min(5, Math.max(3, Math.ceil(blueprint.maxProjectsPerRun / 3))),
+        });
+        const timeoutPromise = new Promise<null>((resolve) => {
+          timer = setTimeout(
+            () => resolve(null),
+            Math.min(DISCOVERY_TIMEOUT_MS, Math.max(8_000, remainingMs() - 16_000))
+          );
+        });
+        const discoveryResult = await Promise.race([discoveryPromise, timeoutPromise]);
+        if (timer) clearTimeout(timer);
+        if (discoveryResult) {
+          projectsDiscovered =
+            discoveryResult.discoveredCount + discoveryResult.reusedCount;
+          projectsUpdated = discoveryResult.updatedCount ?? 0;
+          projectsFiltered = discoveryResult.filteredOutCount;
+        }
+      } catch (err) {
+        // Continue processing existing un-emailed opportunities even if discovery quota hit or transient error
+        console.warn("Autopilot discovery step warning:", err);
+      }
+    }
+
+    // 2. Select highest-scoring opportunities that have NOT been emailed yet,
+    //    constantly retrying missing-email leads every 2 hours + relaxing score cutoff
+    //    so newly discovered projects never sit permanently ignored.
     const maxToProcess = Math.min(
       Math.max(blueprint.maxEmailsPerRun, 10),
       Math.max(1, usage.aiEmails.remaining),
@@ -262,7 +504,6 @@ export async function runAutopilotForBusiness(params: {
         ) d ON true
         WHERE o."businessId" = $1
           AND o."status" IN ('DISCOVERED', 'QUALIFIED')
-          AND COALESCE(o."relevanceScore", 0) >= $2
           AND NOT EXISTS (
             SELECT 1 FROM "email" e
             WHERE e."opportunityId" = o."id" AND e."status" IN ('SENT', 'SENDING')
@@ -276,11 +517,12 @@ export async function runAutopilotForBusiness(params: {
          OR ($4::boolean AND "draftHasRecipient")
          OR (
            NOT COALESCE("draftHasRecipient", false)
-           AND ("lastLookupAt" IS NULL OR "lastLookupAt" < NOW() - INTERVAL '4 hours')
+           AND ("lastLookupAt" IS NULL OR "lastLookupAt" < NOW() - INTERVAL '2 hours')
          )
       ORDER BY
         ("pendingDraftId" IS NOT NULL AND COALESCE("draftHasRecipient", false)) DESC,
         ("contactEmail" IS NOT NULL AND "contactEmail" <> '' AND lower("contactEmail") <> 'recipient@example.com') DESC,
+        (COALESCE("relevanceScore", 0) >= $2) DESC,
         "relevanceScore" DESC NULLS LAST,
         "discoveredAt" DESC
       LIMIT $3
@@ -288,14 +530,6 @@ export async function runAutopilotForBusiness(params: {
       [business.id, blueprint.minAutopilotScore, maxToProcess, fullAutoSend]
     );
 
-    let leadsEnriched = 0;
-    let contactsFound = 0;
-    let emailsDrafted = 0;
-    let emailsSent = 0;
-    let draftsSweptSent = 0;
-    let whatsappSent = 0;
-    let whatsappQueued = 0;
-    let whatsappFollowUpsSent = 0;
     const whatsappPermitted =
       blueprint.whatsappAutoEnabled &&
       (blueprint.whatsappAuthorized || blueprint.autoSendAuthorized);
@@ -303,11 +537,10 @@ export async function runAutopilotForBusiness(params: {
       blueprint.whatsappSenderNumber || senderMobile || null;
     const actions: AutopilotLeadAction[] = [];
 
-    const cycleStartedAt = Date.now();
     let moreCandidatesRemain = candidatesRes.rows.length >= maxToProcess;
 
     for (const candidate of candidatesRes.rows) {
-      if (Date.now() - cycleStartedAt > CYCLE_TIME_BUDGET_MS) {
+      if (remainingMs() < 8_000) {
         moreCandidatesRemain = true;
         break;
       }
@@ -513,12 +746,144 @@ export async function runAutopilotForBusiness(params: {
       });
     }
 
+    // 3e-2. AUTONOMOUS DIRECT ICP BRAND FALLBACK: If project news articles yielded 0 sent emails
+    //       in this cycle, proactively discover real ICP target brands, find their decision-maker
+    //       emails from official sites/LinkedIn, persist them, draft, and send live right now.
+    if (
+      emailsSent === 0 &&
+      fullAutoSend &&
+      dailySendRemaining > 0 &&
+      remainingMs() > 10_000
+    ) {
+      try {
+        const [ruleRes, productsRes, existingOrgsRes] = await Promise.all([
+          pool.query<{
+            companyTypes: string[];
+            locations: string[];
+            keywords: string[];
+          }>(
+            `SELECT "companyTypes", "locations", "keywords" FROM "targetRule" WHERE "businessId" = $1 LIMIT 1`,
+            [business.id]
+          ),
+          pool.query<{ customerSegments: string[]; category: string | null }>(
+            `SELECT "customerSegments", "category" FROM "product" WHERE "businessId" = $1 LIMIT 10`,
+            [business.id]
+          ),
+          pool.query<{ name: string }>(
+            `
+            SELECT DISTINCT org."name"
+            FROM "opportunity" o
+            INNER JOIN "organization" org ON org."id" = o."organizationId"
+            WHERE o."businessId" = $1
+            LIMIT 40
+            `,
+            [business.id]
+          ),
+        ]);
+
+        const rule = ruleRes.rows[0];
+        const segs = productsRes.rows.flatMap((p) => p.customerSegments ?? []);
+        const cats = productsRes.rows
+          .map((p) => p.category)
+          .filter((c): c is string => Boolean(c));
+
+        const suggestedBrands = await discoverIcpTargetBrands({
+          businessName: business.name,
+          industry: business.industry,
+          location: business.location || "India",
+          companyTypes:
+            rule?.companyTypes?.length ? rule.companyTypes : segs.slice(0, 6),
+          locations: rule?.locations?.length
+            ? rule.locations
+            : [business.location || "India"],
+          targetRoles: ["Procurement Head", "Purchase Manager", "Project Director"],
+          keywords: rule?.keywords?.length ? rule.keywords : cats.slice(0, 5),
+          existingOrganizations: existingOrgsRes.rows.map((r) => r.name),
+        });
+
+        for (const brand of suggestedBrands.slice(0, 3)) {
+          if (dailySendRemaining <= 0 || remainingMs() < 7_000) break;
+          try {
+            const found = await searchBrandDecisionMakers({
+              brandName: brand.brandName,
+              responsibility: brand.responsibility,
+              location: brand.location,
+            });
+            const bestEmail = pickBestRecipient(found.contacts);
+            if (!bestEmail) continue;
+
+            const primaryContact =
+              found.contacts.find(
+                (c) => c.email?.toLowerCase() === bestEmail.toLowerCase()
+              ) ?? found.contacts[0];
+
+            const persisted = await persistAutopilotBrandLead({
+              businessId: business.id,
+              brandName: brand.brandName,
+              responsibility: brand.responsibility,
+              location: brand.location || business.location || null,
+              fullName: primaryContact?.fullName || "Procurement Desk",
+              role: primaryContact?.role || brand.responsibility,
+              email: bestEmail,
+              phone: primaryContact?.phone ?? null,
+              linkedinUrl: primaryContact?.linkedinUrl ?? null,
+              website: found.officialWebsite || primaryContact?.website || null,
+              sourceUrl:
+                primaryContact?.sourceUrl ||
+                brand.sourceUrl ||
+                found.officialWebsite ||
+                "https://buildlead.akshitb.com",
+            });
+
+            projectsDiscovered += 1;
+            contactsFound += 1;
+
+            const draftResult = await generateOutreachEmailDraft({
+              businessId: business.id,
+              opportunityId: persisted.opportunityId,
+              userId: params.userId,
+              userEmail: params.userEmail,
+              userName: blueprint.senderName || params.userName,
+              toEmail: bestEmail,
+              tone: blueprint.brandVoice,
+              customNotes: blueprint.customOutreachDemands || undefined,
+            });
+            emailsDrafted += 1;
+
+            await sendApprovedEmailDraft({
+              businessId: business.id,
+              emailId: draftResult.email.id,
+              userId: params.userId,
+              confirmed: true,
+            });
+            emailsSent += 1;
+            dailySendRemaining = Math.max(0, dailySendRemaining - 1);
+
+            actions.push({
+              opportunityId: persisted.opportunityId,
+              projectName: `${brand.brandName} — ${brand.responsibility}`,
+              relevanceScore: 85,
+              enriched: true,
+              contactEmail: bestEmail,
+              emailId: draftResult.email.id,
+              emailStatus: "SENT",
+              note: `ICP Brand Auto-Discovery -> Auto-sent to ${bestEmail}`,
+            });
+          } catch {
+            // Continue to next discovered brand
+          }
+        }
+      } catch (icpErr) {
+        console.warn("Autopilot ICP brand fallback warning:", icpErr);
+      }
+    }
+
     // 3f. ZERO-UNSENT SWEEP: Send any remaining ready DRAFT emails across this business
     //     so zero eligible emails ever sit unsent while daily quota remains.
     if (
       fullAutoSend &&
       dailySendRemaining > 0 &&
-      Date.now() - cycleStartedAt < CYCLE_TIME_BUDGET_MS + 5_000
+      remainingMs() > 5_000
     ) {
       try {
         const leftoverDrafts = await pool.query<{ id: number; toEmail: string }>(
@@ -538,7 +903,7 @@ export async function runAutopilotForBusiness(params: {
 
         for (const draft of leftoverDrafts.rows) {
           if (dailySendRemaining <= 0) break;
-          if (Date.now() - cycleStartedAt > CYCLE_TIME_BUDGET_MS + 10_000) {
+          if (remainingMs() < 4_000) {
             moreCandidatesRemain = true;
             break;
           }
@@ -564,7 +929,7 @@ export async function runAutopilotForBusiness(params: {
     // 4. Execute 30-Day Daily Follow-Up Sequence for previously contacted leads who haven't replied yet
     let followUpsDrafted = 0;
     let followUpsSent = 0;
-    if (blueprint.followUpEnabled && !isContinuation) {
+    if (blueprint.followUpEnabled && !isContinuation && remainingMs() > 4_000) {
       try {
         const fuRes = await runDailyFollowUpSequence({
           businessId: business.id,
@@ -580,7 +945,7 @@ export async function runAutopilotForBusiness(params: {
     }
 
     // 4b. Hands-Free Ethical WhatsApp Sweep & Polite Day 3 / Day 10 Follow-Ups
-    if (whatsappPermitted && Date.now() - cycleStartedAt < CYCLE_TIME_BUDGET_MS + 12_000) {
+    if (whatsappPermitted && remainingMs() > 3_500) {
       try {
         const waSweep = await sweepWhatsAppAutopilotForBusiness({
           businessId: business.id,

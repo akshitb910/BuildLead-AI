@@ -5,6 +5,10 @@ import {
   getUserContactProfile,
   normalizeMobileNumber,
 } from "@/src/lib/auth/verify-contact";
+import {
+  evaluateAutopilotReadiness,
+  isCronSecretConfigured,
+} from "@/src/lib/autopilot/diagnostics";
 import { runAutopilotForBusiness } from "@/src/lib/autopilot/run-autopilot";
 import {
   getAutopilotIntervalHours,
@@ -54,7 +58,13 @@ export async function GET(_request: Request, { params }: RouteContext) {
       `,
       [access.business.id]
     ),
-    pool.query(
+    pool.query<{
+      enabled: boolean;
+      frequency: string;
+      minNotifyScore: number;
+      lastRunAt: string | null;
+      nextRunAt: string | null;
+    }>(
       `
       SELECT "enabled", "frequency", "minNotifyScore", "lastRunAt", "nextRunAt"
       FROM "discoverySchedule"
@@ -103,6 +113,18 @@ export async function GET(_request: Request, { params }: RouteContext) {
   ]);
 
   const whatsappStatus = getWhatsAppProviderStatus();
+  const deliveryConfigured = isEmailDeliveryConfigured();
+  const scheduleRow = scheduleRes.rows[0] ?? null;
+  const diagnostics = evaluateAutopilotReadiness({
+    autopilotEnabled: blueprint.autopilotEnabled,
+    autopilotMode: blueprint.autopilotMode,
+    autoSendAuthorized: blueprint.autoSendAuthorized,
+    deliveryConfigured,
+    cronSecretConfigured: isCronSecretConfigured(),
+    dailyQuotaExceeded: dailyQuotaRes.dailyEmailsSent.exceeded,
+    dailyLimit: dailyQuotaRes.dailyEmailsSent.limit,
+    scheduleEnabled: scheduleRow ? scheduleRow.enabled : blueprint.autopilotEnabled,
+  });
 
   return NextResponse.json({
     autopilot: {
@@ -123,8 +145,9 @@ export async function GET(_request: Request, { params }: RouteContext) {
       minAutopilotScore: blueprint.minAutopilotScore,
       maxProjectsPerRun: blueprint.maxProjectsPerRun,
       maxEmailsPerRun: blueprint.maxEmailsPerRun,
-      deliveryConfigured: isEmailDeliveryConfigured(),
+      deliveryConfigured,
     },
+    diagnostics,
     whatsappStats,
     verifiedMobileNumber: contactProfile?.mobileNumber || null,
     plan: dailyQuotaRes.plan,
@@ -134,7 +157,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
     readyDraftsCount: draftStatsRes.rows[0]?.readyCount ?? 0,
     missingRecipientDraftsCount:
       draftStatsRes.rows[0]?.missingRecipientCount ?? 0,
-    schedule: scheduleRes.rows[0] ?? null,
+    schedule: scheduleRow,
     recentRuns: lastRunRes.rows,
   });
 }

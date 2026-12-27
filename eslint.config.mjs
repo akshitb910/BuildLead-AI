@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Prisma 8 emitted artefacts:
     "src/prisma/contract.d.ts",
     "migrations/snapshots/**",
+    // Standalone native Capacitor mobile wrapper:
+    "mobile/**",
   ]),
 ]);
 

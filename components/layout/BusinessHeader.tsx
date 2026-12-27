@@ -89,6 +89,11 @@ export default function BusinessHeader({
       match: (p: string) => p.startsWith(`${base}/opportunities`),
     },
     {
+      label: "Personal AI",
+      href: `/assistant?businessId=${businessId}`,
+      match: (p: string) => p.startsWith("/assistant"),
+    },
+    {
       label: "Plans",
       href: `${base}/billing`,
       match: (p: string) => p.startsWith(`${base}/billing`),
@@ -101,6 +106,7 @@ export default function BusinessHeader({
     { label: "Client ICP", href: `${base}/targets` },
     { label: "Campaigns", href: `${base}/campaigns` },
     { label: "Analytics", href: `${base}/analytics` },
+    { label: "Mobile App", href: "/mobile-app" },
   ];
 
   const moreActive = moreLinks.some(

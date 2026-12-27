@@ -1,0 +1,45 @@
+name: BuildLead AI — 24/7 Autonomous Discovery & Auto-Send
+
+on:
+  schedule:
+    # Runs automatically every 2 hours (12 times per day) so 6h/12h/daily schedules
+    # and continuation sweeps run 24/7 even when the browser is closed.
+    - cron: "0 */2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: buildlead-autopilot-cron
+  cancel-in-progress: false
+
+jobs:
+  trigger-autopilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Trigger BuildLead AI Autopilot Cron Endpoint
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          APP_URL: ${{ vars.APP_URL || 'https://buildlead.akshitb.com' }}
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "::warning::CRON_SECRET repository secret is not set. Add CRON_SECRET in GitHub Settings -> Secrets and variables -> Actions (matching your Vercel CRON_SECRET) to enable 2-hour autonomous cycles."
+            exit 0
+          fi
+
+          RESPONSE=$(curl -sS -w "\n%{http_code}" \
+            -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            --max-time 65 \
+            "${APP_URL%/}/api/cron/discover")
+
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          echo "HTTP Status: $HTTP_CODE"
+          echo "Response: $BODY"
+
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
+            echo "::error::Autopilot cron returned HTTP $HTTP_CODE"
+            exit 1
+          fi
