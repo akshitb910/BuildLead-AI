@@ -7,12 +7,20 @@ const globalForPool = globalThis as typeof globalThis & {
 function createPool(): Pool {
   const connectionString = process.env.DATABASE_URL;
 
-  return new Pool({
+  const pgPool = new Pool({
     connectionString,
     max: process.env.NODE_ENV === "production" ? 5 : 10,
     idleTimeoutMillis: 30_000,
-    connectionTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 12_000,
+    statement_timeout: 25_000,
   });
+
+  // Prevent unhandled idle client errors when Neon scales to zero between requests
+  pgPool.on("error", (err) => {
+    console.warn("PostgreSQL idle client warning:", err.message);
+  });
+
+  return pgPool;
 }
 
 export const pool: Pool = globalForPool.__buildleadPgPool ?? createPool();

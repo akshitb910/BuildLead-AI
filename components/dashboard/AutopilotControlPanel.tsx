@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 type AutopilotFrequency = "EVERY_6_HOURS" | "EVERY_12_HOURS" | "DAILY" | "WEEKLY";
 
@@ -131,7 +131,6 @@ export default function AutopilotControlPanel({
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const lastAutoRunAtRef = useRef<Map<number, number>>(new Map());
 
   const activeName =
     businesses?.find((b) => b.id === activeId)?.name ?? businessName;
@@ -155,7 +154,7 @@ export default function AutopilotControlPanel({
   useEffect(() => {
     let active = true;
 
-    async function checkAndAutoRun() {
+    (async () => {
       try {
         const res = await fetch(`/api/businesses/${activeId}/autopilot`, {
           cache: "no-store",
@@ -167,68 +166,13 @@ export default function AutopilotControlPanel({
         const initialNum =
           json.autopilot?.whatsappSenderNumber || json.verifiedMobileNumber || "";
         if (initialNum) setWaNumberInput((prev) => prev || initialNum);
-
-        // Automatic background recurring cycle when schedule is due (or ready drafts are sitting)
-        const nextRunAt = json.schedule?.nextRunAt
-          ? new Date(json.schedule.nextRunAt).getTime()
-          : null;
-        const isDue =
-          nextRunAt === null ||
-          nextRunAt <= Date.now() ||
-          (json.readyDraftsCount ?? 0) > 0;
-        const canAutoCycle =
-          json.autopilot.enabled &&
-          json.autopilot.autoSendAuthorized &&
-          json.autopilot.mode === "FULL_AUTOPILOT" &&
-          json.autopilot.deliveryConfigured &&
-          !json.dailyQuota?.exceeded;
-
-        const lastAttempt = lastAutoRunAtRef.current.get(activeId) ?? 0;
-        const cooldownElapsed = Date.now() - lastAttempt > 4 * 60_000;
-
-        if (isDue && canAutoCycle && cooldownElapsed) {
-          lastAutoRunAtRef.current.set(activeId, Date.now());
-          setNotice(
-            "Scheduled worldwide discovery & automatic email cycle is due — running automatically..."
-          );
-          setRunning(true);
-          try {
-            const runRes = await fetch(`/api/businesses/${activeId}/autopilot`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ enableAutoSend: true, confirmed: true }),
-            });
-            if (runRes.ok && active) {
-              const runData = (await runRes.json()) as RunResult;
-              setResult(runData);
-              setNotice(
-                `Auto-cycle complete: ${runData.projectsDiscovered} new${runData.projectsUpdated ? ` + ${runData.projectsUpdated} updated` : ""} projects, ${runData.emailsSent + (runData.followUpsSent ?? 0)} emails sent.`
-              );
-              const updated = await fetch(`/api/businesses/${activeId}/autopilot`, {
-                cache: "no-store",
-              });
-              if (updated.ok && active) {
-                setStatus((await updated.json()) as AutopilotStatusData);
-              }
-            }
-          } finally {
-            if (active) setRunning(false);
-          }
-        }
       } catch {
         // Ignore transient load error
       }
-    }
-
-    void checkAndAutoRun();
-    // Re-check every 3 minutes so recurring cycles run continuously without manual clicks
-    const pollTimer = setInterval(() => {
-      void checkAndAutoRun();
-    }, 3 * 60_000);
+    })();
 
     return () => {
       active = false;
-      clearInterval(pollTimer);
     };
   }, [activeId]);
 

@@ -1,28 +1,27 @@
-name: BuildLead AI — 24/7 Autonomous Discovery & Auto-Send
+name: BuildLead AI — Continuous Background Intelligence Scheduler
 
 on:
   schedule:
-    # Runs automatically every 2 hours (12 times per day) so 6h/12h/daily schedules
-    # and continuation sweeps run 24/7 even when the browser is closed.
-    - cron: "0 */2 * * *"
+    # Runs every 30 minutes to enqueue due discovery schedules and process durable background jobs
+    - cron: "*/30 * * * *"
   workflow_dispatch:
 
 concurrency:
-  group: buildlead-autopilot-cron
+  group: buildlead-worker-tick
   cancel-in-progress: false
 
 jobs:
-  trigger-autopilot:
+  trigger-worker-tick:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Trigger BuildLead AI Autopilot Cron Endpoint
+      - name: Trigger BuildLead AI Durable Worker Tick
         env:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           APP_URL: ${{ vars.APP_URL || 'https://buildlead.akshitb.com' }}
         run: |
           if [ -z "$CRON_SECRET" ]; then
-            echo "::warning::CRON_SECRET repository secret is not set. Add CRON_SECRET in GitHub Settings -> Secrets and variables -> Actions (matching your Vercel CRON_SECRET) to enable 2-hour autonomous cycles."
+            echo "::warning::CRON_SECRET repository secret is not set. Add CRON_SECRET in GitHub Settings -> Secrets and variables -> Actions (matching your Vercel CRON_SECRET) to enable 30-minute background discovery & contact intelligence."
             exit 0
           fi
 
@@ -31,7 +30,7 @@ jobs:
             -H "Authorization: Bearer ${CRON_SECRET}" \
             -H "Content-Type: application/json" \
             --max-time 65 \
-            "${APP_URL%/}/api/cron/discover")
+            "${APP_URL%/}/api/worker/tick")
 
           HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
           BODY=$(echo "$RESPONSE" | sed '$d')
@@ -40,6 +39,6 @@ jobs:
           echo "Response: $BODY"
 
           if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 300 ]; then
-            echo "::error::Autopilot cron returned HTTP $HTTP_CODE"
+            echo "::error::Worker tick returned HTTP $HTTP_CODE"
             exit 1
           fi

@@ -1,4 +1,5 @@
 import { auth, signOut } from "@/auth";
+import AutopilotActivityPanel from "@/components/dashboard/AutopilotActivityPanel";
 import AutopilotControlPanel from "@/components/dashboard/AutopilotControlPanel";
 import DiscoverProjectsButton from "@/components/dashboard/DiscoverProjectsButton";
 import MatchOpportunitiesButton from "@/components/dashboard/MatchOpportunitiesButton";
@@ -450,11 +451,17 @@ export default async function DashboardPage() {
 
           {/* STEP 2: SIMPLE 1-CLICK AUTOMATIC OUTREACH */}
           {primaryBusiness && (
-            <AutopilotControlPanel
-              businessId={primaryBusiness.id}
-              businessName={primaryBusiness.name}
-              businesses={businesses.map((b) => ({ id: b.id, name: b.name }))}
-            />
+            <>
+              <AutopilotControlPanel
+                businessId={primaryBusiness.id}
+                businessName={primaryBusiness.name}
+                businesses={businesses.map((b) => ({ id: b.id, name: b.name }))}
+              />
+              <AutopilotActivityPanel
+                businessId={primaryBusiness.id}
+                businessName={primaryBusiness.name}
+              />
+            </>
           )}
 
           {/* SIMPLE 4-CARD SUMMARY */}
