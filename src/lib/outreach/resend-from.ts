@@ -209,6 +209,7 @@ export async function sendViaResendWithFallback(params: {
   to: string;
   subject: string;
   text: string;
+  html?: string;
   replyTo?: string | null;
   preferredFromEmail?: string | null;
   displayName?: string | null;
@@ -250,6 +251,9 @@ export async function sendViaResendWithFallback(params: {
       subject: cleanSubject,
       text: params.text,
     };
+    if (params.html) {
+      payload.html = params.html;
+    }
     if (cleanReplyTo) {
       payload.reply_to = cleanReplyTo;
     }

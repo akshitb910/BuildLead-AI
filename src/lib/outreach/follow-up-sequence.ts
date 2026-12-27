@@ -1,7 +1,13 @@
 import { generateAiText, logAiGeneration } from "@/src/lib/ai/provider";
 import { recordAuditLog } from "@/src/lib/audit/log";
+import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import {
+  buildCleanGreeting,
+  cleanProjectTitleForEmail,
+  verifyAndPolishEmailContent,
+} from "@/src/lib/outreach/email-quality";
 import { ensureDefaultEmailAccount } from "@/src/lib/outreach/generate-email";
 import {
   isEmailDeliveryConfigured,
@@ -138,6 +144,7 @@ export function composeFallbackFollowUpEmail(params: {
   businessName: string;
   senderName: string;
   senderTitle?: string;
+  senderMobile?: string | null;
   projectName: string;
   previousSubject: string;
   recipientName: string | null;
@@ -148,44 +155,51 @@ export function composeFallbackFollowUpEmail(params: {
   dayNumber: number;
   durationDays: number;
 }): { subject: string; body: string; modelUsed: string } {
-  const greeting = params.recipientName
-    ? `Hi ${params.recipientName.split(/\s+/)[0]},`
-    : params.organizationName
-      ? `Hello ${params.organizationName} Team,`
-      : "Hello,";
+  const greeting = buildCleanGreeting(
+    params.recipientName,
+    params.organizationName
+  );
+  const { label: cleanProject } = cleanProjectTitleForEmail(params.projectName);
 
   const cleanPrev = params.previousSubject.replace(/^re:\s*/i, "").trim();
-  const subject = `Re: ${cleanPrev}`.slice(0, 200);
+  const subject = `Re: ${cleanPrev}`.slice(0, 140);
   const offer =
     params.salesOffer?.trim() ||
-    "share our latest catalog, rate card, or arrange a quick 10-minute call";
+    "share our latest digital catalog, commercial rate card, or schedule a quick 10-minute call";
 
   let middle = "";
   if (params.stepNumber >= params.durationDays) {
-    middle = `I know schedules get busy, so this will be my final check-in regarding ${params.projectName}. Whenever you evaluate partners for this requirement, we would be glad to ${offer}.`;
+    middle = `I know schedules stay busy, so this will be my final check-in regarding ${cleanProject}. Whenever your team evaluates suppliers for this category, we would be glad to ${offer}.`;
   } else if (params.stepNumber % 3 === 0) {
-    middle = `Just checking in again regarding ${params.projectName} — if another colleague on your procurement or projects team handles this category, I would appreciate a quick pointer so I reach the right person.`;
+    middle = `Quick check-in regarding ${cleanProject} — if another colleague on your team handles vendor empanelment for this category, I would really appreciate a quick pointer so I reach the right person.`;
   } else if (params.usp) {
-    middle = `Following up on my earlier note regarding ${params.projectName}. At ${params.businessName}, ${params.usp} Would you like me to ${offer}?`;
+    middle = `Following up briefly on my note regarding ${cleanProject}. At ${params.businessName}, ${params.usp} Would it be helpful if I ${offer}?`;
   } else {
-    middle = `Wanted to briefly follow up on my note about ${params.projectName}. Happy to ${offer} whenever convenient for your team.`;
+    middle = `Wanted to briefly bump my earlier note regarding ${cleanProject}. Happy to ${offer} whenever it suits your team.`;
   }
 
   const signOff = params.senderTitle
     ? `${params.senderName} · ${params.senderTitle}`
     : params.senderName;
 
-  const body = [
-    greeting,
-    "",
-    middle,
-    "",
-    "Best regards,",
-    signOff,
-    params.businessName,
-  ].join("\n");
+  const sigLines = ["Best regards,", signOff, params.businessName];
+  if (params.senderMobile) {
+    sigLines.push(`Phone / WhatsApp: ${params.senderMobile}`);
+  }
 
-  return { subject, body, modelUsed: "FOLLOWUP_TEMPLATE_V1" };
+  const polished = verifyAndPolishEmailContent({
+    subject,
+    body: [greeting, "", middle, "", ...sigLines].join("\n"),
+    senderName: params.senderName,
+    businessName: params.businessName,
+    organizationName: params.organizationName,
+  });
+
+  return {
+    subject: polished.subject,
+    body: polished.body,
+    modelUsed: "FOLLOWUP_TEMPLATE_V1",
+  };
 }
 
 export type FollowUpRunSummary = {
@@ -317,9 +331,21 @@ export async function runDailyFollowUpSequence(params: {
   );
 
   const deliveryConfigured = isEmailDeliveryConfigured();
+  const contactProfile = await getUserContactProfile(params.userId).catch(
+    () => null
+  );
+  const senderDisplayName =
+    contactProfile?.senderDisplayName ||
+    blueprint.senderName ||
+    params.userName ||
+    business.name;
+  const senderMobile = contactProfile?.mobileVerified
+    ? contactProfile.mobileNumber
+    : null;
+
   const emailAccountId = await ensureDefaultEmailAccount(
     business.id,
-    params.userEmail
+    contactProfile?.officialEmail || params.userEmail
   );
 
   let followUpsGenerated = 0;
@@ -367,8 +393,9 @@ export async function runDailyFollowUpSequence(params: {
 
     let composed = composeFallbackFollowUpEmail({
       businessName: business.name,
-      senderName: blueprint.senderName || params.userName || business.name,
+      senderName: senderDisplayName,
       senderTitle: blueprint.senderTitle || undefined,
+      senderMobile,
       projectName: lead.projectName,
       previousSubject: lead.firstSubject || lead.projectName,
       recipientName: lead.contactName,
@@ -386,8 +413,9 @@ export async function runDailyFollowUpSequence(params: {
       usp: blueprint.usp,
       salesOffer: blueprint.salesOffer,
       customOutreachDemands: blueprint.customOutreachDemands,
-      senderName: blueprint.senderName || params.userName || business.name,
+      senderName: senderDisplayName,
       senderTitle: blueprint.senderTitle,
+      senderMobile,
       projectName: lead.projectName,
       projectLocation: lead.projectLocation,
       organizationName: lead.organizationName,
@@ -404,13 +432,17 @@ export async function runDailyFollowUpSequence(params: {
 
     try {
       const aiRes = await generateAiText({
-        systemPrompt: `You are a concise B2B sales specialist writing Follow-Up #${check.stepNumber} (Day ${check.dayNumber} of ${blueprint.followUpDurationDays}) for ${business.name} (${business.industry}).
-Keep the email very short (60-110 words), courteous, non-pushy, and distinctly phrased from earlier follow-ups.
-Follow the requiredAngle and keep the subject prefixed with "Re: ".
+        systemPrompt: `You are a senior B2B sales specialist writing Follow-Up #${check.stepNumber} (Day ${check.dayNumber} of ${blueprint.followUpDurationDays}) for ${business.name} (${business.industry}).
+Keep it crisp (55-100 words), warm, executive, non-pushy, and distinctly phrased from earlier follow-ups.
+Rules:
+- Keep subject prefixed with "Re: ".
+- Use recipient's real first name only if it is a real person (never "Hi Procurement,").
+- Zero clichés ("I hope this finds you well"), zero markdown (**bold**), zero bracket placeholders ([Your Name]).
+- Follow requiredAngle and include senderName + businessName (and senderMobile if provided) in the signature.
 Return strictly JSON: { "subject": string, "body": string }.`,
         userPrompt,
         jsonMode: true,
-        temperature: 0.6,
+        temperature: 0.55,
       });
 
       if (aiRes) {
@@ -421,9 +453,16 @@ Return strictly JSON: { "subject": string, "body": string }.`,
           typeof parsed.body === "string" &&
           parsed.body.trim()
         ) {
+          const polished = verifyAndPolishEmailContent({
+            subject: parsed.subject,
+            body: parsed.body,
+            senderName: senderDisplayName,
+            businessName: business.name,
+            organizationName: lead.organizationName,
+          });
           composed = {
-            subject: parsed.subject.trim().slice(0, 200),
-            body: parsed.body.trim(),
+            subject: polished.subject,
+            body: polished.body,
             modelUsed: `${aiRes.provider}:${aiRes.model}`,
           };
           inputTokens = aiRes.inputTokens;

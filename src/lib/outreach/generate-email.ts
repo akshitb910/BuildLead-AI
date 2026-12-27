@@ -1,7 +1,13 @@
 import { generateAiText, logAiGeneration } from "@/src/lib/ai/provider";
 import { recordAuditLog } from "@/src/lib/audit/log";
+import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import {
+  buildCleanGreeting,
+  cleanProjectTitleForEmail,
+  verifyAndPolishEmailContent,
+} from "@/src/lib/outreach/email-quality";
 import { getBusinessUsageSummary } from "@/src/lib/quotas/usage";
 
 export type OutreachTone = "consultative" | "executive" | "direct";
@@ -19,6 +25,8 @@ export type EmailDraftContext = {
   customOutreachDemands?: string;
   senderName: string;
   senderTitle?: string;
+  senderMobile?: string | null;
+  senderEmail?: string | null;
   projectName: string;
   projectLocation: string | null;
   projectType: string | null;
@@ -46,17 +54,16 @@ export type ComposedEmail = {
 };
 
 /**
- * Deterministic high-quality B2B outreach email composer used when no external
- * LLM key is configured (or as a fallback). Never sends automatically.
+ * Deterministic high-converting B2B outreach email composer used when no external
+ * LLM key is configured (or as a fallback). Never leaks internal prompt notes or
+ * robotic desk greetings.
  */
 export function composeFallbackOutreachEmail(
   ctx: EmailDraftContext
 ): ComposedEmail {
-  const greeting = ctx.recipientName
-    ? `Hi ${ctx.recipientName.split(/\s+/)[0]},`
-    : ctx.organizationName
-      ? `Hello ${ctx.organizationName} Team,`
-      : "Hello,";
+  const greeting = buildCleanGreeting(ctx.recipientName, ctx.organizationName);
+  const { label: cleanProject, isDirectBrandInquiry } =
+    cleanProjectTitleForEmail(ctx.projectName);
 
   const topProducts = ctx.products.slice(0, 2);
   const productPhrase =
@@ -73,23 +80,28 @@ export function composeFallbackOutreachEmail(
   ].slice(0, 3);
 
   const locationPart = ctx.projectLocation ? ` in ${ctx.projectLocation}` : "";
-  const stagePart = ctx.projectStage
-    ? ` as it moves through the ${ctx.projectStage.toLowerCase()} phase`
-    : "";
+  const stagePart =
+    !isDirectBrandInquiry &&
+    ctx.projectStage &&
+    !/active outreach/i.test(ctx.projectStage)
+      ? ` as it moves through the ${ctx.projectStage.toLowerCase()} phase`
+      : "";
 
-  const subject =
-    ctx.tone === "direct"
-      ? `${productPhrase} supply for ${ctx.projectName}`
+  const subject = isDirectBrandInquiry
+    ? `${productPhrase} partnership for ${cleanProject} — ${ctx.businessName}`
+    : ctx.tone === "direct"
+      ? `${productPhrase} supply for ${cleanProject}`
       : ctx.tone === "executive"
-        ? `Partnership inquiry: ${ctx.projectName} — ${ctx.businessName}`
-        : `Supporting ${ctx.projectName}${locationPart} with ${productPhrase}`;
+        ? `Partnership inquiry: ${cleanProject} — ${ctx.businessName}`
+        : `Supporting ${cleanProject}${locationPart} with ${productPhrase}`;
 
-  const opener =
-    ctx.tone === "direct"
-      ? `I noticed the upcoming ${ctx.projectName}${locationPart}${stagePart} and wanted to introduce ${ctx.businessName}.`
+  const opener = isDirectBrandInquiry
+    ? `I am reaching out to connect with the team overseeing ${ctx.recipientRole || ctx.projectType || "procurement"} at ${cleanProject}${locationPart}.`
+    : ctx.tone === "direct"
+      ? `I noticed the upcoming ${cleanProject}${locationPart}${stagePart} and wanted to briefly introduce ${ctx.businessName}.`
       : ctx.tone === "executive"
-        ? `We have been following the progress on ${ctx.projectName}${locationPart}${stagePart} and see strong alignment with the ${ctx.businessIndustry} supply capabilities we deliver at ${ctx.businessName}.`
-        : `I came across the ${ctx.projectName} development${locationPart}${stagePart} and thought our team at ${ctx.businessName} could be a valuable specification and supply partner.`;
+        ? `We have been following ${cleanProject}${locationPart}${stagePart} and see strong alignment with the ${ctx.businessIndustry} capabilities we deliver at ${ctx.businessName}.`
+        : `I came across ${cleanProject}${locationPart}${stagePart} and believe ${ctx.businessName} could be a dependable specification and supply partner for your team.`;
 
   const valueLines: string[] = [];
   if (ctx.businessUsp) {
@@ -100,36 +112,57 @@ export function composeFallbackOutreachEmail(
     );
   } else {
     valueLines.push(
-      `We supply ${productPhrase} tailored for large-scale ${ctx.projectType || "commercial"} projects.`
+      `We deliver ${productPhrase} built for reliable quality, timely fulfillment, and competitive commercial terms.`
     );
   }
 
   if (segments.length > 0) {
     valueLines.push(
-      `Our catalog is widely specified by ${segments.join(", ")} requiring reliable project timelines, consistent batch quality, and competitive commercial pricing.`
+      `Our range is trusted by ${segments.join(", ")} for consistent batch quality, on-schedule delivery, and transparent commercial pricing.`
     );
   }
 
   if (ctx.certifications && ctx.certifications.length > 0) {
-    valueLines.push(`Certified for ${ctx.certifications.slice(0, 3).join(", ")}.`);
+    valueLines.push(
+      `Certified to ${ctx.certifications.slice(0, 3).join(", ")} standards.`
+    );
   }
 
-  if (ctx.customNotes?.trim()) {
-    valueLines.push(ctx.customNotes.trim());
+  // Only include genuinely customer-facing custom notes (strip internal AI role directives)
+  const cleanCustomNote = (ctx.customNotes || "")
+    .split("|")
+    .map((part) => part.trim())
+    .filter(
+      (part) =>
+        part &&
+        !/^Address\s+.+\s+at\s+.+\s+specifically regarding\s+/i.test(part)
+    )
+    .join(" ");
+  if (cleanCustomNote) {
+    valueLines.push(cleanCustomNote);
   }
 
   const cta = ctx.salesOffer?.trim()
     ? ctx.salesOffer.trim()
     : ctx.tone === "direct"
-      ? "Would you be open to a brief 10-minute call next week, or should I send over our technical spec sheet and sample kit?"
-      : "I would be glad to share our project specification brochure and physical sample kit for your evaluation team. Would you have 15 minutes next week for a quick introduction?";
+      ? "Would you be open to a quick 10-minute call this week, or should I share our rate card and digital catalog?"
+      : "I would be glad to share our digital catalog, commercial rate card, or arrange a brief 10-minute introduction at your convenience. Would it be helpful if I sent that over?";
 
-  const websiteLine = ctx.businessWebsite ? `\n${ctx.businessWebsite}` : "";
-  const senderLine = ctx.senderTitle
-    ? `${ctx.senderName} · ${ctx.senderTitle}`
-    : ctx.senderName;
+  const signatureLines = [
+    "Best regards,",
+    ctx.senderTitle
+      ? `${ctx.senderName} · ${ctx.senderTitle}`
+      : ctx.senderName,
+    `${ctx.businessName} · ${ctx.businessLocation}`,
+  ];
+  if (ctx.senderMobile) {
+    signatureLines.push(`Phone / WhatsApp: ${ctx.senderMobile}`);
+  }
+  if (ctx.businessWebsite) {
+    signatureLines.push(ctx.businessWebsite);
+  }
 
-  const body = [
+  const rawBody = [
     greeting,
     "",
     opener,
@@ -138,14 +171,20 @@ export function composeFallbackOutreachEmail(
     "",
     cta,
     "",
-    "Best regards,",
-    senderLine,
-    `${ctx.businessName} · ${ctx.businessLocation}${websiteLine}`,
+    ...signatureLines,
   ].join("\n");
 
+  const polished = verifyAndPolishEmailContent({
+    subject,
+    body: rawBody,
+    senderName: ctx.senderName,
+    businessName: ctx.businessName,
+    organizationName: ctx.organizationName,
+  });
+
   return {
-    subject: subject.slice(0, 200),
-    body,
+    subject: polished.subject,
+    body: polished.body,
     modelUsed: "TEMPLATE_COMPOSER_V1",
   };
 }
@@ -209,54 +248,57 @@ export async function generateOutreachEmailDraft(params: {
     );
   }
 
-  const oppRes = await pool.query<{
-    opportunityId: number;
-    qualificationReason: string | null;
-    projectName: string;
-    projectLocation: string | null;
-    projectType: string | null;
-    projectStage: string | null;
-    estimatedBudget: string | null;
-    timeline: string | null;
-    businessName: string;
-    businessIndustry: string;
-    businessLocation: string;
-    businessWebsite: string | null;
-    businessDescription: string | null;
-    organizationName: string | null;
-    contactName: string | null;
-    contactRole: string | null;
-    contactEmail: string | null;
-  }>(
-    `
-    SELECT
-      o."id" AS "opportunityId",
-      o."qualificationReason",
-      p."name" AS "projectName",
-      p."location" AS "projectLocation",
-      p."projectType" AS "projectType",
-      p."stage" AS "projectStage",
-      p."estimatedBudget" AS "estimatedBudget",
-      p."timeline" AS "timeline",
-      b."name" AS "businessName",
-      b."industry" AS "businessIndustry",
-      b."location" AS "businessLocation",
-      b."website" AS "businessWebsite",
-      b."description" AS "businessDescription",
-      org."name" AS "organizationName",
-      c."fullName" AS "contactName",
-      c."role" AS "contactRole",
-      c."email" AS "contactEmail"
-    FROM "opportunity" o
-    INNER JOIN "business" b ON b."id" = o."businessId"
-    INNER JOIN "project" p ON p."id" = o."projectId"
-    LEFT JOIN "organization" org ON org."id" = o."organizationId"
-    LEFT JOIN "contact" c ON c."id" = o."contactId"
-    WHERE o."id" = $1 AND o."businessId" = $2
-    LIMIT 1
-    `,
-    [params.opportunityId, params.businessId]
-  );
+  const [oppRes, contactProfile] = await Promise.all([
+    pool.query<{
+      opportunityId: number;
+      qualificationReason: string | null;
+      projectName: string;
+      projectLocation: string | null;
+      projectType: string | null;
+      projectStage: string | null;
+      estimatedBudget: string | null;
+      timeline: string | null;
+      businessName: string;
+      businessIndustry: string;
+      businessLocation: string;
+      businessWebsite: string | null;
+      businessDescription: string | null;
+      organizationName: string | null;
+      contactName: string | null;
+      contactRole: string | null;
+      contactEmail: string | null;
+    }>(
+      `
+      SELECT
+        o."id" AS "opportunityId",
+        o."qualificationReason",
+        p."name" AS "projectName",
+        p."location" AS "projectLocation",
+        p."projectType" AS "projectType",
+        p."stage" AS "projectStage",
+        p."estimatedBudget" AS "estimatedBudget",
+        p."timeline" AS "timeline",
+        b."name" AS "businessName",
+        b."industry" AS "businessIndustry",
+        b."location" AS "businessLocation",
+        b."website" AS "businessWebsite",
+        b."description" AS "businessDescription",
+        org."name" AS "organizationName",
+        c."fullName" AS "contactName",
+        c."role" AS "contactRole",
+        c."email" AS "contactEmail"
+      FROM "opportunity" o
+      INNER JOIN "business" b ON b."id" = o."businessId"
+      INNER JOIN "project" p ON p."id" = o."projectId"
+      LEFT JOIN "organization" org ON org."id" = o."organizationId"
+      LEFT JOIN "contact" c ON c."id" = o."contactId"
+      WHERE o."id" = $1 AND o."businessId" = $2
+      LIMIT 1
+      `,
+      [params.opportunityId, params.businessId]
+    ),
+    getUserContactProfile(params.userId).catch(() => null),
+  ]);
 
   const row = oppRes.rows[0];
   if (!row) {
@@ -264,7 +306,8 @@ export async function generateOutreachEmailDraft(params: {
   }
 
   const blueprint = parseBusinessBlueprint(row.businessDescription);
-  const resolvedTone: OutreachTone = params.tone || blueprint.brandVoice || "consultative";
+  const resolvedTone: OutreachTone =
+    params.tone || blueprint.brandVoice || "consultative";
 
   const productsRes = await pool.query<{
     name: string;
@@ -305,6 +348,12 @@ export async function generateOutreachEmailDraft(params: {
     .filter(Boolean)
     .join(" | ");
 
+  const resolvedSenderName =
+    contactProfile?.senderDisplayName ||
+    blueprint.senderName ||
+    params.userName ||
+    row.businessName;
+
   const ctx: EmailDraftContext = {
     businessName: row.businessName,
     businessIndustry: row.businessIndustry,
@@ -322,8 +371,14 @@ export async function generateOutreachEmailDraft(params: {
     primaryGoal: blueprint.primaryGoal || undefined,
     salesOffer: blueprint.salesOffer || undefined,
     customOutreachDemands: blueprint.customOutreachDemands || undefined,
-    senderName: blueprint.senderName || params.userName || row.businessName,
+    senderName: resolvedSenderName,
     senderTitle: blueprint.senderTitle || undefined,
+    senderMobile: contactProfile?.mobileVerified
+      ? contactProfile.mobileNumber
+      : null,
+    senderEmail: contactProfile?.emailVerified
+      ? contactProfile.officialEmail
+      : params.userEmail,
     projectName: row.projectName,
     projectLocation: row.projectLocation,
     projectType: row.projectType,
@@ -343,13 +398,20 @@ export async function generateOutreachEmailDraft(params: {
   let inputTokens: number | null = null;
   let outputTokens: number | null = null;
 
-  const systemPrompt = `You are an elite B2B enterprise sales copywriter tailored to the seller's industry (${row.businessIndustry}).
-Write a concise, genuine, high-converting cold outreach email (under 170 words) referencing the specific opportunity/project, location, and matching products or services.
-Tone: ${resolvedTone}.
-If the seller specified industryBenchmarks ("who they want to be positioned like"), match that level of brand authority and polish WITHOUT claiming to be that other company.
-Follow any customOutreachDemands and salesOffer from the business blueprint faithfully.
-Return strictly valid JSON with keys: { "subject": string, "body": string }.
-Never invent fake case studies, fake discounts, or fake contact details.`;
+  const systemPrompt = `You are a senior B2B enterprise account executive writing on behalf of ${row.businessName} (${row.businessIndustry}).
+Write a crisp, natural, high-reply-rate 1-to-1 cold email (90-145 words).
+
+STRICT QUALITY RULES:
+1. Subject line: short (4-9 words), specific, natural lowercase/sentence case, zero spammy words ("FREE", "URGENT", "!!!", "synergy").
+2. Greeting: Use the recipient's real first name ONLY if recipientName is an actual person's name. If recipientName is a desk/office/team (e.g. "Procurement Desk", "Corporate Contact Desk"), write "Hello <Organization> Team," — NEVER "Hi Procurement," or "Dear Sir/Madam,".
+3. Opening line: Jump straight into relevance (their company, role, or project). NEVER start with "I hope this email finds you well" or "My name is...".
+4. Value body: 2-3 tight sentences connecting the seller's real products, USP, and certifications to the buyer's exact need. Never fabricate metrics, case studies, or claims.
+5. Call to action: One frictionless question (e.g. asking permission to share catalog/rate card or a 10-minute call).
+6. Signature: Clean sign-off with senderName, senderTitle (if provided), businessName, businessLocation, senderMobile (if provided), and businessWebsite (if provided).
+7. ZERO markdown formatting (no **bold**, no bullet asterisks), ZERO square-bracket placeholders like [Your Name], and NEVER copy internal instruction notes verbatim.
+8. Tone: ${resolvedTone}. If industryBenchmarks are provided, match that caliber of brand polish without claiming to be those companies.
+
+Return strictly valid JSON: { "subject": string, "body": string }.`;
 
   const userPrompt = JSON.stringify(ctx, null, 2);
 
@@ -358,7 +420,7 @@ Never invent fake case studies, fake discounts, or fake contact details.`;
       systemPrompt,
       userPrompt,
       jsonMode: true,
-      temperature: 0.5,
+      temperature: 0.45,
     });
 
     if (aiResult) {
@@ -369,9 +431,16 @@ Never invent fake case studies, fake discounts, or fake contact details.`;
         typeof parsed.body === "string" &&
         parsed.body.trim()
       ) {
+        const polished = verifyAndPolishEmailContent({
+          subject: parsed.subject,
+          body: parsed.body,
+          senderName: resolvedSenderName,
+          businessName: row.businessName,
+          organizationName: row.organizationName,
+        });
         composed = {
-          subject: parsed.subject.trim().slice(0, 200),
-          body: parsed.body.trim(),
+          subject: polished.subject,
+          body: polished.body,
           modelUsed: `${aiResult.provider}:${aiResult.model}`,
         };
         inputTokens = aiResult.inputTokens;
@@ -384,7 +453,7 @@ Never invent fake case studies, fake discounts, or fake contact details.`;
 
   const emailAccountId = await ensureDefaultEmailAccount(
     params.businessId,
-    params.userEmail
+    contactProfile?.officialEmail || params.userEmail
   );
 
   const recipientEmail =

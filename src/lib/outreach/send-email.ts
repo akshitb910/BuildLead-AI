@@ -3,6 +3,10 @@ import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import {
+  convertPlainEmailToCleanHtml,
+  verifyAndPolishEmailContent,
+} from "@/src/lib/outreach/email-quality";
+import {
   clearVerifiedResendDomainsCache,
   getVerifiedResendDomainList,
   parseEmailFromEnv,
@@ -360,12 +364,21 @@ export async function sendApprovedEmailDraft(params: {
     officialEmail ||
     (envReplyTo && isValidEmailAddress(envReplyTo) ? envReplyTo : null);
 
+  // Final pre-flight content verification & polish (also cleans legacy drafts)
+  const polished = verifyAndPolishEmailContent({
+    subject: draft.subject,
+    body: draft.body,
+    senderName: displayName,
+    businessName: draft.businessName,
+  });
+
   let delivery: { id: string | null; sentFrom: string; replyTo: string | null };
   try {
     delivery = await sendViaResendWithFallback({
       to: normalizedTo,
-      subject: draft.subject,
-      text: draft.body,
+      subject: polished.subject,
+      text: polished.body,
+      html: convertPlainEmailToCleanHtml(polished.body),
       replyTo: replyToAddress,
       preferredFromEmail: officialEmail,
       displayName,
@@ -380,10 +393,10 @@ export async function sendApprovedEmailDraft(params: {
   await pool.query(
     `
     UPDATE "email"
-    SET "status" = 'SENT', "sentAt" = NOW(), "messageId" = $1
-    WHERE "id" = $2
+    SET "status" = 'SENT', "sentAt" = NOW(), "messageId" = $1, "subject" = $2, "body" = $3
+    WHERE "id" = $4
     `,
-    [messageId, draft.id]
+    [messageId, polished.subject, polished.body, draft.id]
   );
 
   await pool.query(

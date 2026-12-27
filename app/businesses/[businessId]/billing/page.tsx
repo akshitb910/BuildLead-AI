@@ -299,7 +299,7 @@ function BillingContent() {
 
                     <p className="mt-4 flex items-baseline gap-1">
                       <span className="text-4xl font-extrabold text-white">
-                        ${plan.monthlyPriceUsd}
+                        ${plan.monthlyPriceUsd.toFixed(2)}
                       </span>
                       <span className="text-sm text-slate-400">/ month</span>
                     </p>
@@ -362,7 +362,9 @@ function BillingContent() {
 
                     {tier === "FREE" ? (
                       <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 py-2.5 text-center text-xs font-semibold text-slate-400">
-                        {isCurrent ? "Active Starter Plan" : "Default Base Plan"}
+                        {isCurrent
+                          ? "Active Starter Plan ($9.99/mo)"
+                          : "Starter Plan ($9.99/mo)"}
                       </div>
                     ) : (
                       <button

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { computeQuotaMetric, PLAN_LIMITS } from "./usage";
+import {
+  computeQuotaMetric,
+  isEnterpriseOwnerEmail,
+  PLAN_LIMITS,
+} from "./usage";
 
 describe("SaaS quota calculations", () => {
   it("computes remaining and percentUsed accurately", () => {
@@ -25,14 +29,23 @@ describe("SaaS quota calculations", () => {
     expect(over.percentUsed).toBe(100);
   });
 
-  it("defines 20/50/100 emails/day and 1/2/4 businesses across Starter, Growth Pro, and Scale Enterprise", () => {
+  it("defines 20/50/100 emails/day, 1/2/4 businesses, and $9.99/$19.99/$39.99 pricing", () => {
     expect(PLAN_LIMITS.FREE.dailyEmailLimit).toBe(20);
     expect(PLAN_LIMITS.FREE.maxBusinesses).toBe(1);
+    expect(PLAN_LIMITS.FREE.monthlyPriceUsd).toBe(9.99);
 
     expect(PLAN_LIMITS.PRO.dailyEmailLimit).toBe(50);
     expect(PLAN_LIMITS.PRO.maxBusinesses).toBe(2);
+    expect(PLAN_LIMITS.PRO.monthlyPriceUsd).toBe(19.99);
 
     expect(PLAN_LIMITS.ENTERPRISE.dailyEmailLimit).toBe(100);
     expect(PLAN_LIMITS.ENTERPRISE.maxBusinesses).toBe(4);
+    expect(PLAN_LIMITS.ENTERPRISE.monthlyPriceUsd).toBe(39.99);
+  });
+
+  it("grants max Scale Enterprise plan to owner account email", () => {
+    expect(isEnterpriseOwnerEmail("akshit.bansal0910@gmail.com")).toBe(true);
+    expect(isEnterpriseOwnerEmail("AKSHIT.BANSAL0910@GMAIL.COM")).toBe(true);
+    expect(isEnterpriseOwnerEmail("customer@othercompany.com")).toBe(false);
   });
 });

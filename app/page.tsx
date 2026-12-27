@@ -71,7 +71,7 @@ export default async function HomePage() {
                   href="/login"
                   className="rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:brightness-110"
                 >
-                  Start Free →
+                  Get Started →
                 </Link>
               </>
             )}
@@ -324,19 +324,19 @@ export default async function HomePage() {
                 tier: "FREE" as const,
                 badge: "20 Emails/Day · 1 Biz",
                 highlight: false,
-                cta: "Start Free (20/day)",
+                cta: "Start Starter ($9.99/mo)",
               },
               {
                 tier: "PRO" as const,
                 badge: "Most Popular · 50/Day",
                 highlight: true,
-                cta: "Upgrade to Growth Pro",
+                cta: "Choose Growth Pro ($19.99/mo)",
               },
               {
                 tier: "ENTERPRISE" as const,
                 badge: "Max Scale · 100/Day",
                 highlight: false,
-                cta: "Upgrade to Scale Enterprise",
+                cta: "Choose Scale Enterprise ($39.99/mo)",
               },
             ] as const
           ).map((card) => {
@@ -365,7 +365,7 @@ export default async function HomePage() {
 
                 <p className="mt-5 flex items-baseline gap-1">
                   <span className="text-4xl font-extrabold text-white">
-                    ${limits.monthlyPriceUsd}
+                    ${limits.monthlyPriceUsd.toFixed(2)}
                   </span>
                   <span className="text-sm text-slate-400">/ month</span>
                 </p>

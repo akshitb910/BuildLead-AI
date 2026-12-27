@@ -24,7 +24,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 200,
     monthlyAiEmails: 600,
     maxProductsPerBusiness: 25,
-    monthlyPriceUsd: 0,
+    monthlyPriceUsd: 9.99,
   },
   PRO: {
     tier: "PRO",
@@ -35,7 +35,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 750,
     monthlyAiEmails: 1500,
     maxProductsPerBusiness: 150,
-    monthlyPriceUsd: 79,
+    monthlyPriceUsd: 19.99,
   },
   ENTERPRISE: {
     tier: "ENTERPRISE",
@@ -46,9 +46,26 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 2500,
     monthlyAiEmails: 3000,
     maxProductsPerBusiness: 500,
-    monthlyPriceUsd: 199,
+    monthlyPriceUsd: 39.99,
   },
 };
+
+const DEFAULT_ENTERPRISE_OWNER_EMAILS = ["akshit.bansal0910@gmail.com"];
+
+/**
+ * Checks whether an account email has owner/max-plan Scale Enterprise access
+ * (100 emails/day, 4 businesses). Supports optional comma-separated
+ * `BUILDLEAD_ENTERPRISE_EMAILS` env var in addition to the product owner account.
+ */
+export function isEnterpriseOwnerEmail(email: string | null | undefined): boolean {
+  if (!email) return false;
+  const normalized = email.trim().toLowerCase();
+  const extra = (process.env.BUILDLEAD_ENTERPRISE_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return new Set([...DEFAULT_ENTERPRISE_OWNER_EMAILS, ...extra]).has(normalized);
+}
 
 const TIER_RANK: Record<PlanTier, number> = {
   FREE: 0,
@@ -119,7 +136,11 @@ export async function getUserEffectivePlan(userId: number): Promise<{
   let businessCount = 0;
 
   try {
-    const [bizCountRes, subsRes] = await Promise.all([
+    const [userRes, bizCountRes, subsRes] = await Promise.all([
+      pool.query<{ email: string }>(
+        `SELECT "email" FROM "user" WHERE "id" = $1 LIMIT 1`,
+        [userId]
+      ),
       pool.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM "business" WHERE "userId" = $1`,
         [userId]
@@ -137,10 +158,15 @@ export async function getUserEffectivePlan(userId: number): Promise<{
     ]);
 
     businessCount = Number(bizCountRes.rows[0]?.count ?? 0);
-    for (const row of subsRes.rows) {
-      const normalized = normalizePlanTier(row.plan);
-      if (TIER_RANK[normalized] > TIER_RANK[highestPlan]) {
-        highestPlan = normalized;
+
+    if (isEnterpriseOwnerEmail(userRes.rows[0]?.email)) {
+      highestPlan = "ENTERPRISE";
+    } else {
+      for (const row of subsRes.rows) {
+        const normalized = normalizePlanTier(row.plan);
+        if (TIER_RANK[normalized] > TIER_RANK[highestPlan]) {
+          highestPlan = normalized;
+        }
       }
     }
   } catch {
@@ -163,16 +189,25 @@ export async function getBusinessSubscription(businessId: number): Promise<{
 }> {
   try {
     const res = await pool.query<{
-      plan: string;
-      status: string;
+      plan: string | null;
+      status: string | null;
       stripeCustomerId: string | null;
       stripeSubscriptionId: string | null;
       currentPeriodEnd: string | null;
+      ownerEmail: string | null;
     }>(
       `
-      SELECT "plan", "status", "stripeCustomerId", "stripeSubscriptionId", "currentPeriodEnd"
-      FROM "subscription"
-      WHERE "businessId" = $1
+      SELECT
+        s."plan",
+        s."status",
+        s."stripeCustomerId",
+        s."stripeSubscriptionId",
+        s."currentPeriodEnd",
+        u."email" AS "ownerEmail"
+      FROM "business" b
+      INNER JOIN "user" u ON u."id" = b."userId"
+      LEFT JOIN "subscription" s ON s."businessId" = b."id"
+      WHERE b."id" = $1
       LIMIT 1
       `,
       [businessId]
@@ -180,17 +215,29 @@ export async function getBusinessSubscription(businessId: number): Promise<{
 
     const row = res.rows[0];
     if (row) {
-      const effectivePlan =
-        row.status === "ACTIVE" || row.status === "TRIALING"
-          ? normalizePlanTier(row.plan)
-          : "FREE";
-      return {
-        plan: effectivePlan,
-        status: row.status,
-        stripeCustomerId: row.stripeCustomerId,
-        stripeSubscriptionId: row.stripeSubscriptionId,
-        currentPeriodEnd: row.currentPeriodEnd,
-      };
+      if (isEnterpriseOwnerEmail(row.ownerEmail)) {
+        return {
+          plan: "ENTERPRISE",
+          status: "ACTIVE",
+          stripeCustomerId: row.stripeCustomerId,
+          stripeSubscriptionId: row.stripeSubscriptionId,
+          currentPeriodEnd: row.currentPeriodEnd,
+        };
+      }
+
+      if (row.plan && row.status) {
+        const effectivePlan =
+          row.status === "ACTIVE" || row.status === "TRIALING"
+            ? normalizePlanTier(row.plan)
+            : "FREE";
+        return {
+          plan: effectivePlan,
+          status: row.status,
+          stripeCustomerId: row.stripeCustomerId,
+          stripeSubscriptionId: row.stripeSubscriptionId,
+          currentPeriodEnd: row.currentPeriodEnd,
+        };
+      }
     }
   } catch {
     // Gracefully fall back if subscription table hasn't been migrated yet
