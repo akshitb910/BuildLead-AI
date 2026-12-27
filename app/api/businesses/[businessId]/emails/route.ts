@@ -1,16 +1,22 @@
 import { NextResponse } from "next/server";
 import { requireOwnedBusiness } from "@/src/lib/auth/require-business";
+import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
+import { pickBestRecipient } from "@/src/lib/autopilot/run-autopilot";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import { findAndPersistStakeholderContacts } from "@/src/lib/intelligence/find-contacts";
 import {
   evaluateFollowUpEligibility,
   runDailyFollowUpSequence,
 } from "@/src/lib/outreach/follow-up-sequence";
 import {
+  getSenderDomainStatus,
   isEmailDeliveryConfigured,
   sendApprovedEmailDraft,
 } from "@/src/lib/outreach/send-email";
 import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
+
+export const maxDuration = 60;
 
 type RouteContext = {
   params: Promise<{ businessId: string }>;
@@ -293,12 +299,32 @@ export async function GET(_request: Request, { params }: RouteContext) {
         ? Math.round((repliedLeads / contactedLeads) * 100)
         : 0;
 
-    const dailyQuotaRes = await getUserDailyEmailQuota(access.user.id);
+    const [dailyQuotaRes, contactProfile] = await Promise.all([
+      getUserDailyEmailQuota(access.user.id),
+      getUserContactProfile(access.user.id).catch(() => null),
+    ]);
+    const senderDomain = await getSenderDomainStatus(
+      contactProfile?.officialEmail || access.user.email
+    );
+
+    const readyDraftsCount = enrichedEmails.filter(
+      (e) =>
+        e.status === "DRAFT" &&
+        e.toEmail &&
+        e.toEmail !== "recipient@example.com" &&
+        e.toEmail.includes("@")
+    ).length;
+    const missingRecipientDraftsCount = Math.max(
+      0,
+      totalDrafts - readyDraftsCount
+    );
 
     return NextResponse.json({
       plan: dailyQuotaRes.plan,
       planLimits: dailyQuotaRes.limits,
       dailyQuota: dailyQuotaRes.dailyEmailsSent,
+      senderProfile: contactProfile,
+      senderDomain,
       delivery: {
         configured: isEmailDeliveryConfigured(),
         provider: "resend",
@@ -317,6 +343,8 @@ export async function GET(_request: Request, { params }: RouteContext) {
         totalEmails: enrichedEmails.length,
         totalSent,
         totalDrafts,
+        readyDraftsCount,
+        missingRecipientDraftsCount,
         totalReplies: repliesRes.rows.length,
         repliedLeads,
         contactedLeads,
@@ -369,7 +397,10 @@ export async function POST(request: Request, { params }: RouteContext) {
       return NextResponse.json({ action: "run_followups", ...result });
     }
 
-    if (body.action === "send_all_ready") {
+    if (
+      body.action === "send_all_ready" ||
+      body.action === "auto_find_and_send_drafts"
+    ) {
       if (!body.confirmed) {
         return NextResponse.json(
           { error: "Explicit confirmation is required to send emails." },
@@ -403,6 +434,8 @@ export async function POST(request: Request, { params }: RouteContext) {
       );
 
       let sentCount = 0;
+      let enrichedAndSent = 0;
+      let quotaHit = false;
       const errors: string[] = [];
 
       for (const draft of readyDrafts.rows) {
@@ -418,15 +451,75 @@ export async function POST(request: Request, { params }: RouteContext) {
           const msg = err instanceof Error ? err.message : "send failed";
           errors.push(`Draft #${draft.id}: ${msg}`);
           if (msg.includes("Daily email limit")) {
+            quotaHit = true;
             break;
           }
         }
       }
 
+      // If requested (auto_find_and_send_drafts), also auto-discover recipient emails
+      // for drafts stuck with placeholder addresses and send them live immediately.
+      let missingAttempted = 0;
+      if (body.action === "auto_find_and_send_drafts" && !quotaHit) {
+        const missingDrafts = await pool.query<{
+          id: number;
+          opportunityId: number;
+        }>(
+          `
+          SELECT e."id", e."opportunityId"
+          FROM "email" e
+          INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+          WHERE ea."businessId" = $1
+            AND e."status" = 'DRAFT'
+            AND e."opportunityId" IS NOT NULL
+            AND (e."toEmail" = 'recipient@example.com' OR e."toEmail" NOT LIKE '%@%.%')
+          ORDER BY e."createdAt" DESC
+          LIMIT 4
+          `,
+          [access.business.id]
+        );
+
+        const startedAt = Date.now();
+        for (const draft of missingDrafts.rows) {
+          if (Date.now() - startedAt > 40_000) break;
+          missingAttempted += 1;
+          try {
+            const found = await findAndPersistStakeholderContacts({
+              businessId: access.business.id,
+              opportunityId: draft.opportunityId,
+              userId: access.user.id,
+            });
+            const bestEmail = pickBestRecipient(found.contactsFound);
+            if (!bestEmail) {
+              continue;
+            }
+            await pool.query(
+              `UPDATE "email" SET "toEmail" = $1 WHERE "id" = $2 AND "status" = 'DRAFT'`,
+              [bestEmail, draft.id]
+            );
+            await sendApprovedEmailDraft({
+              businessId: access.business.id,
+              emailId: draft.id,
+              userId: access.user.id,
+              confirmed: true,
+            });
+            sentCount += 1;
+            enrichedAndSent += 1;
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "send failed";
+            errors.push(`Draft #${draft.id}: ${msg}`);
+            if (msg.includes("Daily email limit")) {
+              break;
+            }
+          }
+        }
+      }
+
       return NextResponse.json({
-        action: "send_all_ready",
-        attempted: readyDrafts.rows.length,
+        action: body.action,
+        attempted: readyDrafts.rows.length + missingAttempted,
         sentCount,
+        enrichedAndSent,
         errors,
       });
     }

@@ -77,6 +77,19 @@ type EmailsBoardData = {
     percentUsed: number;
     exceeded: boolean;
   };
+  senderProfile?: {
+    officialEmail: string | null;
+    emailVerified: boolean;
+    mobileNumber: string | null;
+    mobileVerified: boolean;
+    fullyVerified: boolean;
+  } | null;
+  senderDomain?: {
+    officialEmail: string | null;
+    deliveryMode: "DIRECT_OFFICIAL" | "VERIFIED_RELAY_WITH_REPLY_TO";
+    domainVerifiedInResend: boolean;
+    explanation: string;
+  };
   delivery: {
     configured: boolean;
     provider: string;
@@ -95,6 +108,8 @@ type EmailsBoardData = {
     totalEmails: number;
     totalSent: number;
     totalDrafts: number;
+    readyDraftsCount?: number;
+    missingRecipientDraftsCount?: number;
     totalReplies: number;
     repliedLeads: number;
     contactedLeads: number;
@@ -196,7 +211,7 @@ export default function EmailsAnalyticsBoardPage() {
   async function handleSendAllReady() {
     if (
       !window.confirm(
-        "Approve and send all ready email drafts with verified recipient email addresses now?"
+        "Send all unsent drafts live now?\n\nBuildLead AI will send every ready draft from your official sender email AND automatically find missing recipient emails for pending drafts, then send them live!"
       )
     ) {
       return;
@@ -208,13 +223,20 @@ export default function EmailsAnalyticsBoardPage() {
       const res = await fetch(`/api/businesses/${businessId}/emails`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "send_all_ready", confirmed: true }),
+        body: JSON.stringify({
+          action: "auto_find_and_send_drafts",
+          confirmed: true,
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Batch send failed");
       setNotice(
-        `Sent ${json.sentCount} of ${json.attempted} ready drafts.${
-          json.errors?.length ? ` Issues: ${json.errors.slice(0, 2).join(" | ")}` : ""
+        `Sent ${json.sentCount} email${json.sentCount === 1 ? "" : "s"} live${
+          json.enrichedAndSent
+            ? ` (${json.enrichedAndSent} recipient email${json.enrichedAndSent === 1 ? "" : "s"} auto-found & sent)`
+            : ""
+        }.${
+          json.errors?.length ? ` Notes: ${json.errors.slice(0, 2).join(" | ")}` : ""
         }`
       );
       await reload();
@@ -331,8 +353,8 @@ export default function EmailsAnalyticsBoardPage() {
     <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
-        title="Outbox, 30-Day Follow-Ups & Email Analytics"
-        subtitle="Track every sent email, receiver reply, daily 30-day follow-up progress, and inspect the complete verbatim copy of every message."
+        title="Sent Emails & Replies"
+        subtitle="Track every sent email, client reply, 30-day follow-up progress, and send any unsent drafts live in one click."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -352,8 +374,8 @@ export default function EmailsAnalyticsBoardPage() {
               className="rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/25 transition hover:from-emerald-500 hover:to-teal-500 disabled:opacity-50"
             >
               {busyAction === "send_all"
-                ? "Sending Ready Drafts..."
-                : "Approve & Send Ready Drafts"}
+                ? "Finding Emails & Sending..."
+                : `Find Emails & Send All Drafts${data?.summary.totalDrafts ? ` (${data.summary.totalDrafts})` : ""}`}
             </button>
           </div>
         }
@@ -392,15 +414,13 @@ export default function EmailsAnalyticsBoardPage() {
                 <div className="flex flex-wrap items-start justify-between gap-4">
                   <div className="max-w-3xl">
                     <p className="text-xs font-bold uppercase tracking-wider text-amber-300">
-                      Why Emails Are Saved as Drafts Right Now (Action Needed for Live Sending)
+                      Action Needed for Live Sending
                     </p>
                     <h2 className="mt-1 text-lg font-bold text-white">
                       Connect your Resend API Key &amp; Sender Email to send live emails automatically
                     </h2>
                     <p className="mt-1.5 text-xs leading-5 text-amber-100/90">
-                      BuildLead AI is discovering leads, finding emails, and
-                      writing full customized emails — but live email sending is
-                      paused until you add{" "}
+                      Add{" "}
                       <code className="rounded bg-slate-900 px-1.5 py-0.5 text-amber-300">
                         RESEND_API_KEY
                       </code>{" "}
@@ -409,10 +429,7 @@ export default function EmailsAnalyticsBoardPage() {
                         EMAIL_FROM
                       </code>{" "}
                       ({data.delivery.fromAddressSet ? "✓ Set" : "✗ Missing"})
-                      in Vercel → Environment Variables and redeploy. Meanwhile,
-                      you can inspect every full email copy below, click{" "}
-                      <strong>Open in Mail App</strong>, or copy-send right
-                      away.
+                      in Vercel → Environment Variables and redeploy.
                     </p>
                   </div>
                   <Link
@@ -427,13 +444,34 @@ export default function EmailsAnalyticsBoardPage() {
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3.5 text-xs text-emerald-200">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
-                  <strong>Live Email Delivery Active (Resend)</strong> ·{" "}
-                  <span>
-                    30-Day Follow-Up Sequence:{" "}
-                    {data.sequenceConfig.enabled
-                      ? `ON (Every ${data.sequenceConfig.intervalDays} day for ${data.sequenceConfig.durationDays} days · Auto-stops on reply & bounce)`
-                      : "Paused"}
-                  </span>
+                  <strong>Live Delivery Active</strong>
+                  {data.senderProfile?.fullyVerified &&
+                  data.senderProfile.officialEmail ? (
+                    <>
+                      <span>·</span>
+                      <span>
+                        Official Sender:{" "}
+                        <strong className="text-white">
+                          {data.senderProfile.officialEmail}
+                        </strong>{" "}
+                        (
+                        {data.senderDomain?.domainVerifiedInResend
+                          ? "Direct From"
+                          : "Verified Relay + Direct Reply-To"}
+                        )
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      <span>·</span>
+                      <Link
+                        href="/dashboard"
+                        className="font-bold text-amber-300 underline"
+                      >
+                        Verify Official Sender Email &amp; Mobile →
+                      </Link>
+                    </>
+                  )}
                 </div>
                 {data.dailyQuota && data.planLimits && (
                   <div className="flex items-center gap-3">

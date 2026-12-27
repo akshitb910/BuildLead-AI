@@ -27,6 +27,7 @@ export default function BusinessHeader({
 
   const [businesses, setBusinesses] = useState<SwitcherBusiness[]>([]);
   const [canAddBusiness, setCanAddBusiness] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -61,70 +62,62 @@ export default function BusinessHeader({
     }
     if (!nextId || nextId === String(businessId)) return;
     const suffix = pathname.startsWith(base)
-      ? pathname.slice(base.length) || "/opportunities"
-      : "/opportunities";
+      ? pathname.slice(base.length) || "/contacts"
+      : "/contacts";
     router.push(`/businesses/${nextId}${suffix}`);
   }
 
-  const tabs = [
+  const primaryTabs = [
     {
-      label: "Dashboard",
+      label: "Home",
       href: "/dashboard",
       match: (p: string) => p === "/dashboard",
     },
     {
-      label: "Opportunities",
-      href: `${base}/opportunities`,
-      match: (p: string) => p.startsWith(`${base}/opportunities`),
-    },
-    {
-      label: "People & Auto-Send",
+      label: "Auto-Send",
       href: `${base}/contacts`,
       match: (p: string) => p.startsWith(`${base}/contacts`),
     },
     {
-      label: "Products",
-      href: `${base}/products`,
-      match: (p: string) => p.startsWith(`${base}/products`),
-    },
-    {
-      label: "Outbox & Replies",
+      label: "Sent Emails",
       href: `${base}/emails`,
       match: (p: string) => p.startsWith(`${base}/emails`),
     },
     {
-      label: "Campaigns",
-      href: `${base}/campaigns`,
-      match: (p: string) => p.startsWith(`${base}/campaigns`),
+      label: "Leads",
+      href: `${base}/opportunities`,
+      match: (p: string) => p.startsWith(`${base}/opportunities`),
     },
     {
-      label: "Client ICP",
-      href: `${base}/targets`,
-      match: (p: string) => p.startsWith(`${base}/targets`),
-    },
-    {
-      label: "Analytics",
-      href: `${base}/analytics`,
-      match: (p: string) => p.startsWith(`${base}/analytics`),
-    },
-    {
-      label: "Billing",
+      label: "Plans",
       href: `${base}/billing`,
       match: (p: string) => p.startsWith(`${base}/billing`),
     },
   ];
 
+  const moreLinks = [
+    { label: "Business Setup", href: `/onboarding?businessId=${businessId}` },
+    { label: "Products", href: `${base}/products` },
+    { label: "Client ICP", href: `${base}/targets` },
+    { label: "Campaigns", href: `${base}/campaigns` },
+    { label: "Analytics", href: `${base}/analytics` },
+  ];
+
+  const moreActive = moreLinks.some(
+    (l) => !l.href.startsWith("/onboarding") && pathname.startsWith(l.href)
+  );
+
   return (
     <div className="border-b border-slate-800/80 bg-[#0a101f]/90">
-      <div className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#080d18]/85 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-3.5 sm:px-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href="/dashboard" className="group flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-lg shadow-blue-500/25 transition duration-200 group-hover:scale-105">
+      <div className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#080d18]/90 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link href="/dashboard" className="group flex items-center gap-2">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-md shadow-blue-500/25">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
-                  className="h-5 w-5"
+                  className="h-4 w-4"
                   stroke="currentColor"
                   strokeWidth="2"
                 >
@@ -136,9 +129,7 @@ export default function BusinessHeader({
               </span>
               <span className="text-base font-extrabold tracking-tight text-white">
                 BuildLead{" "}
-                <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
-                  AI
-                </span>
+                <span className="text-cyan-300">AI</span>
               </span>
             </Link>
 
@@ -149,7 +140,7 @@ export default function BusinessHeader({
                   aria-label="Switch active business"
                   value={String(businessId)}
                   onChange={(e) => handleBusinessSwitch(e.target.value)}
-                  className="max-w-[190px] truncate rounded-xl border border-slate-700/80 bg-slate-900/90 px-3 py-1.5 text-xs font-semibold text-slate-100 outline-none transition hover:border-blue-500/50 focus:border-blue-500"
+                  className="max-w-[180px] truncate rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs font-semibold text-slate-100 outline-none focus:border-blue-500"
                 >
                   {businesses.map((biz) => (
                     <option key={biz.id} value={String(biz.id)}>
@@ -157,7 +148,7 @@ export default function BusinessHeader({
                     </option>
                   ))}
                   {canAddBusiness && (
-                    <option value="__NEW__">+ Add New Business...</option>
+                    <option value="__NEW__">+ Add New Business</option>
                   )}
                 </select>
               </div>
@@ -168,15 +159,15 @@ export default function BusinessHeader({
             aria-label="Business navigation"
             className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-800 bg-slate-900/80 p-1"
           >
-            {tabs.map((tab) => {
+            {primaryTabs.map((tab) => {
               const active = tab.match(pathname);
               return (
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-all sm:text-sm ${
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
                     active
-                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/30"
+                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
                       : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
                   }`}
                 >
@@ -184,28 +175,54 @@ export default function BusinessHeader({
                 </Link>
               );
             })}
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMoreOpen((prev) => !prev)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                  moreActive
+                    ? "bg-slate-800 text-white"
+                    : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
+                }`}
+              >
+                More ▾
+              </button>
+              {moreOpen && (
+                <div
+                  onMouseLeave={() => setMoreOpen(false)}
+                  className="absolute right-0 top-10 z-40 w-44 rounded-xl border border-slate-700 bg-[#0d1527] p-1.5 shadow-xl"
+                >
+                  {moreLinks.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={() => setMoreOpen(false)}
+                      className="block rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
           </nav>
         </div>
       </div>
 
-      <div className="relative overflow-hidden bg-gradient-to-b from-slate-900/60 to-[#080d18]">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-16 right-12 h-40 w-80 rounded-full bg-blue-600/15 blur-3xl"
-        />
-        <div className="relative mx-auto flex max-w-7xl flex-wrap items-end justify-between gap-4 px-5 py-7 sm:px-8">
+      <div className="bg-gradient-to-b from-slate-900/50 to-[#080d18]">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-5 py-6 sm:px-8">
           <div className="min-w-0">
-            <p className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.16em] text-blue-400">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-cyan-400" />
-              {currentBiz
-                ? `${currentBiz.name} · ${currentBiz.industry}`
-                : "BuildLead Workspace"}
-            </p>
-            <h1 className="mt-1.5 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            {currentBiz && (
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+                {currentBiz.name} · {currentBiz.industry}
+              </p>
+            )}
+            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
               {title}
             </h1>
             {subtitle && (
-              <p className="mt-1.5 max-w-2xl text-sm text-slate-400">
+              <p className="mt-1 max-w-2xl text-sm text-slate-400">
                 {subtitle}
               </p>
             )}

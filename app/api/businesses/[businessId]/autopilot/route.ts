@@ -25,7 +25,7 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   const blueprint = parseBusinessBlueprint(access.business.description);
 
-  const [lastRunRes, scheduleRes, dailyQuotaRes, missingEmailsRes] =
+  const [lastRunRes, scheduleRes, dailyQuotaRes, missingEmailsRes, draftStatsRes] =
     await Promise.all([
       pool.query(
         `
@@ -58,6 +58,24 @@ export async function GET(_request: Request, { params }: RouteContext) {
         `,
         [access.business.id]
       ),
+      pool.query<{ readyCount: number; missingRecipientCount: number }>(
+        `
+        SELECT
+          COUNT(*) FILTER (
+            WHERE e."toEmail" <> 'recipient@example.com'
+              AND e."toEmail" LIKE '%@%.%'
+          )::int AS "readyCount",
+          COUNT(*) FILTER (
+            WHERE e."toEmail" = 'recipient@example.com'
+              OR e."toEmail" NOT LIKE '%@%.%'
+          )::int AS "missingRecipientCount"
+        FROM "email" e
+        INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+        WHERE ea."businessId" = $1
+          AND e."status" = 'DRAFT'
+        `,
+        [access.business.id]
+      ),
     ]);
 
   return NextResponse.json({
@@ -77,6 +95,9 @@ export async function GET(_request: Request, { params }: RouteContext) {
     planLimits: dailyQuotaRes.limits,
     dailyQuota: dailyQuotaRes.dailyEmailsSent,
     missingEmailLeadsCount: Number(missingEmailsRes.rows[0]?.count ?? 0),
+    readyDraftsCount: draftStatsRes.rows[0]?.readyCount ?? 0,
+    missingRecipientDraftsCount:
+      draftStatsRes.rows[0]?.missingRecipientCount ?? 0,
     schedule: scheduleRes.rows[0] ?? null,
     recentRuns: lastRunRes.rows,
   });
@@ -212,7 +233,7 @@ export async function PATCH(request: Request, { params }: RouteContext) {
   }
 }
 
-export async function POST(_request: Request, { params }: RouteContext) {
+export async function POST(request: Request, { params }: RouteContext) {
   try {
     const { businessId } = await params;
     const access = await requireOwnedBusiness(businessId);
@@ -221,6 +242,29 @@ export async function POST(_request: Request, { params }: RouteContext) {
         { error: access.error },
         { status: access.status }
       );
+    }
+
+    const body = (await request.json().catch(() => ({}))) as {
+      enableAutoSend?: boolean;
+      confirmed?: boolean;
+    };
+
+    // When the user explicitly clicks "Find & Send Emails Now", authorize Full Autopilot
+    // so emails send live immediately instead of stopping as drafts.
+    if (body.enableAutoSend === true && body.confirmed === true) {
+      const current = parseBusinessBlueprint(access.business.description);
+      if (!current.autoSendAuthorized || current.autopilotMode !== "FULL_AUTOPILOT") {
+        const serialized = serializeBusinessBlueprint({
+          ...current,
+          autopilotEnabled: true,
+          autopilotMode: "FULL_AUTOPILOT",
+          autoSendAuthorized: true,
+        });
+        await pool.query(
+          `UPDATE "business" SET "description" = $1 WHERE "id" = $2 AND "userId" = $3`,
+          [serialized, access.business.id, access.user.id]
+        );
+      }
     }
 
     const summary = await runAutopilotForBusiness({

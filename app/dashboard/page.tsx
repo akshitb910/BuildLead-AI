@@ -3,6 +3,7 @@ import AutopilotControlPanel from "@/components/dashboard/AutopilotControlPanel"
 import DiscoverProjectsButton from "@/components/dashboard/DiscoverProjectsButton";
 import MatchOpportunitiesButton from "@/components/dashboard/MatchOpportunitiesButton";
 import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
+import SenderVerificationCard from "@/components/dashboard/SenderVerificationCard";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
 import {
   getBusinessSummaryText,
@@ -207,12 +208,6 @@ export default async function DashboardPage() {
   const highMatches = scored.filter(
     (item) => (item.relevanceScore ?? 0) >= 70
   ).length;
-  const averageScore = scored.length
-    ? Math.round(
-        scored.reduce((sum, item) => sum + (item.relevanceScore ?? 0), 0) /
-          scored.length
-      )
-    : null;
 
   const pipelineCounts = {
     DISCOVERED: opportunities.filter((o) => o.status === "DISCOVERED").length,
@@ -280,136 +275,98 @@ export default async function DashboardPage() {
             aria-current="page"
             className="flex items-center gap-3 rounded-xl bg-gradient-to-r from-blue-600/20 to-indigo-600/15 px-3 py-2.5 text-sm font-semibold text-blue-300 ring-1 ring-blue-500/30"
           >
-            <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-              <rect x="3" y="3" width="8" height="8" rx="2" />
-              <rect x="13" y="3" width="8" height="5" rx="2" />
-              <rect x="13" y="10" width="8" height="11" rx="2" />
-              <rect x="3" y="13" width="8" height="8" rx="2" />
-            </svg>
-            <span>Overview</span>
-            <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-400 shadow-[0_0_8px_rgba(96,165,250,0.9)]" />
+            <span>Home</span>
+            <span className="ml-auto h-1.5 w-1.5 rounded-full bg-blue-400" />
           </Link>
 
           {primaryBusiness && (
             <>
               <Link
-                href={`/businesses/${primaryBusiness.id}/opportunities`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
+                href={`/businesses/${primaryBusiness.id}/contacts`}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
               >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <circle cx="12" cy="12" r="9" />
-                  <circle cx="12" cy="12" r="4" />
-                </svg>
-                <span>Opportunities</span>
-                <span className="ml-auto rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300 ring-1 ring-slate-700/80">
+                <span>Auto-Send &amp; People</span>
+              </Link>
+
+              <Link
+                href={`/businesses/${primaryBusiness.id}/emails`}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <span>Sent Emails</span>
+                <span className="ml-auto rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
+                  {outreach.sent}
+                </span>
+              </Link>
+
+              <Link
+                href={`/businesses/${primaryBusiness.id}/opportunities`}
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
+              >
+                <span>Leads</span>
+                <span className="ml-auto rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300">
                   {opportunities.length}
                 </span>
               </Link>
 
               <Link
-                href={`/businesses/${primaryBusiness.id}/contacts`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <circle cx="11" cy="8" r="4" />
-                  <path d="M4 20c0-3.5 3.1-6 7-6s7 2.5 7 6" />
-                </svg>
-                <span>Find Person &amp; Mail</span>
-              </Link>
-
-              <Link
-                href={`/businesses/${primaryBusiness.id}/products`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <path d="m12 3 9 5-9 5-9-5 9-5Z" />
-                  <path d="m3 12 9 5 9-5M3 16l9 5 9-5" />
-                </svg>
-                <span>Products</span>
-                <span className="ml-auto rounded-full bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-300 ring-1 ring-slate-700/80">
-                  {products.length}
-                </span>
-              </Link>
-
-              <Link
-                href={`/businesses/${primaryBusiness.id}/emails`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <path d="M22 2 11 13" />
-                  <path d="m22 2-7 20-4-9-9-4 20-7Z" />
-                </svg>
-                <span>Outbox &amp; Replies</span>
-                <span className="ml-auto rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-semibold text-emerald-300 ring-1 ring-emerald-500/30">
-                  {outreach.sent}/{outreach.sent + outreach.drafts}
-                </span>
-              </Link>
-
-              <Link
-                href={`/businesses/${primaryBusiness.id}/campaigns`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <path d="M4 6h16v12H4z" />
-                  <path d="m4 7 8 6 8-6" />
-                </svg>
-                <span>Campaigns</span>
-              </Link>
-
-              <Link
-                href={`/businesses/${primaryBusiness.id}/targets`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
-                  <circle cx="12" cy="12" r="5" />
-                </svg>
-                <span>Client ICP</span>
-              </Link>
-
-              <Link
-                href={`/businesses/${primaryBusiness.id}/analytics`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" strokeLinecap="round" />
-                </svg>
-                <span>Analytics &amp; Cron</span>
-              </Link>
-
-              <Link
                 href={`/businesses/${primaryBusiness.id}/billing`}
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 transition hover:bg-slate-800/70 hover:text-white"
+                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
               >
-                <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" stroke="currentColor" strokeWidth="2">
-                  <rect x="2" y="5" width="20" height="14" rx="2" />
-                  <path d="M2 10h20" />
-                </svg>
-                <span>Plans &amp; Billing</span>
+                <span>Plans &amp; Limits</span>
               </Link>
+
+              <details className="mt-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-1.5">
+                <summary className="cursor-pointer px-1.5 py-1 text-xs font-semibold text-slate-400 hover:text-slate-200">
+                  More Tools
+                </summary>
+                <div className="mt-1 space-y-0.5 pl-1">
+                  <Link
+                    href={`/onboarding?businessId=${primaryBusiness.id}`}
+                    className="block rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    Business Setup
+                  </Link>
+                  <Link
+                    href={`/businesses/${primaryBusiness.id}/products`}
+                    className="block rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    Products ({products.length})
+                  </Link>
+                  <Link
+                    href={`/businesses/${primaryBusiness.id}/targets`}
+                    className="block rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    Client ICP
+                  </Link>
+                  <Link
+                    href={`/businesses/${primaryBusiness.id}/campaigns`}
+                    className="block rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    Campaigns
+                  </Link>
+                  <Link
+                    href={`/businesses/${primaryBusiness.id}/analytics`}
+                    className="block rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    Analytics
+                  </Link>
+                </div>
+              </details>
             </>
           )}
 
-          <div className="my-2 hidden border-t border-slate-800 lg:block" />
-
-          <Link
-            href={
-              canAddBusiness && primaryBusiness
-                ? "/onboarding?mode=new"
-                : primaryBusiness
-                  ? `/onboarding?businessId=${primaryBusiness.id}`
-                  : "/onboarding"
-            }
-            className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-blue-400 transition hover:bg-blue-500/10 hover:text-blue-300"
-          >
-            <span>
-              {!primaryBusiness
-                ? "+ Setup Business & AI"
-                : canAddBusiness
-                  ? `+ Add Business (${businesses.length}/${userPlan.limits.maxBusinesses})`
-                  : "Edit AI Blueprint"}
-            </span>
-          </Link>
+          {(!primaryBusiness || canAddBusiness) && (
+            <Link
+              href={primaryBusiness ? "/onboarding?mode=new" : "/onboarding"}
+              className="mt-2 flex items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20"
+            >
+              <span>
+                {!primaryBusiness
+                  ? "+ Setup Your Business"
+                  : `+ Add Business (${businesses.length}/${userPlan.limits.maxBusinesses})`}
+              </span>
+            </Link>
+          )}
         </nav>
 
         <div className="mt-8 rounded-2xl border border-slate-800 bg-slate-900/70 p-4 lg:mt-auto">
@@ -445,94 +402,84 @@ export default async function DashboardPage() {
       </aside>
 
       {/* MAIN CANVAS */}
-      <div className="relative z-10 min-w-0 flex-1 px-5 py-8 sm:px-8 lg:px-10">
-        <div className="mx-auto max-w-7xl">
+      <div className="relative z-10 min-w-0 flex-1 px-5 py-7 sm:px-8 lg:px-10">
+        <div className="mx-auto max-w-6xl space-y-6">
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-blue-400">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
                 {userPlan.limits.displayName} Plan ·{" "}
-                {userPlan.limits.dailyEmailLimit} Emails/Day · Up to{" "}
-                {userPlan.limits.maxBusinesses} Business
+                {userPlan.limits.dailyEmailLimit} Emails/Day ·{" "}
+                {businesses.length}/{userPlan.limits.maxBusinesses} Business
                 {userPlan.limits.maxBusinesses === 1 ? "" : "es"}
               </p>
-              <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white sm:text-4xl">
-                Welcome back, {session.user.name?.split(" ")[0] || "there"}
+              <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+                Hi, {session.user.name?.split(" ")[0] || "there"}
               </h1>
-              <p className="mt-1.5 text-sm text-slate-400">
-                Autonomous Firecrawl project discovery, LinkedIn &amp; web
-                decision-maker lookup, Gemini intelligence, and 30-day daily
-                follow-up outreach.
-              </p>
             </div>
             <div className="flex flex-wrap items-center gap-2.5">
               <NotificationsPanel />
-              {primaryBusiness && canAddBusiness ? (
-                <Link
-                  href="/onboarding?mode=new"
-                  className="rounded-xl bg-gradient-to-r from-emerald-600 to-cyan-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-emerald-600/25 transition hover:brightness-110"
-                >
-                  + Add Business ({businesses.length}/
-                  {userPlan.limits.maxBusinesses})
-                </Link>
-              ) : primaryBusiness && userPlan.plan !== "ENTERPRISE" ? (
+              {primaryBusiness && userPlan.plan !== "ENTERPRISE" && (
                 <Link
                   href={`/businesses/${primaryBusiness.id}/billing`}
-                  className="rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-4 py-2.5 text-sm font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
+                  className="rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-4 py-2 text-xs font-semibold text-indigo-200 transition hover:bg-indigo-500/25"
                 >
-                  Upgrade Plan (50 or 100/day) →
+                  Upgrade Plan →
                 </Link>
-              ) : null}
-              <Link
-                href={
-                  primaryBusiness
-                    ? `/onboarding?businessId=${primaryBusiness.id}`
-                    : "/onboarding"
-                }
-                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
-              >
-                {primaryBusiness
-                  ? "Edit AI Blueprint"
-                  : "+ Setup Your Business"}
-              </Link>
+              )}
+              {!primaryBusiness && (
+                <Link
+                  href="/onboarding"
+                  className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-600/25"
+                >
+                  + Setup Your Business
+                </Link>
+              )}
             </div>
           </header>
 
-          {/* KPI STATS */}
+          {/* STEP 1: VERIFY OFFICIAL SENDER EMAIL & MOBILE */}
+          <SenderVerificationCard />
+
+          {/* STEP 2: SIMPLE 1-CLICK AUTOMATIC OUTREACH */}
+          {primaryBusiness && (
+            <AutopilotControlPanel
+              businessId={primaryBusiness.id}
+              businessName={primaryBusiness.name}
+              businesses={businesses.map((b) => ({ id: b.id, name: b.name }))}
+            />
+          )}
+
+          {/* SIMPLE 4-CARD SUMMARY */}
           <section
             aria-label="Workspace statistics"
-            className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-5"
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
           >
             {[
+              {
+                label: "Sent Today",
+                value: `${dailyQuota.dailyEmailsSent.used} / ${dailyQuota.dailyEmailsSent.limit}`,
+                hint: `${dailyQuota.dailyEmailsSent.remaining} left today`,
+                bar: "from-emerald-400 to-cyan-500",
+              },
+              {
+                label: "Total Emails Sent",
+                value: outreach.sent,
+                hint:
+                  outreach.drafts > 0
+                    ? `${outreach.drafts} draft${outreach.drafts === 1 ? "" : "s"} waiting`
+                    : "All emails sent live",
+                bar: "from-blue-500 to-indigo-500",
+              },
+              {
+                label: "Leads Found",
+                value: opportunities.length,
+                hint: `${pipelineCounts.QUALIFIED} qualified · ${highMatches} top fit`,
+                bar: "from-amber-400 to-orange-500",
+              },
               {
                 label: "Businesses",
                 value: `${businesses.length} / ${userPlan.limits.maxBusinesses}`,
                 hint: `${userPlan.limits.displayName} Plan`,
-                bar: "from-blue-500 to-indigo-500",
-              },
-              {
-                label: "Today's Emails",
-                value: `${dailyQuota.dailyEmailsSent.used} / ${dailyQuota.dailyEmailsSent.limit}`,
-                hint: `${dailyQuota.dailyEmailsSent.remaining} left today · ${outreach.sent} total sent`,
-                bar: "from-emerald-400 to-cyan-500",
-              },
-              {
-                label: "Opportunities",
-                value: opportunities.length,
-                hint: `${pipelineCounts.QUALIFIED} qualified leads`,
-                bar: "from-amber-400 to-orange-500",
-              },
-              {
-                label: "Avg. Relevance",
-                value: averageScore === null ? "—" : `${averageScore}%`,
-                hint: `${highMatches} scored 70%+`,
-                bar: "from-teal-400 to-emerald-500",
-              },
-              {
-                label: "Products",
-                value: products.length,
-                hint: `${outreach.drafts} drafts ready · ${
-                  new Set(products.flatMap((p) => p.customerSegments ?? [])).size
-                } segments`,
                 bar: "from-violet-500 to-fuchsia-500",
               },
             ].map((stat) => (
@@ -546,26 +493,15 @@ export default async function DashboardPage() {
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
                   {stat.label}
                 </p>
-                <p className="mt-3 text-3xl font-extrabold tracking-tight text-white">
+                <p className="mt-2.5 text-3xl font-extrabold tracking-tight text-white">
                   {stat.value}
                 </p>
-                <p className="mt-1.5 text-xs font-medium text-slate-400">
+                <p className="mt-1 text-xs font-medium text-slate-400">
                   {stat.hint}
                 </p>
               </div>
             ))}
           </section>
-
-          {/* LIVE HANDS-FREE AI AUTOPILOT COMMAND DECK */}
-          {primaryBusiness && (
-            <div className="mt-6">
-              <AutopilotControlPanel
-                businessId={primaryBusiness.id}
-                businessName={primaryBusiness.name}
-                businesses={businesses.map((b) => ({ id: b.id, name: b.name }))}
-              />
-            </div>
-          )}
 
           {/* PIPELINE FUNNEL */}
           {opportunities.length > 0 && (
