@@ -1,5 +1,6 @@
 "use client";
 
+import { AlertTriangle, CheckCircle2, Save, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 
@@ -79,18 +80,19 @@ export default function AccountSettingsClient({
   return (
     <div className="space-y-6">
       <section className="surface-card p-6">
-        <h2 className="text-sm font-semibold text-slate-900">
-          Edit Profile
-        </h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <h2 className="text-sm font-semibold text-[#F1F5F9]">Edit Profile</h2>
+        <p className="mt-1 text-xs text-[#A1AEC2]">
           Update the display name associated with your account ({email}).
         </p>
 
-        <form onSubmit={handleSaveProfile} className="mt-4 flex flex-wrap items-end gap-3">
+        <form
+          onSubmit={handleSaveProfile}
+          className="mt-4 flex flex-wrap items-end gap-3"
+        >
           <div className="min-w-[220px] flex-1">
             <label
               htmlFor="account-display-name"
-              className="block text-xs font-medium text-slate-700"
+              className="block text-xs font-medium text-[#A1AEC2]"
             >
               Display Name
             </label>
@@ -102,7 +104,7 @@ export default function AccountSettingsClient({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Your name"
-              className="field-input mt-1 w-full px-3.5 py-2 text-sm"
+              className="field-input mt-1.5 w-full px-3.5 py-2 text-sm"
             />
           </div>
           <button
@@ -110,28 +112,32 @@ export default function AccountSettingsClient({
             disabled={savingProfile || !name.trim()}
             className="btn-primary px-4 py-2 text-xs disabled:opacity-50"
           >
+            <Save className="h-3.5 w-3.5" />
             {savingProfile ? "Saving..." : "Save Profile"}
           </button>
         </form>
 
         {profileNotice && (
-          <p className="mt-3 text-xs font-medium text-emerald-700">
+          <p className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-[#34D399]">
+            <CheckCircle2 className="h-3.5 w-3.5" />
             {profileNotice}
           </p>
         )}
         {profileError && (
-          <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+          <p role="alert" className="mt-3 text-xs font-medium text-[#FB7185]">
             {profileError}
           </p>
         )}
       </section>
 
-      <section className="rounded-xl border border-red-200 bg-red-50/70 p-6">
-        <h2 className="text-base font-semibold text-red-900">
-          Delete Account &amp; Data
-        </h2>
-        <p className="mt-1 text-xs leading-6 text-red-800/80">
-          Permanently delete your account (<strong>{email}</strong>) and all
+      <section className="rounded-xl border border-[#FB7185]/30 bg-[#FB7185]/[0.06] p-6">
+        <div className="flex items-center gap-2 text-[#FDA4AF]">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-[#FB7185]" />
+          <h2 className="text-sm font-semibold">Delete Account &amp; Data</h2>
+        </div>
+        <p className="mt-1.5 text-xs leading-6 text-[#A1AEC2]">
+          Permanently delete your account (
+          <strong className="text-[#F1F5F9]">{email}</strong>) and all
           businesses, products, discovered opportunities, contacts, and email
           logs. Legally required opt-out suppression records may be retained.
         </p>
@@ -140,10 +146,10 @@ export default function AccountSettingsClient({
           <div>
             <label
               htmlFor="confirm-delete-input"
-              className="block text-xs font-semibold text-slate-700"
+              className="block text-xs font-medium text-[#A1AEC2]"
             >
               Type{" "}
-              <code className="rounded bg-white px-1.5 py-0.5 text-red-700">
+              <code className="rounded border border-[#FB7185]/30 bg-[#0D1220] px-1.5 py-0.5 text-[#FDA4AF]">
                 DELETE_MY_ACCOUNT
               </code>{" "}
               to confirm:
@@ -161,7 +167,7 @@ export default function AccountSettingsClient({
           {error && (
             <div
               role="alert"
-              className="rounded-lg border border-red-300 bg-white px-3.5 py-2 text-xs text-red-700"
+              className="rounded-lg border border-[#FB7185]/40 bg-[#0D1220] px-3.5 py-2 text-xs text-[#FDA4AF]"
             >
               {error}
             </div>
@@ -170,8 +176,9 @@ export default function AccountSettingsClient({
           <button
             type="submit"
             disabled={confirmText.trim() !== "DELETE_MY_ACCOUNT" || deleting}
-            className="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-45"
+            className="inline-flex items-center gap-2 rounded-lg border border-[#FB7185]/40 bg-[#FB7185]/15 px-4 py-2 text-xs font-semibold text-[#FDA4AF] transition-colors hover:bg-[#FB7185]/25 disabled:cursor-not-allowed disabled:opacity-45"
           >
+            <Trash2 className="h-3.5 w-3.5" />
             {deleting ? "Deleting Account..." : "Permanently Delete My Account"}
           </button>
         </form>

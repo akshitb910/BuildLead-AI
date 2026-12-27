@@ -1,20 +1,65 @@
 @import "tailwindcss";
 
+/* ==========================================================================
+   BuildLead AI — Unified Premium Midnight Dark Design System
+   Single source of truth for all public & workspace routes
+   ========================================================================== */
+
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
-  --surface: #ffffff;
-  --surface-muted: #f1f5f9;
-  --primary: #2563eb;
-  --primary-hover: #1d4ed8;
-  --border: #e2e8f0;
-  --muted: #64748b;
-  color-scheme: light;
+  /* Core Surfaces */
+  --bg-main: #080b14;
+  --bg-secondary: #0d1220;
+  --bg-sidebar: #0a0f1b;
+  --bg-card: #111827;
+  --bg-elevated: #151d2e;
+
+  /* Foreground Hierarchy */
+  --fg-primary: #f1f5f9;
+  --fg-secondary: #a1aec2;
+  --fg-muted: #718096;
+
+  /* Borders & Dividers */
+  --border-subtle: #1e293b;
+  --border-default: #263247;
+  --border-strong: #334155;
+
+  /* Brand & AI Accents (Restrained & Purposeful) */
+  --accent-blue: #5b8cff;
+  --accent-blue-hover: #4a7bf7;
+  --accent-electric: #38bdf8;
+  --accent-violet: #8b5cf6;
+  --accent-teal: #2dd4bf;
+
+  /* Semantic Status */
+  --status-success: #34d399;
+  --status-warning: #fbbf24;
+  --status-error: #fb7185;
+
+  /* Legacy aliases mapped to unified dark tokens */
+  --background: var(--bg-main);
+  --foreground: var(--fg-primary);
+  --surface: var(--bg-card);
+  --surface-muted: var(--bg-secondary);
+  --primary: var(--accent-blue);
+  --primary-hover: var(--accent-blue-hover);
+  --border: var(--border-default);
+  --muted: var(--fg-muted);
+
+  /* Radii & Motion */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 150ms;
+  --dur-normal: 200ms;
+  --dur-slow: 240ms;
+
+  color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-background: var(--bg-main);
+  --color-foreground: var(--fg-primary);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -26,14 +71,19 @@
 html {
   min-height: 100%;
   scroll-behavior: smooth;
-  background: var(--background);
+  background-color: var(--bg-main);
+  color: var(--fg-primary);
   overflow-x: clip;
 }
 
 body {
   min-height: 100%;
-  background: var(--background);
-  color: var(--foreground);
+  background-color: var(--bg-main);
+  background-image:
+    radial-gradient(ellipse 75% 42% at 50% -12%, rgba(91, 140, 255, 0.12), transparent 65%),
+    radial-gradient(ellipse 50% 34% at 88% 4%, rgba(139, 92, 246, 0.08), transparent 62%);
+  background-attachment: fixed;
+  color: var(--fg-primary);
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -46,34 +96,101 @@ a {
   -webkit-tap-highlight-color: transparent;
 }
 
-/* ==========================================================================
-   BuildLead AI — Clean Light B2B Enterprise SaaS Design System
-   ========================================================================== */
-
-.surface-card {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+::selection {
+  background: rgba(91, 140, 255, 0.32);
+  color: #f8fafc;
 }
 
-.btn-primary {
+/* ==========================================================================
+   Cards & Elevated Surfaces
+   ========================================================================== */
+
+.surface-card,
+.card-elevated {
+  background: var(--bg-card);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.03);
+  transition:
+    border-color var(--dur-normal) var(--ease-smooth),
+    background-color var(--dur-normal) var(--ease-smooth),
+    transform var(--dur-normal) var(--ease-smooth),
+    box-shadow var(--dur-normal) var(--ease-smooth);
+}
+
+.surface-interactive:hover {
+  background: var(--bg-elevated);
+  border-color: rgba(91, 140, 255, 0.38);
+  box-shadow:
+    0 8px 24px -8px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(91, 140, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.surface-elevated {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+  box-shadow:
+    0 10px 30px -10px rgba(0, 0, 0, 0.6),
+    inset 0 1px 0 rgba(255, 255, 255, 0.04);
+}
+
+/* Subtle AI-signature surface (blue-violet hairline + soft top sheen) */
+.ai-surface {
+  background:
+    linear-gradient(180deg, rgba(91, 140, 255, 0.06) 0%, rgba(139, 92, 246, 0.03) 45%, rgba(17, 24, 39, 0.96) 100%),
+    var(--bg-card);
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  border-radius: var(--radius-md);
+  box-shadow:
+    0 12px 32px -12px rgba(8, 11, 20, 0.75),
+    inset 0 1px 0 rgba(139, 92, 246, 0.14);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.btn-primary,
+.btn-primary-pro {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #2563eb;
+  gap: 0.5rem;
+  background: linear-gradient(180deg, #6493ff 0%, #4b7df5 100%);
   color: #ffffff;
+  border: 1px solid rgba(147, 197, 253, 0.24);
   border-radius: 10px;
   font-weight: 600;
-  transition: background-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 6px 18px -6px rgba(91, 140, 255, 0.45);
+  transition:
+    filter var(--dur-fast) var(--ease-smooth),
+    transform var(--dur-fast) var(--ease-smooth),
+    box-shadow var(--dur-fast) var(--ease-smooth);
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: #1d4ed8;
+.btn-primary:hover:not(:disabled),
+.btn-primary-pro:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow:
+    0 2px 4px rgba(0, 0, 0, 0.4),
+    0 10px 24px -6px rgba(91, 140, 255, 0.55);
 }
 
-.btn-primary:focus-visible {
-  outline: 2px solid #2563eb;
+.btn-primary:active:not(:disabled),
+.btn-primary-pro:active:not(:disabled) {
+  transform: translateY(0.5px);
+  filter: brightness(0.97);
+}
+
+.btn-primary:focus-visible,
+.btn-primary-pro:focus-visible {
+  outline: 2px solid var(--accent-electric);
   outline-offset: 2px;
 }
 
@@ -81,70 +198,120 @@ a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #ffffff;
-  color: #0f172a;
-  border: 1px solid #cbd5e1;
+  gap: 0.5rem;
+  background: var(--bg-elevated);
+  color: var(--fg-primary);
+  border: 1px solid var(--border-default);
   border-radius: 10px;
   font-weight: 600;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  transition:
+    background-color var(--dur-fast) var(--ease-smooth),
+    border-color var(--dur-fast) var(--ease-smooth),
+    color var(--dur-fast) var(--ease-smooth);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #94a3b8;
+  background: #1b253a;
+  border-color: #3b4c6b;
 }
 
-.field-input {
-  background: #ffffff;
-  border: 1px solid #cbd5e1;
-  color: #0f172a;
-  border-radius: 10px;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.field-input::placeholder {
-  color: #94a3b8;
-}
-
-.field-input:focus {
-  outline: none;
-  border-color: #2563eb;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+.btn-secondary:focus-visible {
+  outline: 2px solid var(--accent-blue);
+  outline-offset: 2px;
 }
 
 /* ==========================================================================
-   Legacy Dark Surface Helpers (preserved for existing dark inner workspace tabs)
+   Form Inputs & Controls
    ========================================================================== */
 
-.card-elevated {
-  background: #0f172a;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  box-shadow: 0 1px 3px rgba(2, 6, 23, 0.35);
-}
-
-.btn-primary-pro {
-  background: #2563eb;
-  color: #ffffff;
-  transition: background-color 0.15s ease;
-}
-
-.btn-primary-pro:hover:not(:disabled) {
-  background: #1d4ed8;
-}
-
+.field-input,
 .input-dark {
-  background: #0b1220;
-  border: 1px solid rgba(148, 163, 184, 0.24);
-  color: #f8fafc;
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-default);
+  color: var(--fg-primary);
+  border-radius: 10px;
+  transition:
+    border-color var(--dur-fast) var(--ease-smooth),
+    box-shadow var(--dur-fast) var(--ease-smooth),
+    background-color var(--dur-fast) var(--ease-smooth);
 }
 
+.field-input::placeholder,
 .input-dark::placeholder {
-  color: #64748b;
+  color: var(--fg-muted);
 }
 
+.field-input:hover:not(:disabled),
+.input-dark:hover:not(:disabled) {
+  border-color: #364663;
+}
+
+.field-input:focus,
 .input-dark:focus {
   outline: none;
-  border-color: #38bdf8;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16);
+  background: #0f1628;
+  border-color: var(--accent-blue);
+  box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.2);
+}
+
+select.field-input option,
+select.input-dark option {
+  background: var(--bg-card);
+  color: var(--fg-primary);
+}
+
+/* ==========================================================================
+   Motion & Skeletons (prefers-reduced-motion safe)
+   ========================================================================== */
+
+@keyframes pageFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-page-in {
+  animation: pageFadeUp var(--dur-normal) var(--ease-smooth) both;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.5) 25%,
+    rgba(51, 65, 85, 0.6) 50%,
+    rgba(30, 41, 59, 0.5) 75%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-page-in,
+  .skeleton-shimmer {
+    animation: none !important;
+  }
+  .surface-card,
+  .surface-interactive:hover,
+  .btn-primary,
+  .btn-secondary {
+    transition: none !important;
+    transform: none !important;
+  }
 }

@@ -1,6 +1,7 @@
 import { auth, signOut } from "@/auth";
 import DiscoverProjectsButton from "@/components/dashboard/DiscoverProjectsButton";
 import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
+import BrandMark from "@/components/ui/BrandMark";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
 import { pool } from "@/src/lib/db/pool";
 import { ensureBackgroundWorkerSchema } from "@/src/lib/jobs/schema";
@@ -8,6 +9,20 @@ import {
   getUserDailyEmailQuota,
   getUserEffectivePlan,
 } from "@/src/lib/quotas/usage";
+import {
+  ArrowRight,
+  ExternalLink,
+  LayoutDashboard,
+  LogOut,
+  Mail,
+  Package,
+  Plus,
+  Radar,
+  Settings,
+  Sparkles,
+  Users,
+  Zap,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -187,46 +202,78 @@ export default async function DashboardPage() {
   ).length;
   const workerAlive = Boolean(latestWorker?.isAlive);
 
-  const automationStatus: { label: string; tone: string } = !schedule?.enabled
-    ? { label: "Paused", tone: "bg-slate-100 text-slate-700 border-slate-200" }
-    : schedule.lastError
-      ? { label: "Degraded", tone: "bg-amber-50 text-amber-800 border-amber-200" }
-      : workerAlive
-        ? { label: "Running", tone: "bg-emerald-50 text-emerald-800 border-emerald-200" }
-        : { label: "Waiting", tone: "bg-blue-50 text-blue-700 border-blue-200" };
+  const automationStatus: { label: string; dot: string; tone: string } =
+    !schedule?.enabled
+      ? {
+          label: "Paused",
+          dot: "bg-[#718096]",
+          tone: "border-[#263247] bg-[#0D1220] text-[#A1AEC2]",
+        }
+      : schedule.lastError
+        ? {
+            label: "Degraded",
+            dot: "bg-[#FBBF24]",
+            tone: "border-[#FBBF24]/35 bg-[#FBBF24]/10 text-[#FDE68A]",
+          }
+        : workerAlive
+          ? {
+              label: "Running",
+              dot: "bg-[#34D399]",
+              tone: "border-[#34D399]/35 bg-[#34D399]/10 text-[#6EE7B7]",
+            }
+          : {
+              label: "Waiting",
+              dot: "bg-[#5B8CFF]",
+              tone: "border-[#5B8CFF]/35 bg-[#5B8CFF]/10 text-[#93C5FD]",
+            };
 
   const navItems = primaryBusiness
     ? [
-        { label: "Overview", href: "/dashboard", active: true },
+        {
+          label: "Overview",
+          href: "/dashboard",
+          active: true,
+          Icon: LayoutDashboard,
+        },
         {
           label: "Opportunities",
           href: `/businesses/${primaryBusiness.id}/opportunities`,
           badge: opportunities.length,
+          Icon: Radar,
         },
         {
           label: "Contacts",
           href: `/businesses/${primaryBusiness.id}/contacts`,
           badge: counts.totalContacts,
+          Icon: Users,
         },
         {
           label: "Products",
           href: `/businesses/${primaryBusiness.id}/products`,
           badge: productCount,
+          Icon: Package,
         },
         {
           label: "Outreach",
           href: `/businesses/${primaryBusiness.id}/emails`,
           badge: counts.drafts > 0 ? counts.drafts : undefined,
+          Icon: Mail,
         },
         {
           label: "Automation",
           href: `/businesses/${primaryBusiness.id}/automation`,
+          Icon: Zap,
         },
-        { label: "Settings", href: "/settings" },
+        { label: "Settings", href: "/settings", Icon: Settings },
       ]
     : [
-        { label: "Overview", href: "/dashboard", active: true },
-        { label: "Settings", href: "/settings" },
+        {
+          label: "Overview",
+          href: "/dashboard",
+          active: true,
+          Icon: LayoutDashboard,
+        },
+        { label: "Settings", href: "/settings", Icon: Settings },
       ];
 
   const attentionItems: Array<{ label: string; href: string; cta: string }> = [];
@@ -261,71 +308,63 @@ export default async function DashboardPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
-      {/* COMPACT 7-SECTION SIDEBAR */}
-      <aside className="flex flex-col border-b border-slate-200 bg-white px-4 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-60 lg:shrink-0 lg:border-b-0 lg:border-r">
-        <Link href="/dashboard" className="flex items-center gap-2.5 px-2">
-          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              className="h-4 w-4"
-              stroke="currentColor"
-              strokeWidth="2.2"
-              aria-hidden="true"
-            >
-              <path
-                d="M3 21V9l9-6 9 6v12h-6v-7h-6v7H3Z"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </span>
-          <span className="text-base font-bold tracking-tight text-slate-900">
-            BuildLead <span className="text-blue-600">AI</span>
-          </span>
-        </Link>
+    <div className="min-h-screen bg-[#080B14] text-[#F1F5F9] lg:flex">
+      {/* STICKY 7-SECTION DARK SIDEBAR */}
+      <aside className="flex flex-col border-b border-[#263247]/80 bg-[#0A0F1B] px-4 py-5 lg:sticky lg:top-0 lg:h-screen lg:w-64 lg:shrink-0 lg:border-b-0 lg:border-r">
+        <div className="px-2">
+          <BrandMark href="/dashboard" />
+        </div>
 
         <nav
           aria-label="Main navigation"
           className="mt-6 flex flex-wrap gap-1 lg:flex-col"
         >
-          {navItems.map((item) => (
-            <Link
-              key={item.label}
-              href={item.href}
-              aria-current={item.active ? "page" : undefined}
-              className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition ${
-                item.active
-                  ? "bg-blue-50 font-semibold text-blue-700"
-                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-              }`}
-            >
-              <span>{item.label}</span>
-              {item.badge !== undefined && item.badge > 0 && (
-                <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
-                  {item.badge}
+          {navItems.map((item) => {
+            const Icon = item.Icon;
+            return (
+              <Link
+                key={item.label}
+                href={item.href}
+                aria-current={item.active ? "page" : undefined}
+                className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors duration-150 ${
+                  item.active
+                    ? "bg-[#5B8CFF]/15 text-[#93C5FD] ring-1 ring-inset ring-[#5B8CFF]/30"
+                    : "text-[#A1AEC2] hover:bg-[#151D2E] hover:text-[#F1F5F9]"
+                }`}
+              >
+                <span className="flex items-center gap-2.5">
+                  <Icon className="h-4 w-4 shrink-0" strokeWidth={1.85} />
+                  <span>{item.label}</span>
                 </span>
-              )}
-            </Link>
-          ))}
+                {item.badge !== undefined && item.badge > 0 && (
+                  <span className="rounded-full border border-[#263247] bg-[#0D1220] px-2 py-0.5 text-[11px] font-medium text-[#A1AEC2]">
+                    {item.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
         </nav>
 
-        <div className="mt-4 border-t border-slate-200 pt-4 space-y-1">
+        <div className="mt-5 space-y-1.5 border-t border-[#263247]/80 pt-4">
           <Link
             href={
               primaryBusiness
                 ? `/assistant?businessId=${primaryBusiness.id}`
                 : "/assistant"
             }
-            className="flex items-center justify-between rounded-lg px-3 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-50"
+            className="flex items-center justify-between rounded-lg border border-[#8B5CF6]/30 bg-[#8B5CF6]/10 px-3 py-2 text-xs font-medium text-[#C4B5FD] transition-colors hover:bg-[#8B5CF6]/15"
           >
-            <span>Personal AI Assistant</span>
-            <span>→</span>
+            <span className="flex items-center gap-2">
+              <Sparkles className="h-3.5 w-3.5 text-[#8B5CF6]" />
+              <span>Personal AI Assistant</span>
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </Link>
           {primaryBusiness && (
             <Link
               href={`/businesses/${primaryBusiness.id}/billing`}
-              className="block rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-900"
+              className="block rounded-lg px-3 py-1.5 text-xs font-medium text-[#718096] transition-colors hover:bg-[#151D2E] hover:text-[#F1F5F9]"
             >
               Plan: {userPlan.limits.displayName}
             </Link>
@@ -333,19 +372,22 @@ export default async function DashboardPage() {
           {canAddBusiness && (
             <Link
               href={primaryBusiness ? "/onboarding?mode=new" : "/onboarding"}
-              className="block rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-[#A1AEC2] transition-colors hover:bg-[#151D2E] hover:text-[#F1F5F9]"
             >
-              + Add Business ({businesses.length}/{userPlan.limits.maxBusinesses})
+              <Plus className="h-3.5 w-3.5 text-[#5B8CFF]" />
+              <span>
+                Add Business ({businesses.length}/{userPlan.limits.maxBusinesses})
+              </span>
             </Link>
           )}
         </div>
 
-        <div className="mt-6 border-t border-slate-200 pt-4 lg:mt-auto">
+        <div className="mt-6 border-t border-[#263247]/80 pt-4 lg:mt-auto">
           <div className="px-2">
-            <p className="truncate text-xs font-semibold text-slate-900">
+            <p className="truncate text-xs font-semibold text-[#F1F5F9]">
               {session.user.name || "Account"}
             </p>
-            <p className="truncate text-[11px] text-slate-500">
+            <p className="truncate text-[11px] text-[#718096]">
               {session.user.email}
             </p>
           </div>
@@ -359,32 +401,36 @@ export default async function DashboardPage() {
               type="submit"
               className="btn-secondary mt-3 w-full py-1.5 text-xs"
             >
+              <LogOut className="h-3.5 w-3.5" />
               Sign out
             </button>
           </form>
         </div>
       </aside>
 
-      {/* MAIN OVERVIEW WORKSPACE */}
-      <main className="min-w-0 flex-1 px-5 py-7 pb-24 sm:px-8 lg:pb-10">
+      {/* MAIN INTELLIGENCE COMMAND CENTER */}
+      <main className="animate-page-in min-w-0 flex-1 px-5 py-7 pb-24 sm:px-8 lg:pb-10">
         <div className="mx-auto max-w-5xl space-y-6">
           {/* TOP BAR */}
           <header className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <h1 className="text-2xl font-semibold tracking-tight text-[#F1F5F9]">
                   {primaryBusiness ? primaryBusiness.name : "Workspace Overview"}
                 </h1>
                 {primaryBusiness && (
                   <Link
                     href={`/businesses/${primaryBusiness.id}/automation`}
-                    className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${automationStatus.tone}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium transition-opacity hover:opacity-90 ${automationStatus.tone}`}
                   >
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${automationStatus.dot}`}
+                    />
                     Automation: {automationStatus.label}
                   </Link>
                 )}
               </div>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-xs text-[#A1AEC2]">
                 {primaryBusiness
                   ? `${primaryBusiness.industry} · ${primaryBusiness.location} · ${userPlan.limits.displayName} Plan (${dailyQuota.dailyEmailsSent.used}/${dailyQuota.dailyEmailsSent.limit} emails today)`
                   : `Welcome, ${session.user.name?.split(" ")[0] || "there"} — set up your business to begin discovering projects.`}
@@ -403,7 +449,7 @@ export default async function DashboardPage() {
             </div>
           </header>
 
-          {/* 4 CORE SUMMARY METRICS */}
+          {/* 4 NEUTRAL DARK METRIC CARDS WITH SUBTLE ACCENT DETAILS */}
           <section
             aria-label="Key metrics"
             className="grid grid-cols-2 gap-4 lg:grid-cols-4"
@@ -413,46 +459,65 @@ export default async function DashboardPage() {
                 label: "Opportunities",
                 value: opportunities.length,
                 sub: "Source-backed projects",
+                Icon: Radar,
+                accent: "text-[#5B8CFF]",
               },
               {
                 label: "High Matches",
                 value: highMatches,
                 sub: "Score 65+ product fit",
+                Icon: Sparkles,
+                accent: "text-[#8B5CF6]",
               },
               {
                 label: "Contacts Discovered",
                 value: counts.totalContacts,
                 sub: "Public stakeholders",
+                Icon: Users,
+                accent: "text-[#2DD4BF]",
               },
               {
                 label: "Drafts Awaiting Review",
                 value: counts.drafts,
                 sub: `${counts.sent} sent total`,
+                Icon: Mail,
+                accent: "text-[#38BDF8]",
               },
-            ].map((stat) => (
-              <div key={stat.label} className="surface-card p-5">
-                <p className="text-xs font-medium text-slate-500">{stat.label}</p>
-                <p className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
-                  {stat.value}
-                </p>
-                <p className="mt-1 text-xs text-slate-500">{stat.sub}</p>
-              </div>
-            ))}
+            ].map((stat) => {
+              const Icon = stat.Icon;
+              return (
+                <div
+                  key={stat.label}
+                  className="surface-card surface-interactive p-5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-medium text-[#A1AEC2]">
+                      {stat.label}
+                    </p>
+                    <Icon className={`h-4 w-4 ${stat.accent}`} strokeWidth={1.85} />
+                  </div>
+                  <p className="mt-2.5 text-3xl font-semibold tracking-tight text-[#F1F5F9]">
+                    {stat.value}
+                  </p>
+                  <p className="mt-1 text-xs text-[#718096]">{stat.sub}</p>
+                </div>
+              );
+            })}
           </section>
 
           {/* TASKS REQUIRING ATTENTION */}
           {attentionItems.length > 0 && (
             <section className="surface-card p-5">
-              <h2 className="text-sm font-semibold text-slate-900">
+              <h2 className="text-sm font-semibold text-[#F1F5F9]">
                 Needs Your Attention
               </h2>
-              <div className="mt-3 divide-y divide-slate-200">
+              <div className="mt-3 divide-y divide-[#263247]/80">
                 {attentionItems.map((task) => (
                   <div
                     key={task.label}
                     className="flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
                   >
-                    <p className="text-sm text-slate-600">{task.label}</p>
+                    <p className="text-sm text-[#A1AEC2]">{task.label}</p>
                     <Link
                       href={task.href}
                       className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
@@ -467,31 +532,32 @@ export default async function DashboardPage() {
 
           {/* LATEST RELEVANT OPPORTUNITIES */}
           <section className="surface-card overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#263247] px-5 py-4">
               <div>
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#F1F5F9]">
                   Latest Relevant Opportunities
                 </h2>
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-[#A1AEC2]">
                   Ranked by product-to-project relevance score with preserved source URLs.
                 </p>
               </div>
               {primaryBusiness && (
                 <Link
                   href={`/businesses/${primaryBusiness.id}/opportunities`}
-                  className="text-xs font-semibold text-blue-600 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-[#5B8CFF] transition-colors hover:text-[#93C5FD]"
                 >
-                  View all →
+                  <span>View all</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
               )}
             </div>
 
             {opportunities.length === 0 ? (
               <div className="p-8 text-center">
-                <p className="text-sm font-medium text-slate-900">
+                <p className="text-sm font-medium text-[#F1F5F9]">
                   No opportunities discovered yet
                 </p>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-[#A1AEC2]">
                   Add your products and click Discover Projects (or enable
                   Automation) to surface matching B2B projects.
                 </p>
@@ -500,7 +566,7 @@ export default async function DashboardPage() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-left text-sm">
                   <thead>
-                    <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
+                    <tr className="border-b border-[#263247] bg-[#0D1220] text-xs font-medium text-[#718096]">
                       <th className="px-5 py-3">Project</th>
                       <th className="px-5 py-3">Location</th>
                       <th className="px-5 py-3">Stage</th>
@@ -508,25 +574,28 @@ export default async function DashboardPage() {
                       <th className="px-5 py-3 text-right">Source</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200">
+                  <tbody className="divide-y divide-[#263247]/70">
                     {opportunities.slice(0, 8).map((opp) => (
-                      <tr key={opp.id} className="hover:bg-slate-50">
+                      <tr
+                        key={opp.id}
+                        className="transition-colors hover:bg-[#151D2E]"
+                      >
                         <td className="px-5 py-3">
                           <Link
                             href={`/businesses/${opp.businessId}/opportunities/${opp.id}`}
-                            className="font-medium text-slate-900 hover:text-blue-600"
+                            className="font-medium text-[#F1F5F9] transition-colors hover:text-[#5B8CFF]"
                           >
                             {opp.projectName}
                           </Link>
                         </td>
-                        <td className="px-5 py-3 text-xs text-slate-600">
+                        <td className="px-5 py-3 text-xs text-[#A1AEC2]">
                           {opp.projectLocation || "—"}
                         </td>
-                        <td className="px-5 py-3 text-xs text-slate-600">
+                        <td className="px-5 py-3 text-xs text-[#A1AEC2]">
                           {opp.projectStage || opp.status}
                         </td>
                         <td className="px-5 py-3">
-                          <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                          <span className="rounded-md border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2 py-0.5 text-xs font-semibold text-[#2DD4BF]">
                             {opp.relevanceScore != null
                               ? `${opp.relevanceScore}/100`
                               : "Pending"}
@@ -538,12 +607,13 @@ export default async function DashboardPage() {
                               href={opp.sourceUrl}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="font-medium text-blue-600 hover:underline"
+                              className="inline-flex items-center gap-1 font-medium text-[#38BDF8] hover:underline"
                             >
-                              Source ↗
+                              <span>Source</span>
+                              <ExternalLink className="h-3 w-3" />
                             </a>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-[#718096]">—</span>
                           )}
                         </td>
                       </tr>
@@ -558,41 +628,42 @@ export default async function DashboardPage() {
           <div className="grid gap-6 lg:grid-cols-2">
             <section className="surface-card p-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#F1F5F9]">
                   Recent Public Contacts
                 </h2>
                 {primaryBusiness && (
                   <Link
                     href={`/businesses/${primaryBusiness.id}/contacts`}
-                    className="text-xs font-semibold text-blue-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#5B8CFF] transition-colors hover:text-[#93C5FD]"
                   >
-                    Open Contacts →
+                    <span>Open Contacts</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 )}
               </div>
 
               {contacts.length === 0 ? (
-                <p className="mt-4 text-xs text-slate-500">
+                <p className="mt-4 text-xs text-[#A1AEC2]">
                   No public contacts researched yet. Qualified opportunities
                   automatically queue public stakeholder research.
                 </p>
               ) : (
-                <ul className="mt-3 divide-y divide-slate-200 text-xs">
+                <ul className="mt-3 divide-y divide-[#263247]/80 text-xs">
                   {contacts.map((c) => (
                     <li
                       key={c.id}
                       className="flex items-center justify-between gap-3 py-2.5"
                     >
                       <div className="min-w-0">
-                        <p className="truncate font-semibold text-slate-900">
+                        <p className="truncate font-semibold text-[#F1F5F9]">
                           {c.fullName}
                         </p>
-                        <p className="truncate text-slate-500">
+                        <p className="truncate text-[#A1AEC2]">
                           {[c.role, c.organizationName].filter(Boolean).join(" · ") ||
                             "Public stakeholder"}
                         </p>
                       </div>
-                      <span className="shrink-0 truncate font-mono text-[11px] text-slate-600">
+                      <span className="shrink-0 truncate font-mono text-[11px] text-[#A1AEC2]">
                         {c.email || "No email yet"}
                       </span>
                     </li>
@@ -603,45 +674,46 @@ export default async function DashboardPage() {
 
             <section className="surface-card p-5">
               <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="text-sm font-semibold text-[#F1F5F9]">
                   Automation Status
                 </h2>
                 {primaryBusiness && (
                   <Link
                     href={`/businesses/${primaryBusiness.id}/automation`}
-                    className="text-xs font-semibold text-blue-600 hover:underline"
+                    className="inline-flex items-center gap-1 text-xs font-medium text-[#5B8CFF] transition-colors hover:text-[#93C5FD]"
                   >
-                    Manage Automation →
+                    <span>Manage Automation</span>
+                    <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 )}
               </div>
 
               <dl className="mt-4 space-y-2.5 text-xs">
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Status</dt>
-                  <dd className="font-semibold text-slate-900">
+                  <dt className="text-[#718096]">Status</dt>
+                  <dd className="font-semibold text-[#F1F5F9]">
                     {automationStatus.label}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Search Interval</dt>
-                  <dd className="font-medium text-slate-900">
+                  <dt className="text-[#718096]">Search Interval</dt>
+                  <dd className="font-medium text-[#F1F5F9]">
                     {schedule?.enabled
                       ? `Every ${schedule.intervalMinutes || 30} minutes`
                       : "Paused"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Last Successful Discovery</dt>
-                  <dd className="font-medium text-slate-900">
+                  <dt className="text-[#718096]">Last Successful Discovery</dt>
+                  <dd className="font-medium text-[#F1F5F9]">
                     {schedule?.lastSuccessAt
                       ? new Date(schedule.lastSuccessAt).toLocaleString()
                       : "No completed run yet"}
                   </dd>
                 </div>
                 <div className="flex justify-between gap-4">
-                  <dt className="text-slate-500">Worker Heartbeat</dt>
-                  <dd className="font-medium text-slate-900">
+                  <dt className="text-[#718096]">Worker Heartbeat</dt>
+                  <dd className="font-medium text-[#F1F5F9]">
                     {latestWorker?.lastHeartbeatAt
                       ? new Date(latestWorker.lastHeartbeatAt).toLocaleTimeString([], {
                           hour: "2-digit",

@@ -1,142 +1,126 @@
 "use client";
 
+import { CheckCircle2, Download, Globe } from "lucide-react";
 import { useEffect, useState } from "react";
-import type { DeferredInstallPromptEvent } from "@/components/mobile/PwaRegistrar";
 
-export default function DownloadAppActions({
-  apkAvailable,
-  apkUrl,
-  apkFileName,
-  apkSizeLabel,
-  versionName,
-}: {
-  apkAvailable: boolean;
-  apkUrl: string;
-  apkFileName: string;
-  apkSizeLabel: string | null;
-  versionName: string;
-}) {
-  const [installPrompt, setInstallPrompt] =
-    useState<DeferredInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [installing, setInstalling] = useState(false);
-  const [manualNotice, setManualNotice] = useState("");
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
+
+export default function DownloadAppActions() {
+  const [deferredPrompt, setDeferredPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [manualOpen, setManualOpen] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+        true;
+    if (standalone) {
+      queueMicrotask(() => setIsInstalled(true));
+      return;
+    }
 
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        Boolean((window.navigator as { standalone?: boolean }).standalone);
-      if (isStandalone) {
-        setInstalled(true);
-      }
-      if (window.__buildleadInstallPrompt) {
-        setInstallPrompt(window.__buildleadInstallPrompt);
-      }
-    });
-
-    const onReady = () => {
-      if (window.__buildleadInstallPrompt) {
-        setInstallPrompt(window.__buildleadInstallPrompt);
-      }
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
     const onInstalled = () => {
-      setInstalled(true);
-      setInstallPrompt(null);
-      setManualNotice("BuildLead AI has been installed on your device.");
+      setIsInstalled(true);
+      setDeferredPrompt(null);
     };
 
-    window.addEventListener("buildlead:install-ready", onReady);
-    window.addEventListener("buildlead:installed", onInstalled);
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
     return () => {
-      active = false;
-      window.removeEventListener("buildlead:install-ready", onReady);
-      window.removeEventListener("buildlead:installed", onInstalled);
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
   async function handlePwaInstall() {
-    if (installPrompt) {
-      setInstalling(true);
-      setManualNotice("");
-      try {
-        await installPrompt.prompt();
-        const choice = await installPrompt.userChoice;
-        if (choice.outcome === "accepted") {
-          setManualNotice(
-            "Install prompt accepted — your browser is adding BuildLead AI to your home screen."
-          );
-        } else {
-          setManualNotice(
-            "Installation was dismissed. You can install anytime from Chrome's ⋮ menu → Install app."
-          );
-        }
-        setInstallPrompt(null);
-      } finally {
-        setInstalling(false);
-      }
-      return;
+    if (deferredPrompt) {
+      await deferredPrompt.prompt();
+      const res = await deferredPrompt.userChoice;
+      if (res.outcome === "accepted") setIsInstalled(true);
+      setDeferredPrompt(null);
+    } else {
+      setManualOpen((v) => !v);
     }
-
-    setManualNotice(
-      "Direct install prompt is not active in this browser session. In Android Chrome tap ⋮ → Install app. On iPhone Safari tap Share → Add to Home Screen."
-    );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        {!installed ? (
-          <button
-            type="button"
-            disabled={installing}
-            onClick={handlePwaInstall}
-            className="btn-primary min-h-[44px] px-5 py-2.5 text-sm disabled:opacity-50"
-          >
-            {installing
-              ? "Opening Install Prompt..."
-              : installPrompt
-                ? "Install BuildLead AI (1-Tap)"
-                : "Install via Chrome (PWA)"}
-          </button>
-        ) : (
-          <span className="inline-flex min-h-[44px] items-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800">
-            ✓ Installed on This Device
+    <div className="grid gap-5 sm:grid-cols-2">
+      <div className="ai-surface flex flex-col justify-between p-6">
+        <div>
+          <span className="inline-flex rounded-full border border-[#5B8CFF]/40 bg-[#5B8CFF]/15 px-2.5 py-0.5 text-[11px] font-medium text-[#93C5FD]">
+            Recommended · Instant Updates
           </span>
-        )}
+          <h2 className="mt-3 text-lg font-semibold text-[#F1F5F9]">
+            Install Web App (PWA)
+          </h2>
+          <p className="mt-1.5 text-xs leading-5 text-[#A1AEC2]">
+            Installs directly from Google Chrome on Android with standalone
+            full-screen mode, dark status bar, and automatic updates.
+          </p>
+        </div>
 
-        {apkAvailable ? (
-          <a
-            href={apkUrl}
-            download={apkFileName}
-            className="btn-secondary min-h-[44px] gap-2 px-5 py-2.5 text-sm"
-          >
-            <span>Download Android APK (v{versionName})</span>
-            {apkSizeLabel && (
-              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
-                {apkSizeLabel}
-              </span>
-            )}
-          </a>
-        ) : (
-          <span className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs font-medium text-slate-600">
-            Android APK is being prepared — use Chrome Install above
-          </span>
-        )}
+        <div className="mt-5">
+          {isInstalled ? (
+            <div className="inline-flex items-center gap-2 rounded-lg border border-[#34D399]/30 bg-[#34D399]/10 px-3.5 py-2 text-xs font-medium text-[#6EE7B7]">
+              <CheckCircle2 className="h-4 w-4" />
+              Already installed on this device
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={handlePwaInstall}
+              className="btn-primary w-full py-2.5 text-sm"
+            >
+              <Globe className="h-4 w-4" />
+              Install BuildLead AI
+            </button>
+          )}
+
+          {manualOpen && !isInstalled && (
+            <p className="mt-3 rounded-lg border border-[#263247] bg-[#0D1220] p-3 text-[11px] leading-5 text-[#A1AEC2]">
+              Tap your browser menu (⋮) and select{" "}
+              <strong className="text-[#F1F5F9]">Install app</strong> or{" "}
+              <strong className="text-[#F1F5F9]">Add to Home screen</strong>.
+            </p>
+          )}
+        </div>
       </div>
 
-      {manualNotice && (
-        <div
-          role="status"
-          className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs leading-5 text-blue-900"
-        >
-          {manualNotice}
+      <div className="surface-card flex flex-col justify-between p-6">
+        <div>
+          <span className="inline-flex rounded-full border border-[#263247] bg-[#0D1220] px-2.5 py-0.5 text-[11px] font-medium text-[#A1AEC2]">
+            Signed Release APK · v1.0.0
+          </span>
+          <h2 className="mt-3 text-lg font-semibold text-[#F1F5F9]">
+            Download Android APK
+          </h2>
+          <p className="mt-1.5 text-xs leading-5 text-[#A1AEC2]">
+            Direct signed Android package verified via Digital Asset Links for
+            https://buildlead.akshitb.com. Allow installs from your browser when
+            prompted.
+          </p>
         </div>
-      )}
+
+        <div className="mt-5">
+          <a
+            href="/downloads/buildlead-ai-v1.0.0.apk"
+            download="buildlead-ai-v1.0.0.apk"
+            className="btn-secondary w-full py-2.5 text-sm"
+          >
+            <Download className="h-4 w-4 text-[#5B8CFF]" />
+            Download APK (33 KB)
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

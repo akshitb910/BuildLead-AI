@@ -1,5 +1,7 @@
 "use client";
 
+import BrandMark from "@/components/ui/BrandMark";
+import { ChevronDown, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -62,8 +64,8 @@ export default function BusinessHeader({
     }
     if (!nextId || nextId === String(businessId)) return;
     const suffix = pathname.startsWith(base)
-      ? pathname.slice(base.length) || "/contacts"
-      : "/contacts";
+      ? pathname.slice(base.length) || "/opportunities"
+      : "/opportunities";
     router.push(`/businesses/${nextId}${suffix}`);
   }
 
@@ -98,11 +100,15 @@ export default function BusinessHeader({
       href: `${base}/automation`,
       match: (p: string) => p.startsWith(`${base}/automation`),
     },
+    {
+      label: "Settings",
+      href: "/settings",
+      match: (p: string) => p === "/settings",
+    },
   ];
 
   const moreLinks = [
-    { label: "Settings", href: "/settings" },
-    { label: "Personal AI", href: `/assistant?businessId=${businessId}` },
+    { label: "Personal AI Assistant", href: `/assistant?businessId=${businessId}` },
     { label: "Business Setup", href: `/onboarding?businessId=${businessId}` },
     { label: "Client ICP", href: `${base}/targets` },
     { label: "Campaigns", href: `${base}/campaigns` },
@@ -111,42 +117,24 @@ export default function BusinessHeader({
   ];
 
   const moreActive = moreLinks.some(
-    (l) => !l.href.startsWith("/onboarding") && pathname.startsWith(l.href)
+    (l) => !l.href.startsWith("/onboarding") && pathname.startsWith(l.href.split("?")[0])
   );
 
   return (
-    <div className="border-b border-white/[0.08] bg-[#060b16]/65 backdrop-blur-xl">
-      <div className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#050811]/75 backdrop-blur-xl">
+    <div className="border-b border-[#263247]/80 bg-[#0A0F1B]/90 backdrop-blur-md">
+      <div className="sticky top-0 z-30 border-b border-[#263247]/70 bg-[#0A0F1B]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
           <div className="flex flex-wrap items-center gap-2.5">
-            <Link href="/dashboard" className="group flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-md shadow-blue-500/25 transition duration-200 group-hover:scale-105">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  className="h-4 w-4"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                >
-                  <path
-                    d="M3 21V9l9-6 9 6v12h-6v-7h-6v7H3Z"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </span>
-              <span className="text-base font-bold tracking-tight text-white">
-                BuildLead <span className="text-sky-400">AI</span>
-              </span>
-            </Link>
+            <BrandMark href="/dashboard" />
 
             {businesses.length > 0 && (
               <div className="flex items-center gap-2">
-                <span className="text-slate-600">/</span>
+                <span className="text-[#263247]">/</span>
                 <select
                   aria-label="Switch active business"
                   value={String(businessId)}
                   onChange={(e) => handleBusinessSwitch(e.target.value)}
-                  className="max-w-[180px] truncate rounded-xl border border-white/[0.12] bg-slate-900/80 px-2.5 py-1.5 text-xs font-semibold text-slate-100 outline-none focus:border-sky-400"
+                  className="field-input max-w-[180px] truncate px-2.5 py-1.5 text-xs font-medium"
                 >
                   {businesses.map((biz) => (
                     <option key={biz.id} value={String(biz.id)}>
@@ -162,8 +150,8 @@ export default function BusinessHeader({
           </div>
 
           <nav
-            aria-label="Business navigation"
-            className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1"
+            aria-label="Workspace navigation"
+            className="flex flex-wrap items-center gap-1 rounded-xl border border-[#263247] bg-[#0D1220] p-1"
           >
             {primaryTabs.map((tab) => {
               const active = tab.match(pathname);
@@ -171,10 +159,10 @@ export default function BusinessHeader({
                 <Link
                   key={tab.href}
                   href={tab.href}
-                  className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors duration-150 ${
                     active
-                      ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
-                      : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
+                      ? "bg-[#5B8CFF]/15 text-[#93C5FD] ring-1 ring-inset ring-[#5B8CFF]/30"
+                      : "text-[#A1AEC2] hover:bg-[#151D2E] hover:text-[#F1F5F9]"
                   }`}
                 >
                   {tab.label}
@@ -186,25 +174,27 @@ export default function BusinessHeader({
               <button
                 type="button"
                 onClick={() => setMoreOpen((prev) => !prev)}
-                className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition sm:text-sm ${
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors duration-150 ${
                   moreActive
-                    ? "bg-slate-800 text-white"
-                    : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
+                    ? "bg-[#8B5CF6]/15 text-[#C4B5FD]"
+                    : "text-[#A1AEC2] hover:bg-[#151D2E] hover:text-[#F1F5F9]"
                 }`}
               >
-                More ▾
+                <Sparkles className="h-3.5 w-3.5 text-[#8B5CF6]" />
+                <span>More</span>
+                <ChevronDown className="h-3.5 w-3.5" />
               </button>
               {moreOpen && (
                 <div
                   onMouseLeave={() => setMoreOpen(false)}
-                  className="absolute right-0 top-10 z-40 w-44 rounded-xl border border-slate-700 bg-[#0d1527] p-1.5 shadow-xl"
+                  className="surface-elevated absolute right-0 top-10 z-40 w-48 p-1.5"
                 >
                   {moreLinks.map((item) => (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={() => setMoreOpen(false)}
-                      className="block rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                      className="block rounded-lg px-3 py-2 text-xs font-medium text-[#A1AEC2] transition-colors hover:bg-[#1E293B] hover:text-[#F1F5F9]"
                     >
                       {item.label}
                     </Link>
@@ -216,19 +206,19 @@ export default function BusinessHeader({
         </div>
       </div>
 
-      <div className="bg-gradient-to-b from-slate-900/50 to-[#080d18]">
+      <div className="bg-[#0D1220]/50">
         <div className="mx-auto flex max-w-6xl flex-wrap items-end justify-between gap-4 px-5 py-6 sm:px-8">
           <div className="min-w-0">
             {currentBiz && (
-              <p className="text-[11px] font-bold uppercase tracking-wider text-blue-400">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#5B8CFF]">
                 {currentBiz.name} · {currentBiz.industry}
               </p>
             )}
-            <h1 className="mt-1 text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-[#F1F5F9] sm:text-3xl">
               {title}
             </h1>
             {subtitle && (
-              <p className="mt-1 max-w-2xl text-sm text-slate-400">
+              <p className="mt-1 max-w-2xl text-sm text-[#A1AEC2]">
                 {subtitle}
               </p>
             )}

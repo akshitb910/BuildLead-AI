@@ -547,7 +547,7 @@ function OnboardingContent() {
 
 export default function OnboardingPage() {
   return (
-    <div className="min-h-screen bg-[#0b1220] text-slate-100">
+    <div className="animate-page-in min-h-screen text-[#F1F5F9]">
       <Suspense
         fallback={
           <div className="min-h-screen py-16 text-center text-sm text-slate-400">

@@ -99,26 +99,26 @@ export default async function SettingsPage() {
   ];
 
   const badgeStyle: Record<IntegrationState, string> = {
-    Active: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    "Fallback Active": "bg-blue-50 text-blue-700 border-blue-200",
-    "Not Configured": "bg-amber-50 text-amber-800 border-amber-200",
-    Planned: "bg-slate-100 text-slate-600 border-slate-200",
+    Active: "border-[#34D399]/35 bg-[#34D399]/10 text-[#6EE7B7]",
+    "Fallback Active": "border-[#38BDF8]/35 bg-[#38BDF8]/10 text-[#7DD3FC]",
+    "Not Configured": "border-[#FBBF24]/35 bg-[#FBBF24]/10 text-[#FDE68A]",
+    Planned: "border-[#263247] bg-[#0D1220] text-[#A1AEC2]",
   };
 
   return (
-    <main className="mx-auto max-w-4xl space-y-6 px-5 py-10 pb-24 text-slate-900 sm:px-8">
+    <main className="animate-page-in mx-auto max-w-4xl space-y-6 px-5 py-10 pb-24 text-[#F1F5F9] sm:px-8">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <Link
             href="/dashboard"
-            className="text-xs font-semibold text-blue-600 hover:underline"
+            className="text-xs font-medium text-[#5B8CFF] transition-colors hover:text-[#93C5FD]"
           >
             ← Back to Overview
           </Link>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#F1F5F9]">
             Settings &amp; Integrations
           </h1>
-          <p className="mt-1 text-xs text-slate-500">
+          <p className="mt-1 text-xs text-[#A1AEC2]">
             Account details, live server-side integration status, and data privacy controls.
           </p>
         </div>
@@ -128,23 +128,23 @@ export default async function SettingsPage() {
       </header>
 
       <section className="surface-card p-6">
-        <h2 className="text-sm font-semibold text-slate-900">Account &amp; Plan</h2>
+        <h2 className="text-sm font-semibold text-[#F1F5F9]">Account &amp; Plan</h2>
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Email</p>
-            <p className="mt-1 truncate text-sm font-semibold text-slate-900">
+          <div className="rounded-lg border border-[#263247] bg-[#0D1220] p-3.5">
+            <p className="text-[11px] font-medium text-[#718096]">Email</p>
+            <p className="mt-1 truncate text-sm font-semibold text-[#F1F5F9]">
               {user.email}
             </p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Plan Tier</p>
-            <p className="mt-1 text-sm font-semibold text-blue-700">
+          <div className="rounded-lg border border-[#263247] bg-[#0D1220] p-3.5">
+            <p className="text-[11px] font-medium text-[#718096]">Plan Tier</p>
+            <p className="mt-1 text-sm font-semibold text-[#5B8CFF]">
               {dailyQuota.limits.displayName}
             </p>
           </div>
-          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5">
-            <p className="text-[11px] font-medium text-slate-500">Daily Email Quota</p>
-            <p className="mt-1 text-sm font-semibold text-slate-900">
+          <div className="rounded-lg border border-[#263247] bg-[#0D1220] p-3.5">
+            <p className="text-[11px] font-medium text-[#718096]">Daily Email Quota</p>
+            <p className="mt-1 text-sm font-semibold text-[#F1F5F9]">
               {dailyQuota.dailyEmailsSent.used} / {dailyQuota.dailyEmailsSent.limit} sent today
             </p>
           </div>
@@ -152,27 +152,27 @@ export default async function SettingsPage() {
       </section>
 
       <section className="surface-card p-6">
-        <h2 className="text-sm font-semibold text-slate-900">
+        <h2 className="text-sm font-semibold text-[#F1F5F9]">
           Platform Integration Status
         </h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-[#A1AEC2]">
           Real server-side status of every integration.
         </p>
 
-        <div className="mt-4 divide-y divide-slate-200">
+        <div className="mt-4 divide-y divide-[#263247]/80">
           {integrations.map((item) => (
             <div
               key={item.name}
               className="flex flex-wrap items-start justify-between gap-3 py-3 first:pt-0 last:pb-0"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-slate-900">{item.name}</p>
-                <p className="mt-0.5 text-xs leading-5 text-slate-500">
+                <p className="text-sm font-medium text-[#F1F5F9]">{item.name}</p>
+                <p className="mt-0.5 text-xs leading-5 text-[#A1AEC2]">
                   {item.detail}
                 </p>
               </div>
               <span
-                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badgeStyle[item.state]}`}
+                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium ${badgeStyle[item.state]}`}
               >
                 {item.state}
               </span>

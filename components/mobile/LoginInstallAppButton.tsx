@@ -1,127 +1,116 @@
 "use client";
 
+import { CheckCircle2, Download, Smartphone } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { DeferredInstallPromptEvent } from "@/components/mobile/PwaRegistrar";
+
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
+}
 
 export default function LoginInstallAppButton() {
-  const [installPrompt, setInstallPrompt] =
-    useState<DeferredInstallPromptEvent | null>(null);
-  const [installed, setInstalled] = useState(false);
-  const [installing, setInstalling] = useState(false);
-  const [showSteps, setShowSteps] = useState(false);
-  const [statusMsg, setStatusMsg] = useState("");
+  const [deferredPrompt, setDeferredPrompt] =
+    useState<BeforeInstallPromptEvent | null>(null);
+  const [isInstalled, setIsInstalled] = useState(false);
+  const [showManualHint, setShowManualHint] = useState(false);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    const standalone =
+      window.matchMedia("(display-mode: standalone)").matches ||
+      (window.navigator as Navigator & { standalone?: boolean }).standalone ===
+        true;
+    if (standalone) {
+      queueMicrotask(() => setIsInstalled(true));
+      return;
+    }
 
-    let active = true;
-    queueMicrotask(() => {
-      if (!active) return;
-      const isStandalone =
-        window.matchMedia("(display-mode: standalone)").matches ||
-        Boolean((window.navigator as { standalone?: boolean }).standalone);
-      if (isStandalone) {
-        setInstalled(true);
-      }
-      if (window.__buildleadInstallPrompt) {
-        setInstallPrompt(window.__buildleadInstallPrompt);
-      }
-    });
-
-    const onReady = () => {
-      if (window.__buildleadInstallPrompt) {
-        setInstallPrompt(window.__buildleadInstallPrompt);
-      }
+    const onBeforeInstall = (e: Event) => {
+      e.preventDefault();
+      setDeferredPrompt(e as BeforeInstallPromptEvent);
     };
+
     const onInstalled = () => {
-      setInstalled(true);
-      setInstallPrompt(null);
-      setShowSteps(false);
-      setStatusMsg("BuildLead AI app installed on your device.");
+      setIsInstalled(true);
+      setDeferredPrompt(null);
+      setShowManualHint(false);
     };
 
-    window.addEventListener("buildlead:install-ready", onReady);
-    window.addEventListener("buildlead:installed", onInstalled);
+    window.addEventListener("beforeinstallprompt", onBeforeInstall);
+    window.addEventListener("appinstalled", onInstalled);
+
     return () => {
-      active = false;
-      window.removeEventListener("buildlead:install-ready", onReady);
-      window.removeEventListener("buildlead:installed", onInstalled);
+      window.removeEventListener("beforeinstallprompt", onBeforeInstall);
+      window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
 
-  if (installed) {
-    return null;
+  async function handleInstall() {
+    if (deferredPrompt) {
+      await deferredPrompt.prompt();
+      const choice = await deferredPrompt.userChoice;
+      if (choice.outcome === "accepted") {
+        setIsInstalled(true);
+      }
+      setDeferredPrompt(null);
+    } else {
+      setShowManualHint((v) => !v);
+    }
   }
 
-  async function handleInstallClick() {
-    if (installPrompt) {
-      setInstalling(true);
-      try {
-        await installPrompt.prompt();
-        const choice = await installPrompt.userChoice;
-        if (choice.outcome === "accepted") {
-          setInstalled(true);
-          setStatusMsg("Installing BuildLead AI...");
-        }
-        setInstallPrompt(null);
-      } finally {
-        setInstalling(false);
-      }
-      return;
-    }
-    setShowSteps((prev) => !prev);
+  if (isInstalled) {
+    return (
+      <div className="surface-card flex items-center gap-2.5 px-4 py-3 text-xs text-[#34D399]">
+        <CheckCircle2 className="h-4 w-4 shrink-0" />
+        <span>BuildLead AI is installed on this device.</span>
+      </div>
+    );
   }
 
   return (
-    <div className="surface-card mt-5 w-full max-w-md px-4 py-3.5">
+    <div className="surface-card p-4">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/icons/icon-192.png"
-            alt="BuildLead AI App Icon"
-            width={36}
-            height={36}
-            className="h-9 w-9 shrink-0 rounded-lg border border-slate-200"
-          />
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-slate-900">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#263247] bg-[#0D1220] text-[#38BDF8]">
+            <Smartphone className="h-4 w-4" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-[#F1F5F9]">
               Install BuildLead AI App
             </p>
-            <p className="truncate text-[11px] text-slate-500">
-              Android, iPhone &amp; Desktop
+            <p className="text-[11px] text-[#A1AEC2]">
+              Android PWA &amp; signed APK available
             </p>
           </div>
         </div>
 
         <button
           type="button"
-          disabled={installing}
-          onClick={handleInstallClick}
-          className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
+          onClick={handleInstall}
+          className="btn-secondary px-3 py-1.5 text-xs"
         >
-          {installing ? "Installing..." : "Install App"}
+          <Download className="h-3.5 w-3.5 text-[#5B8CFF]" />
+          Install
         </button>
       </div>
 
-      {statusMsg && (
-        <p className="mt-2 text-xs font-medium text-emerald-700">{statusMsg}</p>
-      )}
-
-      {showSteps && (
-        <div className="mt-3 space-y-1.5 border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
-          <p>
-            <strong className="text-slate-900">Android (Chrome):</strong> Tap{" "}
-            <strong>⋮</strong> → <strong>Install app</strong>.
+      {showManualHint && (
+        <div className="mt-3 rounded-lg border border-[#263247] bg-[#0D1220] p-3 text-[11px] leading-5 text-[#A1AEC2]">
+          <p className="font-medium text-[#F1F5F9]">
+            How to install on Android or iOS:
           </p>
-          <p>
-            <strong className="text-slate-900">iPhone (Safari):</strong> Tap{" "}
-            <strong>Share</strong> → <strong>Add to Home Screen</strong>.
-          </p>
-          <p className="pt-0.5">
-            <a href="/download" className="font-semibold text-blue-600 hover:underline">
-              Or download the signed Android APK →
-            </a>
+          <p className="mt-1">
+            In Chrome on Android, tap the menu (⋮) →{" "}
+            <strong className="text-[#F1F5F9]">Install app</strong>. On iPhone
+            Safari, tap Share →{" "}
+            <strong className="text-[#F1F5F9]">Add to Home Screen</strong>, or{" "}
+            <Link
+              href="/download"
+              className="font-medium text-[#5B8CFF] hover:underline"
+            >
+              download the signed Android APK
+            </Link>
+            .
           </p>
         </div>
       )}

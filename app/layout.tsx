@@ -19,7 +19,7 @@ const APP_URL = (
 ).replace(/\/$/, "");
 
 export const viewport: Viewport = {
-  themeColor: "#ffffff",
+  themeColor: "#080B14",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -43,7 +43,7 @@ export const metadata: Metadata = {
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "default",
+    statusBarStyle: "black-translucent",
     title: "BuildLead",
   },
   icons: {
@@ -75,9 +75,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${geistSans.variable} ${geistMono.variable} dark h-full antialiased`}
     >
-      <body className="relative flex min-h-full flex-col bg-slate-50 text-slate-900">
+      <body className="relative flex min-h-full flex-col bg-[#080B14] text-[#F1F5F9]">
         <PwaRegistrar />
         {children}
         <MobileBottomNav />

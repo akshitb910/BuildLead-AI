@@ -1,188 +1,87 @@
-import crypto from "node:crypto";
-import fs from "node:fs";
-import path from "node:path";
+import PublicFooter from "@/components/layout/PublicFooter";
+import PublicHeader from "@/components/layout/PublicHeader";
 import DownloadAppActions from "@/components/mobile/DownloadAppActions";
+import { RefreshCw, ShieldCheck, Smartphone } from "lucide-react";
 import type { Metadata } from "next";
-import Link from "next/link";
 
 export const metadata: Metadata = {
-  title: "Download BuildLead AI for Android",
+  title: "Download Android App",
   description:
-    "Install BuildLead AI on Android as a standalone PWA or download the signed Android APK package.",
-  alternates: {
-    canonical: "/download",
-  },
+    "Install BuildLead AI on Android as a Progressive Web App or download the signed release APK (v1.0.0).",
+  alternates: { canonical: "/download" },
 };
 
-const APP_VERSION_NAME = "1.0.0";
-const APP_VERSION_CODE = 1;
-const RELEASE_DATE = "December 27, 2026";
-const APK_PUBLIC_PATH = "/downloads/buildlead-ai-v1.0.0.apk";
-const APK_DISK_PATH = path.join(
-  process.cwd(),
-  "public",
-  "downloads",
-  "buildlead-ai-v1.0.0.apk"
-);
-
-function getApkInfo(): {
-  available: boolean;
-  sizeLabel: string | null;
-  sha256: string | null;
-} {
-  try {
-    if (!fs.existsSync(APK_DISK_PATH)) {
-      return { available: false, sizeLabel: null, sha256: null };
-    }
-    const stat = fs.statSync(APK_DISK_PATH);
-    if (!stat.isFile() || stat.size < 10_000) {
-      return { available: false, sizeLabel: null, sha256: null };
-    }
-    const buf = fs.readFileSync(APK_DISK_PATH);
-    const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
-    const kb = stat.size / 1024;
-    const sizeLabel =
-      kb >= 1024 ? `${(kb / 1024).toFixed(2)} MB` : `${Math.round(kb)} KB`;
-    return { available: true, sizeLabel, sha256 };
-  } catch {
-    return { available: false, sizeLabel: null, sha256: null };
-  }
-}
-
-export default function DownloadAndroidPage() {
-  const apk = getApkInfo();
-
+export default function DownloadPage() {
   return (
-    <main className="min-h-screen bg-slate-50 px-5 py-10 pb-20 text-slate-900 sm:px-8">
-      <div className="mx-auto max-w-4xl space-y-6">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <Link href="/" className="flex items-center gap-2.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/icon-192.png"
-              alt="BuildLead AI"
-              width={32}
-              height={32}
-              className="h-8 w-8 rounded-lg border border-slate-200"
-            />
-            <span className="text-base font-bold tracking-tight text-slate-900">
-              BuildLead <span className="text-blue-600">AI</span>
-            </span>
-          </Link>
+    <div className="flex min-h-screen flex-col bg-[#080B14] text-[#F1F5F9]">
+      <PublicHeader />
 
-          <div className="flex items-center gap-3 text-xs font-semibold">
-            <Link href="/login" className="btn-secondary px-3.5 py-2">
-              Sign In
-            </Link>
-            <Link href="/dashboard" className="btn-primary px-3.5 py-2">
-              Dashboard
-            </Link>
+      <main className="animate-page-in mx-auto w-full max-w-4xl flex-1 px-5 py-14 sm:px-8 sm:py-20">
+        <div className="max-w-2xl">
+          <div className="inline-flex items-center gap-2 rounded-full border border-[#38BDF8]/30 bg-[#38BDF8]/10 px-3 py-1 text-xs font-medium text-[#7DD3FC]">
+            <Smartphone className="h-3.5 w-3.5" />
+            <span>Android PWA &amp; Signed Release APK</span>
           </div>
-        </header>
+          <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#F1F5F9] sm:text-4xl">
+            Install BuildLead AI on Android
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-[#A1AEC2]">
+            Open BuildLead AI directly from your Android home screen or app
+            drawer. Choose either the instant-updating Progressive Web App or
+            the signed release Android package below.
+          </p>
+        </div>
 
-        <section className="surface-card p-6 sm:p-8">
-          <div className="flex flex-wrap items-start gap-4">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/icons/icon-192.png"
-              alt="BuildLead AI Android Icon"
-              width={64}
-              height={64}
-              className="h-16 w-16 shrink-0 rounded-xl border border-slate-200"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">
-                BuildLead AI for Android
-              </p>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-                Install BuildLead AI on Your Android Phone
-              </h1>
-              <p className="mt-2 text-sm leading-6 text-slate-600">
-                Launch BuildLead AI from your home screen or app drawer in
-                standalone mode with full Google OAuth, Email OTP, project
-                discovery, contact research, and outreach controls.
-              </p>
+        <div className="mt-8">
+          <DownloadAppActions />
+        </div>
+
+        <div className="mt-8 grid gap-5 sm:grid-cols-2">
+          <div className="surface-card p-5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
+              <ShieldCheck className="h-4 w-4 text-[#34D399]" />
+              <span>Release Package Metadata</span>
             </div>
-          </div>
-
-          <div className="mt-6">
-            <DownloadAppActions
-              apkAvailable={apk.available}
-              apkUrl={APK_PUBLIC_PATH}
-              apkFileName={`buildlead-ai-v${APP_VERSION_NAME}.apk`}
-              apkSizeLabel={apk.sizeLabel}
-              versionName={APP_VERSION_NAME}
-            />
+            <dl className="mt-3.5 space-y-2 text-xs text-[#A1AEC2]">
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#718096]">Package ID</dt>
+                <dd className="font-mono text-[#F1F5F9]">
+                  com.akshitb.buildleadai
+                </dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#718096]">Version</dt>
+                <dd className="text-[#F1F5F9]">1.0.0 (versionCode 1)</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#718096]">Size</dt>
+                <dd className="text-[#F1F5F9]">33 KB (HTTPS Web App Shell)</dd>
+              </div>
+              <div className="flex justify-between gap-2">
+                <dt className="text-[#718096]">Permissions</dt>
+                <dd className="text-[#F1F5F9]">INTERNET only</dd>
+              </div>
+            </dl>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-slate-200 pt-5 text-xs sm:grid-cols-4">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Version
-              </p>
-              <p className="mt-1 font-semibold text-slate-900">
-                v{APP_VERSION_NAME} (Build {APP_VERSION_CODE})
-              </p>
+          <div className="surface-card p-5">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#F1F5F9]">
+              <RefreshCw className="h-4 w-4 text-[#5B8CFF]" />
+              <span>PWA Updates vs. APK Updates</span>
             </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Package ID
-              </p>
-              <p className="mt-1 truncate font-mono text-[11px] font-semibold text-blue-700">
-                com.akshitb.buildleadai
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                APK Size
-              </p>
-              <p className="mt-1 font-semibold text-slate-900">
-                {apk.available && apk.sizeLabel ? apk.sizeLabel : "PWA (Instant)"}
-              </p>
-            </div>
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                Release Date
-              </p>
-              <p className="mt-1 font-semibold text-slate-900">{RELEASE_DATE}</p>
-            </div>
+            <p className="mt-3 text-xs leading-6 text-[#A1AEC2]">
+              <strong className="text-[#F1F5F9]">PWA installs</strong> update
+              automatically whenever a new version is deployed—just tap refresh
+              when prompted.{" "}
+              <strong className="text-[#F1F5F9]">Native APK installs</strong>{" "}
+              update web content automatically over HTTPS, while native shell
+              changes require downloading a newer signed APK version here.
+            </p>
           </div>
+        </div>
+      </main>
 
-          {apk.available && apk.sha256 && (
-            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-600">
-              <span className="font-semibold text-slate-800">
-                APK SHA-256 Checksum:
-              </span>{" "}
-              <code className="break-all font-mono text-[10px] text-blue-700">
-                {apk.sha256}
-              </code>
-            </div>
-          )}
-        </section>
-
-        <section className="grid gap-5 md:grid-cols-2">
-          <div className="surface-card p-6">
-            <h2 className="text-base font-semibold text-slate-900">
-              Option 1: Chrome PWA Install (Recommended)
-            </h2>
-            <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-6 text-slate-600">
-              <li>Open <strong>buildlead.akshitb.com</strong> in Google Chrome.</li>
-              <li>Tap <strong>Install BuildLead AI</strong> above (or <strong>⋮ → Install app</strong>).</li>
-              <li>Web updates apply automatically with a safe Refresh prompt.</li>
-            </ol>
-          </div>
-          <div className="surface-card p-6">
-            <h2 className="text-base font-semibold text-slate-900">
-              Option 2: Signed Android APK
-            </h2>
-            <ol className="mt-3 list-decimal space-y-2 pl-4 text-xs leading-6 text-slate-600">
-              <li>Download <code>buildlead-ai-v{APP_VERSION_NAME}.apk</code> above.</li>
-              <li>Open it from Downloads and allow Chrome to install apps if prompted.</li>
-              <li>Web features update automatically; native wrapper updates install via a newer APK version.</li>
-            </ol>
-          </div>
-        </section>
-      </div>
-    </main>
+      <PublicFooter />
+    </div>
   );
 }

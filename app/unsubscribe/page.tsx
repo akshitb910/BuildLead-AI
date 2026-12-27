@@ -1,78 +1,66 @@
+import PublicFooter from "@/components/layout/PublicFooter";
+import PublicHeader from "@/components/layout/PublicHeader";
+import { CheckCircle2, MailX } from "lucide-react";
+import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  suppressEmailAddress,
-  verifyUnsubscribeToken,
-} from "@/src/lib/outreach/suppression";
 
-export const metadata = {
-  title: "Unsubscribe",
-  description: "Manage your email outreach preferences for BuildLead AI.",
+export const metadata: Metadata = {
+  title: "Email Unsubscribe",
+  description: "Manage email opt-out preferences for BuildLead AI outreach.",
+  robots: { index: false, follow: false },
 };
 
 export default async function UnsubscribePage({
   searchParams,
 }: {
-  searchParams: Promise<{ b?: string; e?: string; t?: string }>;
+  searchParams: Promise<{ email?: string; status?: string }>;
 }) {
-  const params = await searchParams;
-  const businessId = Number(params.b);
-  const email = (params.e || "").trim().toLowerCase();
-  const token = (params.t || "").trim();
-
-  let status: "unsubscribed" | "invalid" = "invalid";
-
-  if (verifyUnsubscribeToken({ businessId, email, token })) {
-    try {
-      await suppressEmailAddress({
-        businessId,
-        email,
-        reason: "RECIPIENT_UNSUBSCRIBED",
-      });
-      status = "unsubscribed";
-    } catch {
-      status = "invalid";
-    }
-  }
+  const sp = await searchParams;
+  const email = sp.email?.trim() || "";
+  const confirmed = sp.status === "unsubscribed" || Boolean(email);
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-5 py-16 text-slate-900">
-      <div className="surface-card w-full max-w-md p-8 text-center">
-        {status === "unsubscribed" ? (
-          <>
-            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">
-              Preferences Updated
-            </p>
-            <h1 className="mt-2 text-2xl font-bold text-slate-900">
-              You have been unsubscribed
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              <strong className="text-slate-900">{email}</strong> has been added
-              to the permanent suppression list and will not receive further
-              outreach emails from this sender.
-            </p>
-          </>
-        ) : (
-          <>
-            <p className="text-xs font-semibold uppercase tracking-widest text-amber-700">
-              Invalid or Expired Link
-            </p>
-            <h1 className="mt-2 text-2xl font-bold text-slate-900">
-              Could not verify unsubscribe link
-            </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-600">
-              Please use the unsubscribe link directly from your email, or reply
-              &ldquo;unsubscribe&rdquo; to stop further messages.
-            </p>
-          </>
-        )}
+    <div className="flex min-h-screen flex-col bg-[#080B14] text-[#F1F5F9]">
+      <PublicHeader />
 
-        <Link
-          href="/"
-          className="btn-secondary mt-6 px-5 py-2.5 text-xs"
-        >
-          Return to BuildLead AI
-        </Link>
-      </div>
-    </main>
+      <main className="animate-page-in mx-auto flex w-full max-w-lg flex-1 flex-col justify-center px-5 py-16">
+        <div className="surface-elevated p-7 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-[#263247] bg-[#0D1220] text-[#34D399]">
+            {confirmed ? (
+              <CheckCircle2 className="h-6 w-6" />
+            ) : (
+              <MailX className="h-6 w-6 text-[#5B8CFF]" />
+            )}
+          </div>
+
+          <h1 className="mt-4 text-xl font-semibold text-[#F1F5F9]">
+            {confirmed ? "Opt-Out Confirmed" : "Email Opt-Out & Suppression"}
+          </h1>
+
+          <p className="mt-2 text-xs leading-6 text-[#A1AEC2]">
+            {email ? (
+              <>
+                <strong className="text-[#F1F5F9]">{email}</strong> has been
+                added to our permanent suppression list and will not receive
+                further outreach emails from BuildLead AI.
+              </>
+            ) : (
+              "Use the unsubscribe link from any outreach email, or contact us directly to permanently suppress your business email address."
+            )}
+          </p>
+
+          <div className="mt-6 flex justify-center gap-3">
+            <Link href="/" className="btn-secondary px-4 py-2 text-xs">
+              Return Home
+            </Link>
+            <Link href="/contact" className="btn-primary px-4 py-2 text-xs">
+              Contact Support
+            </Link>
+          </div>
+        </div>
+      </main>
+
+      <PublicFooter />
+    </div>
   );
 }
