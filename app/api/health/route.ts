@@ -3,6 +3,7 @@ import { getConfiguredAiProvider } from "@/src/lib/ai/provider";
 import { isStripeConfigured } from "@/src/lib/billing/stripe";
 import { pool } from "@/src/lib/db/pool";
 import { isFirecrawlConfigured } from "@/src/lib/firecrawl/client";
+import { getMessageOtpGatewayStatus } from "@/src/lib/auth/verify-contact";
 import { isEmailDeliveryConfigured } from "@/src/lib/outreach/send-email";
 import { getWhatsAppProviderStatus } from "@/src/lib/outreach/whatsapp";
 
@@ -55,6 +56,7 @@ export async function GET() {
         firecrawl: isFirecrawlConfigured(),
         aiProvider: getConfiguredAiProvider(),
         emailDelivery: isEmailDeliveryConfigured(),
+        smsMessageOtp: getMessageOtpGatewayStatus().provider,
         whatsappOutreach: getWhatsAppProviderStatus().provider,
         stripeBilling: isStripeConfigured(),
       },

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { requireOwnedBusiness } from "@/src/lib/auth/require-business";
+import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import {
@@ -149,14 +150,9 @@ export async function POST(request: Request, { params }: RouteContext) {
       );
     }
 
-    const userRes = await pool.query<{
-      name: string | null;
-      email: string;
-      phone: string | null;
-    }>(`SELECT "name", "email", "phone" FROM "user" WHERE "id" = $1 LIMIT 1`, [
-      access.user.id,
-    ]);
-    const senderRow = userRes.rows[0];
+    const contactProfile = await getUserContactProfile(access.user.id).catch(
+      () => null
+    );
 
     const message =
       typeof body.customMessage === "string" && body.customMessage.trim()
@@ -169,9 +165,13 @@ export async function POST(request: Request, { params }: RouteContext) {
             businessIndustry: access.business.industry,
             usp: blueprint.usp || null,
             salesOffer: blueprint.salesOffer || null,
-            senderName: blueprint.senderName || senderRow?.name || access.business.name,
-            senderEmail: senderRow?.email || access.user.email,
-            senderMobile: senderRow?.phone || null,
+            senderName:
+              blueprint.senderName ||
+              contactProfile?.senderDisplayName ||
+              access.user.name ||
+              access.business.name,
+            senderEmail: contactProfile?.officialEmail || access.user.email,
+            senderMobile: contactProfile?.mobileNumber || null,
           });
 
     const providerStatus = getWhatsAppProviderStatus();

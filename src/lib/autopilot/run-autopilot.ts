@@ -4,6 +4,7 @@ import {
   recordAuditLog,
   startAgentRun,
 } from "@/src/lib/audit/log";
+import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import {
   getAutopilotIntervalHours,
   parseBusinessBlueprint,
@@ -123,7 +124,7 @@ export async function runAutopilotForBusiness(params: {
 }): Promise<AutopilotRunSummary> {
   const trigger = params.trigger ?? "MANUAL";
 
-  const [bizRes, userPhoneRes] = await Promise.all([
+  const [bizRes, contactProfile] = await Promise.all([
     pool.query<{
       id: number;
       name: string;
@@ -133,17 +134,14 @@ export async function runAutopilotForBusiness(params: {
       `SELECT "id", "name", "industry", "description" FROM "business" WHERE "id" = $1 AND "userId" = $2 LIMIT 1`,
       [params.businessId, params.userId]
     ),
-    pool.query<{ phone: string | null }>(
-      `SELECT "phone" FROM "user" WHERE "id" = $1 LIMIT 1`,
-      [params.userId]
-    ),
+    getUserContactProfile(params.userId).catch(() => null),
   ]);
 
   const business = bizRes.rows[0];
   if (!business) {
     throw new Error("Business not found");
   }
-  const senderMobile = userPhoneRes.rows[0]?.phone ?? null;
+  const senderMobile = contactProfile?.mobileNumber ?? null;
 
   const blueprint = parseBusinessBlueprint(business.description);
   const deliveryConfigured = isEmailDeliveryConfigured();

@@ -115,16 +115,92 @@ export function verifyOtpHash(
   return timingSafeStringEqual(actual, expectedHash);
 }
 
+export type MessageOtpGatewayStatus = {
+  configured: boolean;
+  channel: "sms" | "whatsapp" | "none";
+  provider:
+    | "twilio_verify"
+    | "twilio_sms"
+    | "fast2sms"
+    | "msg91"
+    | "whatsapp_meta"
+    | "twilio_whatsapp"
+    | "none";
+  label: string;
+};
+
+export function getMessageOtpGatewayStatus(): MessageOtpGatewayStatus {
+  const twilioSid = process.env.TWILIO_ACCOUNT_SID?.trim();
+  const twilioToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+  const twilioVerifySid = process.env.TWILIO_VERIFY_SERVICE_SID?.trim();
+  const twilioFrom = process.env.TWILIO_FROM_NUMBER?.trim();
+  const twilioWaFrom = process.env.TWILIO_WHATSAPP_FROM?.trim();
+
+  if (twilioSid && twilioToken && twilioVerifySid) {
+    return {
+      configured: true,
+      channel: "sms",
+      provider: "twilio_verify",
+      label: "Twilio Verify SMS OTP",
+    };
+  }
+  if (twilioSid && twilioToken && twilioFrom) {
+    return {
+      configured: true,
+      channel: "sms",
+      provider: "twilio_sms",
+      label: "Twilio SMS OTP",
+    };
+  }
+  if (process.env.FAST2SMS_API_KEY?.trim()) {
+    return {
+      configured: true,
+      channel: "sms",
+      provider: "fast2sms",
+      label: "Fast2SMS India OTP",
+    };
+  }
+  if (
+    process.env.MSG91_AUTH_KEY?.trim() &&
+    process.env.MSG91_TEMPLATE_ID?.trim()
+  ) {
+    return {
+      configured: true,
+      channel: "sms",
+      provider: "msg91",
+      label: "MSG91 SMS OTP",
+    };
+  }
+  if (
+    process.env.WHATSAPP_ACCESS_TOKEN?.trim() &&
+    process.env.WHATSAPP_PHONE_NUMBER_ID?.trim()
+  ) {
+    return {
+      configured: true,
+      channel: "whatsapp",
+      provider: "whatsapp_meta",
+      label: "WhatsApp Cloud Message OTP",
+    };
+  }
+  if (twilioSid && twilioToken && twilioWaFrom) {
+    return {
+      configured: true,
+      channel: "whatsapp",
+      provider: "twilio_whatsapp",
+      label: "Twilio WhatsApp Message OTP",
+    };
+  }
+
+  return {
+    configured: false,
+    channel: "none",
+    provider: "none",
+    label: "SMS / WhatsApp OTP gateway not configured",
+  };
+}
+
 export function isSmsGatewayConfigured(): boolean {
-  const hasTwilio = Boolean(
-    process.env.TWILIO_ACCOUNT_SID?.trim() &&
-      process.env.TWILIO_AUTH_TOKEN?.trim() &&
-      process.env.TWILIO_FROM_NUMBER?.trim()
-  );
-  const hasMsg91 = Boolean(
-    process.env.MSG91_AUTH_KEY?.trim() && process.env.MSG91_TEMPLATE_ID?.trim()
-  );
-  return hasTwilio || hasMsg91;
+  return getMessageOtpGatewayStatus().configured;
 }
 
 async function sendEmailViaResend(params: {
@@ -140,58 +216,238 @@ async function sendEmailViaResend(params: {
   });
 }
 
-async function sendSmsOtpIfConfigured(params: {
+async function sendMobileMessageOtp(params: {
   mobileNumber: string;
   code: string;
-}): Promise<boolean> {
-  const twilioSid = process.env.TWILIO_ACCOUNT_SID?.trim();
-  const twilioToken = process.env.TWILIO_AUTH_TOKEN?.trim();
-  const twilioFrom = process.env.TWILIO_FROM_NUMBER?.trim();
+}): Promise<{
+  delivered: boolean;
+  channel: "sms" | "whatsapp" | "none";
+  provider: MessageOtpGatewayStatus["provider"];
+}> {
+  const gateway = getMessageOtpGatewayStatus();
+  const textBody = `Your BuildLead AI verification code is ${params.code}. Valid for 10 minutes. Do not share this code.`;
 
-  if (twilioSid && twilioToken && twilioFrom) {
+  // 1. Twilio Verify API (SMS)
+  if (gateway.provider === "twilio_verify") {
+    const sid = process.env.TWILIO_ACCOUNT_SID!.trim();
+    const token = process.env.TWILIO_AUTH_TOKEN!.trim();
+    const serviceSid = process.env.TWILIO_VERIFY_SERVICE_SID!.trim();
     const form = new URLSearchParams();
     form.set("To", params.mobileNumber);
-    form.set("From", twilioFrom);
-    form.set(
-      "Body",
-      `Your BuildLead AI verification code is ${params.code}. Valid for 10 minutes.`
-    );
-    const authToken = Buffer.from(`${twilioSid}:${twilioToken}`).toString("base64");
+    form.set("Channel", "sms");
+    form.set("CustomCode", params.code);
+
     const res = await fetch(
-      `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+      `https://verify.twilio.com/v2/Services/${encodeURIComponent(serviceSid)}/Verifications`,
       {
         method: "POST",
         headers: {
-          Authorization: `Basic ${authToken}`,
+          Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: form.toString(),
+        signal: AbortSignal.timeout(15_000),
       }
     );
     if (!res.ok) {
-      throw new Error(`SMS delivery failed (HTTP ${res.status})`);
+      // Retry without CustomCode if account doesn't have custom codes enabled
+      const fallbackForm = new URLSearchParams();
+      fallbackForm.set("To", params.mobileNumber);
+      fallbackForm.set("Channel", "sms");
+      const retry = await fetch(
+        `https://verify.twilio.com/v2/Services/${encodeURIComponent(serviceSid)}/Verifications`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
+            "Content-Type": "application/x-www-form-urlencoded",
+          },
+          body: fallbackForm.toString(),
+          signal: AbortSignal.timeout(15_000),
+        }
+      );
+      if (!retry.ok) {
+        const detail = await retry.text().catch(() => "");
+        throw new Error(
+          `Twilio Verify SMS failed (HTTP ${retry.status}): ${detail.slice(0, 180)}`
+        );
+      }
     }
-    return true;
+    return { delivered: true, channel: "sms", provider: "twilio_verify" };
   }
 
-  const msg91Key = process.env.MSG91_AUTH_KEY?.trim();
-  const msg91Template = process.env.MSG91_TEMPLATE_ID?.trim();
-  if (msg91Key && msg91Template) {
+  // 2. Twilio Programmable SMS
+  if (gateway.provider === "twilio_sms") {
+    const sid = process.env.TWILIO_ACCOUNT_SID!.trim();
+    const token = process.env.TWILIO_AUTH_TOKEN!.trim();
+    const from = process.env.TWILIO_FROM_NUMBER!.trim();
+    const form = new URLSearchParams();
+    form.set("To", params.mobileNumber);
+    form.set("From", from);
+    form.set("Body", textBody);
+
+    const res = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(
+        `Twilio SMS delivery failed (HTTP ${res.status}): ${detail.slice(0, 180)}`
+      );
+    }
+    return { delivered: true, channel: "sms", provider: "twilio_sms" };
+  }
+
+  // 3. Fast2SMS (India 10-digit SMS OTP)
+  if (gateway.provider === "fast2sms") {
+    const apiKey = process.env.FAST2SMS_API_KEY!.trim();
+    const indian10 = params.mobileNumber.replace(/^\+?91/, "").replace(/\D/g, "");
+    const res = await fetch("https://www.fast2sms.com/dev/bulkV2", {
+      method: "POST",
+      headers: {
+        authorization: apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        route: "otp",
+        variables_values: params.code,
+        numbers: indian10,
+      }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(
+        `Fast2SMS delivery failed (HTTP ${res.status}): ${detail.slice(0, 180)}`
+      );
+    }
+    return { delivered: true, channel: "sms", provider: "fast2sms" };
+  }
+
+  // 4. MSG91 SMS OTP
+  if (gateway.provider === "msg91") {
+    const msg91Key = process.env.MSG91_AUTH_KEY!.trim();
+    const msg91Template = process.env.MSG91_TEMPLATE_ID!.trim();
     const cleanPhone = params.mobileNumber.replace(/^\+/, "");
     const res = await fetch(
       `https://control.msg91.com/api/v5/otp?template_id=${encodeURIComponent(msg91Template)}&mobile=${encodeURIComponent(cleanPhone)}&otp=${encodeURIComponent(params.code)}`,
       {
         method: "POST",
         headers: { authkey: msg91Key },
+        signal: AbortSignal.timeout(15_000),
       }
     );
     if (!res.ok) {
       throw new Error(`MSG91 SMS delivery failed (HTTP ${res.status})`);
     }
-    return true;
+    return { delivered: true, channel: "sms", provider: "msg91" };
   }
 
-  return false;
+  // 5. Meta WhatsApp Cloud API Message OTP
+  if (gateway.provider === "whatsapp_meta") {
+    const token = process.env.WHATSAPP_ACCESS_TOKEN!.trim();
+    const phoneId = process.env.WHATSAPP_PHONE_NUMBER_ID!.trim();
+    const toDigits = params.mobileNumber.replace(/\D/g, "");
+    const res = await fetch(
+      `https://graph.facebook.com/v21.0/${encodeURIComponent(phoneId)}/messages`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          messaging_product: "whatsapp",
+          recipient_type: "individual",
+          to: toDigits,
+          type: "text",
+          text: { preview_url: false, body: textBody },
+        }),
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(
+        `WhatsApp OTP delivery failed (HTTP ${res.status}): ${detail.slice(0, 180)}`
+      );
+    }
+    return { delivered: true, channel: "whatsapp", provider: "whatsapp_meta" };
+  }
+
+  // 6. Twilio WhatsApp Message OTP
+  if (gateway.provider === "twilio_whatsapp") {
+    const sid = process.env.TWILIO_ACCOUNT_SID!.trim();
+    const token = process.env.TWILIO_AUTH_TOKEN!.trim();
+    const rawFrom = process.env.TWILIO_WHATSAPP_FROM!.trim();
+    const from = rawFrom.startsWith("whatsapp:") ? rawFrom : `whatsapp:${rawFrom}`;
+    const form = new URLSearchParams();
+    form.set("From", from);
+    form.set("To", `whatsapp:${params.mobileNumber}`);
+    form.set("Body", textBody);
+
+    const res = await fetch(
+      `https://api.twilio.com/2010-04-01/Accounts/${encodeURIComponent(sid)}/Messages.json`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: form.toString(),
+        signal: AbortSignal.timeout(15_000),
+      }
+    );
+    if (!res.ok) {
+      const detail = await res.text().catch(() => "");
+      throw new Error(
+        `Twilio WhatsApp OTP failed (HTTP ${res.status}): ${detail.slice(0, 180)}`
+      );
+    }
+    return { delivered: true, channel: "whatsapp", provider: "twilio_whatsapp" };
+  }
+
+  return { delivered: false, channel: "none", provider: "none" };
+}
+
+async function verifyViaTwilioVerifyIfApplicable(params: {
+  mobileNumber: string;
+  code: string;
+}): Promise<boolean> {
+  if (getMessageOtpGatewayStatus().provider !== "twilio_verify") {
+    return false;
+  }
+  const sid = process.env.TWILIO_ACCOUNT_SID!.trim();
+  const token = process.env.TWILIO_AUTH_TOKEN!.trim();
+  const serviceSid = process.env.TWILIO_VERIFY_SERVICE_SID!.trim();
+  const form = new URLSearchParams();
+  form.set("To", params.mobileNumber);
+  form.set("Code", params.code.trim());
+
+  const res = await fetch(
+    `https://verify.twilio.com/v2/Services/${encodeURIComponent(serviceSid)}/VerificationCheck`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: form.toString(),
+      signal: AbortSignal.timeout(15_000),
+    }
+  );
+  if (!res.ok) return false;
+  const payload = (await res.json().catch(() => ({}))) as { status?: string };
+  return payload.status === "approved";
 }
 
 /**
@@ -389,11 +645,16 @@ export async function requestLoginOtp(params: {
   });
 
   let smsDelivered = false;
+  let messageChannel: "sms" | "whatsapp" | "none" = "none";
   try {
-    smsDelivered = await sendSmsOtpIfConfigured({ mobileNumber: mobile, code });
+    const msgRes = await sendMobileMessageOtp({ mobileNumber: mobile, code });
+    smsDelivered = msgRes.delivered;
+    messageChannel = msgRes.channel;
   } catch (smsErr) {
-    console.warn("SMS OTP warning (email OTP still delivered):", smsErr);
+    console.warn("Phone message OTP warning (email OTP still delivered):", smsErr);
   }
+
+  const viaLabel = messageChannel === "whatsapp" ? "WhatsApp" : "SMS";
 
   return {
     email,
@@ -401,8 +662,8 @@ export async function requestLoginOtp(params: {
     expiresAt,
     smsDelivered,
     message: smsDelivered
-      ? `6-digit verification code sent to ${email} and SMS to ${maskMobileNumber(mobile)}.`
-      : `6-digit verification code sent to ${email} to verify your official email & mobile ${maskMobileNumber(mobile)}.`,
+      ? `6-digit verification code sent to ${email} and via ${viaLabel} message to ${maskMobileNumber(mobile)}.`
+      : `6-digit verification code sent to ${email}. (Add FAST2SMS_API_KEY, Twilio, or WhatsApp Cloud API in Vercel to also deliver OTP via SMS/WhatsApp message.)`,
   };
 }
 
@@ -536,11 +797,16 @@ export async function sendAccountContactOtp(params: {
   });
 
   let smsDelivered = false;
+  let messageChannel: "sms" | "whatsapp" | "none" = "none";
   try {
-    smsDelivered = await sendSmsOtpIfConfigured({ mobileNumber: mobile, code });
+    const msgRes = await sendMobileMessageOtp({ mobileNumber: mobile, code });
+    smsDelivered = msgRes.delivered;
+    messageChannel = msgRes.channel;
   } catch (smsErr) {
-    console.warn("SMS OTP warning:", smsErr);
+    console.warn("Phone message OTP warning:", smsErr);
   }
+
+  const viaLabel = messageChannel === "whatsapp" ? "WhatsApp" : "SMS";
 
   return {
     officialEmail,
@@ -548,9 +814,116 @@ export async function sendAccountContactOtp(params: {
     smsDelivered,
     expiresAt,
     message: smsDelivered
-      ? `Verification code sent to ${officialEmail} and SMS to ${maskMobileNumber(mobile)}.`
-      : `Verification code sent to ${officialEmail} (also verifies mobile ${maskMobileNumber(mobile)}).`,
+      ? `Verification code sent to ${officialEmail} and via ${viaLabel} message to ${maskMobileNumber(mobile)}.`
+      : `Verification code sent to ${officialEmail}. To also receive OTPs via SMS or WhatsApp message on ${maskMobileNumber(mobile)}, connect Fast2SMS, Twilio, or WhatsApp Cloud API in Vercel.`,
   };
+}
+
+/**
+ * Sends a dedicated 6-digit OTP directly to the user's phone number via SMS
+ * (Twilio Verify, Twilio SMS, Fast2SMS, MSG91) or WhatsApp Cloud message.
+ */
+export async function sendMobileVerificationOtp(params: {
+  userId: number;
+  mobileNumber: string;
+}): Promise<{
+  mobileNumber: string;
+  channel: "sms" | "whatsapp";
+  provider: MessageOtpGatewayStatus["provider"];
+  expiresAt: string;
+  message: string;
+}> {
+  const mobile = normalizeMobileNumber(params.mobileNumber);
+  if (!mobile) {
+    throw new Error(
+      "Please enter a valid mobile number (e.g., 9876543210 or +919876543210)."
+    );
+  }
+
+  const gateway = getMessageOtpGatewayStatus();
+  if (!gateway.configured) {
+    throw new Error(
+      "Phone message gateway is not configured yet. Add FAST2SMS_API_KEY (India SMS), TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN + TWILIO_VERIFY_SERVICE_SID (or TWILIO_FROM_NUMBER), or WHATSAPP_ACCESS_TOKEN + WHATSAPP_PHONE_NUMBER_ID in Vercel Environment Variables and redeploy."
+    );
+  }
+
+  const { code, expiresAt } = await issueOtpChallenge({
+    channel: "MOBILE",
+    target: mobile,
+    mobileNumber: mobile,
+    userId: params.userId,
+  });
+
+  const sent = await sendMobileMessageOtp({ mobileNumber: mobile, code });
+  if (!sent.delivered || sent.channel === "none") {
+    throw new Error("Could not deliver verification message to your mobile number.");
+  }
+
+  const viaLabel = sent.channel === "whatsapp" ? "WhatsApp message" : "SMS message";
+
+  return {
+    mobileNumber: mobile,
+    channel: sent.channel,
+    provider: sent.provider,
+    expiresAt,
+    message: `6-digit verification code sent via ${viaLabel} to ${maskMobileNumber(mobile)}.`,
+  };
+}
+
+/**
+ * Verifies a 6-digit phone OTP received via SMS or WhatsApp message and marks
+ * the user's mobile number as verified in `userContactProfile`.
+ */
+export async function verifyMobileVerificationOtp(params: {
+  userId: number;
+  mobileNumber: string;
+  code: string;
+}): Promise<UserContactProfile> {
+  const mobile = normalizeMobileNumber(params.mobileNumber);
+  if (!mobile) {
+    throw new Error("Invalid mobile number.");
+  }
+
+  const cleanCode = params.code.trim();
+  if (!/^\d{4,8}$/.test(cleanCode)) {
+    throw new Error("Please enter the 6-digit verification code from your message.");
+  }
+
+  // First check our local salted-hash OTP challenge; if Twilio Verify generated its own code,
+  // also allow Twilio Verify approval when provider is twilio_verify.
+  const check = await consumeOtpChallenge({
+    channel: "MOBILE",
+    target: mobile,
+    code: cleanCode,
+  });
+
+  if (!check.ok) {
+    const twilioApproved = await verifyViaTwilioVerifyIfApplicable({
+      mobileNumber: mobile,
+      code: cleanCode,
+    }).catch(() => false);
+    if (!twilioApproved) {
+      throw new Error(check.error);
+    }
+  }
+
+  await ensureVerificationTables();
+
+  await pool.query(
+    `
+    INSERT INTO "userContactProfile"
+      ("userId", "mobileNumber", "mobileVerifiedAt", "updatedAt")
+    VALUES ($1, $2, NOW(), NOW())
+    ON CONFLICT ("userId")
+    DO UPDATE SET
+      "mobileNumber" = EXCLUDED."mobileNumber",
+      "mobileVerifiedAt" = NOW(),
+      "updatedAt" = NOW()
+    `,
+    [params.userId, mobile]
+  );
+
+  return getUserContactProfile(params.userId);
 }
 
 export async function verifyAccountContactOtp(params: {

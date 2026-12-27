@@ -31,6 +31,13 @@ type DnsRecord = {
   status?: string;
 };
 
+type MessageOtpGateway = {
+  configured: boolean;
+  channel: "sms" | "whatsapp" | "none";
+  provider: string;
+  label: string;
+};
+
 function maskPhone(phone: string | null): string {
   if (!phone) return "";
   if (phone.length <= 6) return phone;
@@ -42,6 +49,8 @@ export default function SenderVerificationCard() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<ContactProfile | null>(null);
   const [domainStatus, setDomainStatus] = useState<DomainStatus | null>(null);
+  const [messageOtpGateway, setMessageOtpGateway] =
+    useState<MessageOtpGateway | null>(null);
   const [expanded, setExpanded] = useState(false);
 
   const [displayName, setDisplayName] = useState("");
@@ -51,7 +60,10 @@ export default function SenderVerificationCard() {
 
   const [otpSent, setOtpSent] = useState(false);
   const [code, setCode] = useState("");
+  const [mobileOtpSent, setMobileOtpSent] = useState(false);
+  const [mobileCode, setMobileCode] = useState("");
   const [busy, setBusy] = useState(false);
+  const [mobileBusy, setMobileBusy] = useState(false);
   const [domainBusy, setDomainBusy] = useState(false);
   const [dnsRecords, setDnsRecords] = useState<DnsRecord[]>([]);
   const [notice, setNotice] = useState("");
@@ -68,6 +80,9 @@ export default function SenderVerificationCard() {
         const prof = data.profile as ContactProfile;
         setProfile(prof);
         setDomainStatus(data.domainStatus as DomainStatus);
+        if (data.messageOtpGateway) {
+          setMessageOtpGateway(data.messageOtpGateway as MessageOtpGateway);
+        }
         setDisplayName(prof.senderDisplayName || data.accountName || "");
         setOfficialEmail(prof.officialEmail || data.accountEmail || "");
         setMobileNumber(prof.mobileNumber || "");
@@ -151,6 +166,66 @@ export default function SenderVerificationCard() {
       setError(err instanceof Error ? err.message : "Verification failed");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleSendMobileOtp() {
+    if (mobileBusy || !mobileNumber.trim()) return;
+    setMobileBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/account/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "send_mobile_otp",
+          mobileNumber: mobileNumber.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Failed to send phone OTP");
+      setMobileNumber(data.mobileNumber || mobileNumber.trim());
+      setMobileOtpSent(true);
+      setNotice(data.message || "6-digit OTP sent to your mobile via message!");
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not send phone OTP message"
+      );
+    } finally {
+      setMobileBusy(false);
+    }
+  }
+
+  async function handleVerifyMobileOtp(event: FormEvent) {
+    event.preventDefault();
+    if (mobileBusy || mobileCode.trim().length < 4) return;
+    setMobileBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch("/api/account/verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify_mobile_otp",
+          mobileNumber: mobileNumber.trim(),
+          code: mobileCode.trim(),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Phone OTP verification failed");
+      setProfile(data.profile as ContactProfile);
+      setMobileOtpSent(false);
+      setMobileCode("");
+      setNotice(
+        `Mobile number ${maskPhone(data.profile?.mobileNumber)} verified via message!`
+      );
+      router.refresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Verification failed");
+    } finally {
+      setMobileBusy(false);
     }
   }
 
@@ -372,6 +447,74 @@ export default function SenderVerificationCard() {
           </button>
         </form>
       )}
+
+      {/* DEDICATED PHONE VERIFICATION VIA SMS / WHATSAPP MESSAGE */}
+      <div className="mt-4 rounded-xl border border-white/[0.08] bg-white/[0.025] p-4 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="font-semibold text-white">
+              Verify Phone Number via SMS / WhatsApp Message
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-400">
+              {messageOtpGateway?.configured
+                ? `Active gateway: ${messageOtpGateway.label}. We send a 6-digit OTP straight to your mobile.`
+                : "Ready for SMS or WhatsApp OTP: add FAST2SMS_API_KEY (India SMS), Twilio Verify/SMS, or Meta WhatsApp Cloud API in Vercel to send OTP directly to your phone messages."}
+            </p>
+          </div>
+          {!mobileOtpSent && (
+            <button
+              type="button"
+              onClick={handleSendMobileOtp}
+              disabled={mobileBusy || !mobileNumber.trim()}
+              className="shrink-0 rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-3.5 py-2 text-xs font-semibold text-emerald-200 transition hover:bg-emerald-500/25 disabled:opacity-50"
+            >
+              {mobileBusy
+                ? "Sending Message..."
+                : "Send OTP to Phone Message →"}
+            </button>
+          )}
+        </div>
+
+        {mobileOtpSent && (
+          <form
+            onSubmit={handleVerifyMobileOtp}
+            className="mt-3 flex flex-wrap items-end gap-2.5"
+          >
+            <div className="min-w-[180px] flex-1">
+              <label className="block text-[11px] font-semibold text-emerald-300">
+                Enter 6-Digit Message OTP Sent to {maskPhone(mobileNumber)}
+              </label>
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                required
+                value={mobileCode}
+                onChange={(e) => setMobileCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="123456"
+                className="input-dark mt-1 w-full rounded-xl px-3.5 py-2 font-mono text-base font-bold tracking-[0.3em]"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={mobileBusy || mobileCode.length < 4}
+              className="rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            >
+              {mobileBusy ? "Verifying..." : "Verify Phone ✓"}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOtpSent(false);
+                setMobileCode("");
+              }}
+              className="rounded-xl border border-white/[0.12] px-3 py-2.5 text-xs font-medium text-slate-300 hover:bg-white/[0.06]"
+            >
+              Cancel
+            </button>
+          </form>
+        )}
+      </div>
 
       {profile?.fullyVerified && domainStatus && (
         <div className="mt-4 rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">

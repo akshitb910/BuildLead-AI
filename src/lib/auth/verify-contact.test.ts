@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   generateOtpCode,
+  getMessageOtpGatewayStatus,
   hashOtpCode,
   maskMobileNumber,
   normalizeMobileNumber,
@@ -28,5 +29,33 @@ describe("contact OTP verification helpers", () => {
     const hash = hashOtpCode(code, salt);
     expect(verifyOtpHash(code, salt, hash)).toBe(true);
     expect(verifyOtpHash("000000", salt, hash)).toBe(code === "000000");
+  });
+
+  it("detects configured SMS / WhatsApp message OTP gateways accurately", () => {
+    const prevFast2Sms = process.env.FAST2SMS_API_KEY;
+    const prevTwilioSid = process.env.TWILIO_ACCOUNT_SID;
+    const prevTwilioToken = process.env.TWILIO_AUTH_TOKEN;
+    const prevTwilioVerify = process.env.TWILIO_VERIFY_SERVICE_SID;
+
+    try {
+      delete process.env.TWILIO_ACCOUNT_SID;
+      delete process.env.TWILIO_AUTH_TOKEN;
+      delete process.env.TWILIO_VERIFY_SERVICE_SID;
+      process.env.FAST2SMS_API_KEY = "test_fast2sms_key";
+
+      const fast = getMessageOtpGatewayStatus();
+      expect(fast.configured).toBe(true);
+      expect(fast.provider).toBe("fast2sms");
+      expect(fast.channel).toBe("sms");
+    } finally {
+      if (prevFast2Sms === undefined) delete process.env.FAST2SMS_API_KEY;
+      else process.env.FAST2SMS_API_KEY = prevFast2Sms;
+      if (prevTwilioSid === undefined) delete process.env.TWILIO_ACCOUNT_SID;
+      else process.env.TWILIO_ACCOUNT_SID = prevTwilioSid;
+      if (prevTwilioToken === undefined) delete process.env.TWILIO_AUTH_TOKEN;
+      else process.env.TWILIO_AUTH_TOKEN = prevTwilioToken;
+      if (prevTwilioVerify === undefined) delete process.env.TWILIO_VERIFY_SERVICE_SID;
+      else process.env.TWILIO_VERIFY_SERVICE_SID = prevTwilioVerify;
+    }
   });
 });

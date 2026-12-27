@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import { requireAuthenticatedUser } from "@/src/lib/auth/require-business";
 import {
+  getMessageOtpGatewayStatus,
   getUserContactProfile,
   isSmsGatewayConfigured,
   sendAccountContactOtp,
+  sendMobileVerificationOtp,
   verifyAccountContactOtp,
+  verifyMobileVerificationOtp,
 } from "@/src/lib/auth/verify-contact";
 import {
   parseBusinessBlueprint,
@@ -37,6 +40,7 @@ export async function GET() {
       profile,
       domainStatus,
       smsGatewayConfigured: isSmsGatewayConfigured(),
+      messageOtpGateway: getMessageOtpGatewayStatus(),
     });
   } catch (error) {
     console.error("Failed to fetch sender verification status:", error);
@@ -89,6 +93,36 @@ export async function POST(request: Request) {
       });
 
       return NextResponse.json(sent, { status: 200 });
+    }
+
+    if (action === "send_mobile_otp") {
+      const mobileNumber =
+        typeof body.mobileNumber === "string" ? body.mobileNumber : "";
+      const sent = await sendMobileVerificationOtp({
+        userId: authResult.user.id,
+        mobileNumber,
+      });
+      return NextResponse.json(sent, { status: 200 });
+    }
+
+    if (action === "verify_mobile_otp") {
+      const mobileNumber =
+        typeof body.mobileNumber === "string" ? body.mobileNumber : "";
+      const code = typeof body.code === "string" ? body.code : "";
+      const profile = await verifyMobileVerificationOtp({
+        userId: authResult.user.id,
+        mobileNumber,
+        code,
+      });
+      const domainStatus = await getSenderDomainStatus(
+        profile.officialEmail || authResult.user.email
+      );
+      return NextResponse.json({
+        verified: true,
+        mobileVerified: true,
+        profile,
+        domainStatus,
+      });
     }
 
     if (action === "verify_otp") {
