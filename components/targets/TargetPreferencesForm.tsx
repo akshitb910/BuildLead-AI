@@ -264,7 +264,7 @@ export default function TargetPreferencesForm() {
                   rows={4}
                   value={form.businessBrief}
                   onChange={(e) => update("businessBrief", e.target.value)}
-                  placeholder="Describe your exact ideal clients, minimum order / project budget, preferred construction stages, and anything to exclude..."
+                  placeholder="Describe your exact ideal clients, minimum order / contract budget, preferred buying or project stages, and anything to exclude..."
                   className="input-dark mt-3 w-full rounded-xl px-4 py-3 text-sm leading-6"
                 />
               </label>

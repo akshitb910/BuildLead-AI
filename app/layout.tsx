@@ -13,9 +13,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BuildLead AI — Intelligent Lead Discovery",
+  title: "BuildLead AI — Autonomous B2B Lead Discovery & Outreach",
   description:
-    "Discover construction projects, identify business opportunities, and find your next customers with BuildLead AI.",
+    "Discover high-fit B2B opportunities, automatically find verified responsible decision-maker emails, and run 30-day autonomous outreach sequences with BuildLead AI.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { pickBestRecipient } from "../autopilot/run-autopilot";
 import {
   expandResponsibilitySynonyms,
+  extractCleanCompanyName,
   extractLinkedInPersonFromResult,
   extractPublishedContactsFromText,
+  filterTrustedEmails,
+  hostMatchesBrand,
+  pickOfficialWebsiteResult,
 } from "./find-contacts";
 
 describe("expandResponsibilitySynonyms", () => {
@@ -89,5 +94,80 @@ describe("extractLinkedInPersonFromResult", () => {
       organizationName: "Prestige Group",
     });
     expect(result).toBeNull();
+  });
+});
+
+describe("Apollo waterfall brand matching & trusted email filtering", () => {
+  it("matches official brand hostnames and rejects directories/news portals", () => {
+    expect(hostMatchesBrand("https://www.prestigeconstructions.com/contact", "Prestige Group")).toBe(true);
+    expect(hostMatchesBrand("https://www.indiamart.com/prestige-group", "Prestige Group")).toBe(false);
+    expect(hostMatchesBrand("https://economictimes.indiatimes.com/prestige", "Prestige Group")).toBe(false);
+
+    const picked = pickOfficialWebsiteResult(
+      [
+        { url: "https://www.indiamart.com/prestige-group" },
+        { url: "https://www.prestigeconstructions.com/contact" },
+      ],
+      "Prestige Group"
+    );
+    expect(picked?.url).toBe("https://www.prestigeconstructions.com/contact");
+  });
+
+  it("drops off-brand journalist emails and prioritizes official domain addresses", () => {
+    const trusted = filterTrustedEmails({
+      emails: [
+        "editor@economictimes.com",
+        "info@prestigeconstructions.com",
+        "rajesh.sharma@prestigeconstructions.com",
+      ],
+      officialDomain: "prestigeconstructions.com",
+      brandName: "Prestige Group",
+      personNames: ["Rajesh Sharma"],
+      responsibilityHint: "Procurement",
+    });
+
+    expect(trusted).not.toContain("editor@economictimes.com");
+    expect(trusted[0]).toBe("rajesh.sharma@prestigeconstructions.com");
+    expect(trusted).toContain("info@prestigeconstructions.com");
+  });
+
+  it("extracts clean company names from news-headline project titles", () => {
+    expect(
+      extractCleanCompanyName({
+        projectName: "Prestige Group launches 500-acre luxury township in Bengaluru",
+      })
+    ).toBe("Prestige Group");
+
+    expect(
+      extractCleanCompanyName({
+        organizationName: "Oberoi Realty",
+        projectName: "New Worli Commercial Tower",
+      })
+    ).toBe("Oberoi Realty");
+  });
+
+  it("prefers MX-verified direct emails over department inboxes and skips invalid MX domains", () => {
+    expect(
+      pickBestRecipient([
+        {
+          email: "dead@invalid-mx-domain.test",
+          emailType: "VERIFIED_DIRECT",
+          confidenceScore: 98,
+          mxVerified: false,
+        },
+        {
+          email: "procurement@brand.com",
+          emailType: "VERIFIED_DEPARTMENT",
+          confidenceScore: 85,
+          mxVerified: true,
+        },
+        {
+          email: "anita.rao@brand.com",
+          emailType: "VERIFIED_DIRECT",
+          confidenceScore: 92,
+          mxVerified: true,
+        },
+      ])
+    ).toBe("anita.rao@brand.com");
   });
 });

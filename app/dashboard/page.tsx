@@ -562,6 +562,7 @@ export default async function DashboardPage() {
               <AutopilotControlPanel
                 businessId={primaryBusiness.id}
                 businessName={primaryBusiness.name}
+                businesses={businesses.map((b) => ({ id: b.id, name: b.name }))}
               />
             </div>
           )}

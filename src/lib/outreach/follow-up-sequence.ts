@@ -258,6 +258,7 @@ export async function runDailyFollowUpSequence(params: {
     sentCount: number;
     draftCount: number;
     replyCount: number;
+    bounceCount: number;
     firstSentAt: string | null;
     lastSentAt: string | null;
   }>(
@@ -292,6 +293,13 @@ export async function runDailyFollowUpSequence(params: {
         INNER JOIN "email" er ON er."id" = r."emailId"
         WHERE er."opportunityId" = o."id"
       ) AS "replyCount",
+      (
+        SELECT COUNT(*)::int
+        FROM "emailEvent" ev
+        INNER JOIN "email" eb ON eb."id" = ev."emailId"
+        WHERE eb."opportunityId" = o."id"
+          AND ev."eventType" IN ('EMAIL.BOUNCED', 'EMAIL.COMPLAINED')
+      ) AS "bounceCount",
       MIN(COALESCE(e."sentAt", e."createdAt")) FILTER (WHERE e."status" = 'SENT') AS "firstSentAt",
       MAX(COALESCE(e."sentAt", e."createdAt")) FILTER (WHERE e."status" = 'SENT') AS "lastSentAt"
     FROM "opportunity" o
@@ -330,8 +338,8 @@ export async function runDailyFollowUpSequence(params: {
 
   for (const lead of leadsRes.rows) {
     if (followUpsGenerated >= maxThisCycle) break;
-    // Skip if a follow-up draft is already queued for this lead
-    if (lead.draftCount > 0) continue;
+    // Skip if a follow-up draft is already queued or address bounced/complained
+    if (lead.draftCount > 0 || lead.bounceCount > 0) continue;
 
     const check = evaluateFollowUpEligibility({
       opportunityStatus: lead.status,

@@ -1,26 +1,48 @@
 import { NextResponse } from "next/server";
 import { createNotification } from "@/src/lib/audit/log";
 import { pool } from "@/src/lib/db/pool";
+import { verifyResendWebhookRequest } from "@/src/lib/security/validation";
 
 /**
- * Inbound email / delivery webhook for Resend.
- * Automatically captures inbound replies (stopping the 30-day follow-up sequence)
- * and records delivery/open/bounce events in EmailEvent.
+ * Inbound email & delivery event webhook for Resend.
+ * - Fails closed when RESEND_WEBHOOK_SECRET is not configured.
+ * - Verifies Svix HMAC-SHA256 signatures (or constant-time shared secret).
+ * - Captures inbound replies (auto-stopping the 30-day follow-up sequence).
+ * - Captures hard bounces & spam complaints (auto-suppressing future sends).
  */
 export async function POST(request: Request) {
   try {
     const secret = process.env.RESEND_WEBHOOK_SECRET?.trim();
-    if (secret) {
-      const provided =
-        request.headers.get("x-webhook-secret") ||
-        request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
-        "";
-      if (provided !== secret) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-      }
+    if (!secret) {
+      return NextResponse.json(
+        { error: "RESEND_WEBHOOK_SECRET is not configured" },
+        { status: 503 }
+      );
     }
 
-    const payload = (await request.json().catch(() => null)) as {
+    const rawBody = await request.text();
+    const headerSecret =
+      request.headers.get("x-webhook-secret") ||
+      request.headers.get("authorization")?.replace(/^Bearer\s+/i, "") ||
+      null;
+
+    const valid = verifyResendWebhookRequest({
+      rawBody,
+      secret,
+      svixId: request.headers.get("svix-id"),
+      svixTimestamp: request.headers.get("svix-timestamp"),
+      svixSignature: request.headers.get("svix-signature"),
+      headerSecret,
+    });
+
+    if (!valid) {
+      return NextResponse.json(
+        { error: "Invalid webhook signature" },
+        { status: 401 }
+      );
+    }
+
+    let payload: {
       type?: string;
       data?: {
         email_id?: string;
@@ -30,7 +52,13 @@ export async function POST(request: Request) {
         html?: string;
         to?: string[];
       };
-    } | null;
+    } | null = null;
+
+    try {
+      payload = JSON.parse(rawBody);
+    } catch {
+      return NextResponse.json({ error: "Invalid JSON payload" }, { status: 400 });
+    }
 
     if (!payload?.type || !payload.data) {
       return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
@@ -38,21 +66,51 @@ export async function POST(request: Request) {
 
     const eventType = payload.type.toLowerCase();
 
-    // Handle delivery / open / click / bounce events tied to Resend messageId
+    // Handle delivery / open / click / bounce / complaint events tied to Resend messageId
     if (payload.data.email_id) {
-      const matchEmail = await pool.query<{ id: number }>(
-        `SELECT "id" FROM "email" WHERE "messageId" = $1 LIMIT 1`,
+      const matchEmail = await pool.query<{
+        id: number;
+        opportunityId: number | null;
+        toEmail: string;
+        userId: number;
+      }>(
+        `
+        SELECT e."id", e."opportunityId", e."toEmail", b."userId"
+        FROM "email" e
+        INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+        INNER JOIN "business" b ON b."id" = ea."businessId"
+        WHERE e."messageId" = $1
+        LIMIT 1
+        `,
         [payload.data.email_id]
       );
-      if (matchEmail.rows[0]) {
+
+      const matched = matchEmail.rows[0];
+      if (matched) {
         await pool.query(
           `INSERT INTO "emailEvent" ("emailId", "eventType", "metadata") VALUES ($1, $2, $3::jsonb)`,
           [
-            matchEmail.rows[0].id,
+            matched.id,
             eventType.toUpperCase(),
             JSON.stringify(payload.data),
           ]
         );
+
+        // Hard bounce or spam complaint: immediately halt follow-up sequence to protect domain reputation
+        if (eventType.includes("bounced") || eventType.includes("complained")) {
+          if (matched.opportunityId) {
+            await pool.query(
+              `UPDATE "opportunity" SET "status" = 'REJECTED' WHERE "id" = $1 AND "status" NOT IN ('WON', 'REPLIED')`,
+              [matched.opportunityId]
+            );
+          }
+          await createNotification({
+            userId: matched.userId,
+            type: "EMAIL_BOUNCE",
+            title: `Delivery suppressed: ${matched.toEmail}`,
+            message: `Event ${eventType.toUpperCase()} recorded. Follow-ups to ${matched.toEmail} were automatically stopped to protect deliverability.`,
+          });
+        }
       }
     }
 
@@ -95,7 +153,7 @@ export async function POST(request: Request) {
             [
               match.id,
               fromEmail,
-              payload.data.subject || `Re: ${match.subject}`,
+              (payload.data.subject || `Re: ${match.subject}`).slice(0, 300),
               (payload.data.text || payload.data.html || "Reply received").slice(
                 0,
                 5000

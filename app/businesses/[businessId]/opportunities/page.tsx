@@ -237,7 +237,7 @@ export default function OpportunitiesPage() {
       <BusinessHeader
         businessId={businessId}
         title="Project Opportunities"
-        subtitle="Discover real upcoming construction & capex projects, run AI lead intelligence, and launch personalized B2B outreach."
+        subtitle="Discover high-fit B2B opportunities & projects, auto-enrich verified decision-maker emails, and run personalized AI outreach."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <a

@@ -7,6 +7,8 @@ import {
 import { pool } from "@/src/lib/db/pool";
 import { sendApprovedEmailDraft } from "@/src/lib/outreach/send-email";
 
+import { isValidEmailAddress } from "@/src/lib/security/validation";
+
 type RouteContext = {
   params: Promise<{ businessId: string; emailId: string }>;
 };
@@ -41,13 +43,27 @@ export async function PATCH(
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
-    const toEmail = typeof body.toEmail === "string" ? body.toEmail.trim() : "";
-    const subject = typeof body.subject === "string" ? body.subject.trim() : "";
+    const toEmail =
+      typeof body.toEmail === "string" ? body.toEmail.trim().toLowerCase() : "";
+    const subject =
+      typeof body.subject === "string"
+        ? body.subject.replace(/[\r\n]+/g, " ").trim()
+        : "";
     const emailBody = typeof body.body === "string" ? body.body.trim() : "";
 
     if (!toEmail || !subject || !emailBody) {
       return NextResponse.json(
         { error: "Recipient email, subject, and body are required" },
+        { status: 400 }
+      );
+    }
+
+    if (
+      toEmail !== "recipient@example.com" &&
+      !isValidEmailAddress(toEmail)
+    ) {
+      return NextResponse.json(
+        { error: "Please enter a valid recipient email address" },
         { status: 400 }
       );
     }
@@ -131,13 +147,18 @@ export async function POST(
   } catch (error) {
     const message =
       error instanceof Error ? error.message : "Failed to send email";
-    const status = message.includes("approval") || message.includes("valid recipient")
-      ? 400
-      : message.includes("not configured")
-        ? 503
-        : message.includes("not found")
-          ? 404
-          : 500;
+    const status = message.includes("Daily email limit")
+      ? 429
+      : message.includes("approval") ||
+          message.includes("valid recipient") ||
+          message.includes("suppressed") ||
+          message.includes("already")
+        ? 400
+        : message.includes("not configured")
+          ? 503
+          : message.includes("not found")
+            ? 404
+            : 500;
     return NextResponse.json({ error: message }, { status });
   }
 }
@@ -161,24 +182,39 @@ export async function DELETE(
       return NextResponse.json({ error: "Invalid email ID" }, { status: 400 });
     }
 
-    const deleted = await pool.query(
-      `
-      DELETE FROM "email" e
-      USING "emailAccount" ea
-      WHERE e."emailAccountId" = ea."id"
-        AND e."id" = $1
-        AND ea."businessId" = $2
-        AND e."status" = 'DRAFT'
-      RETURNING e."id"
-      `,
-      [id, access.business.id]
-    );
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
 
-    if (deleted.rowCount === 0) {
-      return NextResponse.json(
-        { error: "Draft email not found or already sent" },
-        { status: 404 }
+      const check = await client.query<{ id: number }>(
+        `
+        SELECT e."id"
+        FROM "email" e
+        INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+        WHERE e."id" = $1
+          AND ea."businessId" = $2
+          AND e."status" = 'DRAFT'
+        LIMIT 1
+        `,
+        [id, access.business.id]
       );
+
+      if (check.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "Draft email not found or already sent" },
+          { status: 404 }
+        );
+      }
+
+      await client.query(`DELETE FROM "emailEvent" WHERE "emailId" = $1`, [id]);
+      await client.query(`DELETE FROM "email" WHERE "id" = $1`, [id]);
+      await client.query("COMMIT");
+    } catch (txErr) {
+      await client.query("ROLLBACK");
+      throw txErr;
+    } finally {
+      client.release();
     }
 
     return NextResponse.json({ deleted: true, id });

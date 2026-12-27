@@ -167,7 +167,7 @@ export default function AddProductPage() {
               maxLength={5000}
               value={form.description}
               onChange={(e) => update("description", e.target.value)}
-              placeholder="Premium porcelain tiles for commercial and residential construction projects..."
+              placeholder="Describe your product or service specifications, key USP, minimum order size, and ideal commercial applications..."
               className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
             />
           </div>

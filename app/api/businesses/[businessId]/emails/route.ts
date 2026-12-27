@@ -10,6 +10,7 @@ import {
   isEmailDeliveryConfigured,
   sendApprovedEmailDraft,
 } from "@/src/lib/outreach/send-email";
+import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 
 type RouteContext = {
   params: Promise<{ businessId: string }>;
@@ -292,7 +293,12 @@ export async function GET(_request: Request, { params }: RouteContext) {
         ? Math.round((repliedLeads / contactedLeads) * 100)
         : 0;
 
+    const dailyQuotaRes = await getUserDailyEmailQuota(access.user.id);
+
     return NextResponse.json({
+      plan: dailyQuotaRes.plan,
+      planLimits: dailyQuotaRes.limits,
+      dailyQuota: dailyQuotaRes.dailyEmailsSent,
       delivery: {
         configured: isEmailDeliveryConfigured(),
         provider: "resend",
@@ -409,9 +415,11 @@ export async function POST(request: Request, { params }: RouteContext) {
           });
           sentCount += 1;
         } catch (err) {
-          errors.push(
-            `Draft #${draft.id}: ${err instanceof Error ? err.message : "send failed"}`
-          );
+          const msg = err instanceof Error ? err.message : "send failed";
+          errors.push(`Draft #${draft.id}: ${msg}`);
+          if (msg.includes("Daily email limit")) {
+            break;
+          }
         }
       }
 

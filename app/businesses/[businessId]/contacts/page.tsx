@@ -11,6 +11,7 @@ type FoundContact = {
   role: string;
   email: string | null;
   emailType?: "VERIFIED_DIRECT" | "VERIFIED_DEPARTMENT" | "NONE";
+  mxVerified?: boolean;
   phone: string | null;
   linkedinUrl: string | null;
   website: string | null;
@@ -18,6 +19,20 @@ type FoundContact = {
   responsibilitySummary?: string | null;
   confidenceScore?: number;
   sourceUrl: string;
+};
+
+type SuggestedTargetBrand = {
+  brandName: string;
+  responsibility: string;
+  location: string;
+  reason: string;
+  sourceUrl: string;
+};
+
+type AutopilotMeta = {
+  enabled: boolean;
+  mode: "FULL_AUTOPILOT" | "DRAFT_AND_NOTIFY";
+  autoSendAuthorized: boolean;
 };
 
 type SearchResponse = {
@@ -106,7 +121,15 @@ export default function BrandPersonFinderPage() {
   const [location, setLocation] = useState("India");
 
   const [searching, setSearching] = useState(false);
+  const [autoBusyKey, setAutoBusyKey] = useState<string | null>(null);
+  const [enrichingMissing, setEnrichingMissing] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const [togglingAuto, setTogglingAuto] = useState(false);
+
   const [searchResult, setSearchResult] = useState<SearchResponse | null>(null);
+  const [suggestedBrands, setSuggestedBrands] = useState<
+    SuggestedTargetBrand[]
+  >([]);
   const [emailOverrides, setEmailOverrides] = useState<Record<number, string>>(
     {}
   );
@@ -122,6 +145,8 @@ export default function BrandPersonFinderPage() {
 
   const [dailyQuota, setDailyQuota] = useState<DailyQuota | null>(null);
   const [planLimits, setPlanLimits] = useState<PlanLimitsInfo | null>(null);
+  const [autopilot, setAutopilot] = useState<AutopilotMeta | null>(null);
+  const [missingEmailLeadsCount, setMissingEmailLeadsCount] = useState(0);
   const [savedContacts, setSavedContacts] = useState<SavedContactRow[]>([]);
   const [loadingDirectory, setLoadingDirectory] = useState(true);
 
@@ -130,11 +155,17 @@ export default function BrandPersonFinderPage() {
 
   const fetchDirectory = useCallback(async () => {
     try {
-      const res = await fetch(`/api/businesses/${businessId}/find-person`);
+      const res = await fetch(`/api/businesses/${businessId}/find-person`, {
+        cache: "no-store",
+      });
       if (!res.ok) return;
       const data = await res.json();
       if (data.dailyQuota) setDailyQuota(data.dailyQuota as DailyQuota);
       if (data.planLimits) setPlanLimits(data.planLimits as PlanLimitsInfo);
+      if (data.autopilot) setAutopilot(data.autopilot as AutopilotMeta);
+      if (typeof data.missingEmailLeadsCount === "number") {
+        setMissingEmailLeadsCount(data.missingEmailLeadsCount);
+      }
       if (Array.isArray(data.savedContacts)) {
         setSavedContacts(data.savedContacts as SavedContactRow[]);
       }
@@ -147,12 +178,18 @@ export default function BrandPersonFinderPage() {
     let active = true;
     (async () => {
       try {
-        const res = await fetch(`/api/businesses/${businessId}/find-person`);
+        const res = await fetch(`/api/businesses/${businessId}/find-person`, {
+          cache: "no-store",
+        });
         if (!res.ok || !active) return;
         const data = await res.json();
         if (!active) return;
         if (data.dailyQuota) setDailyQuota(data.dailyQuota as DailyQuota);
         if (data.planLimits) setPlanLimits(data.planLimits as PlanLimitsInfo);
+        if (data.autopilot) setAutopilot(data.autopilot as AutopilotMeta);
+        if (typeof data.missingEmailLeadsCount === "number") {
+          setMissingEmailLeadsCount(data.missingEmailLeadsCount);
+        }
         if (Array.isArray(data.savedContacts)) {
           setSavedContacts(data.savedContacts as SavedContactRow[]);
         }
@@ -166,6 +203,186 @@ export default function BrandPersonFinderPage() {
       active = false;
     };
   }, [businessId]);
+
+  const isAutoSendOn =
+    autopilot?.mode === "FULL_AUTOPILOT" && autopilot?.autoSendAuthorized;
+
+  async function handleToggleAutoSend() {
+    if (!autopilot || togglingAuto) return;
+    if (!isAutoSendOn) {
+      const ok = window.confirm(
+        "Turn ON 100% Automatic Responsible-Person Discovery & Sending?\n\nBuildLead AI will automatically find the responsible decision-maker's MX-verified email via LinkedIn, official company pages, and @domain sweeps — then write and send customized emails within your daily plan cap with zero manual email entry."
+      );
+      if (!ok) return;
+    }
+    setTogglingAuto(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/autopilot`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          isAutoSendOn
+            ? { autopilotMode: "DRAFT_AND_NOTIFY", autoSendAuthorized: false }
+            : {
+                autopilotEnabled: true,
+                autopilotMode: "FULL_AUTOPILOT",
+                autoSendAuthorized: true,
+                confirmed: true,
+              }
+        ),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Could not update autopilot");
+      setAutopilot({
+        enabled: data.autopilot.enabled,
+        mode: data.autopilot.mode,
+        autoSendAuthorized: data.autopilot.autoSendAuthorized,
+      });
+      setNotice(
+        isAutoSendOn
+          ? "Switched to Auto-Draft mode."
+          : "100% Automatic Find & Email is now ACTIVE — AI finds responsible people and emails them automatically!"
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed");
+    } finally {
+      setTogglingAuto(false);
+    }
+  }
+
+  async function handleAutoFindAndSend(
+    targetBrand: string,
+    targetRole: string,
+    targetLoc: string,
+    busyKey: string
+  ) {
+    if (!targetBrand.trim() || autoBusyKey) return;
+    if (dailyQuota && dailyQuota.exceeded) {
+      setError(
+        `Daily email limit reached (${dailyQuota.used}/${dailyQuota.limit} emails today). Upgrade your plan for 50 or 100 emails/day.`
+      );
+      return;
+    }
+
+    if (!isAutoSendOn) {
+      const ok = window.confirm(
+        `Automatically find the responsible person for "${targetRole}" at ${targetBrand}, verify their public email via our Apollo-style 4-pass waterfall, write a customized pitch, and SEND it live right now?\n\n(No manual email entry required. Tip: Turn ON Automatic Sending above to skip this prompt.)`
+      );
+      if (!ok) return;
+    }
+
+    setAutoBusyKey(busyKey);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/find-person`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "auto_find_and_send",
+          brandName: targetBrand.trim(),
+          responsibility: targetRole.trim() || "Procurement & Purchase",
+          location: targetLoc.trim(),
+          confirmed: true,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (data.searchResult) setSearchResult(data.searchResult as SearchResponse);
+        throw new Error(data.error || "Auto-find & send failed");
+      }
+
+      if (data.searchResult) {
+        const sr = data.searchResult as SearchResponse;
+        setSearchResult(sr);
+        const initialEmails: Record<number, string> = {};
+        sr.contacts.forEach((c, idx) => {
+          initialEmails[idx] = c.email || sr.verifiedEmailsFound[0] || "";
+        });
+        setEmailOverrides(initialEmails);
+      }
+      if (data.dailyQuota) setDailyQuota(data.dailyQuota as DailyQuota);
+
+      if (data.sent) {
+        setNotice(
+          `Automatic outreach SENT to ${data.contact?.fullName} (${data.contact?.role}) at ${targetBrand} <${data.email?.toEmail}>! 30-day follow-up sequence started automatically.`
+        );
+      } else if (data.sendError) {
+        setNotice(
+          `Found ${data.contact?.fullName} (${data.contact?.role}) at ${targetBrand}. ${data.sendError}`
+        );
+      }
+      await fetchDirectory();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Auto-find & send failed");
+    } finally {
+      setAutoBusyKey(null);
+    }
+  }
+
+  async function handleEnrichMissing() {
+    if (enrichingMissing) return;
+    setEnrichingMissing(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/find-person`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "enrich_missing",
+          sendNow: isAutoSendOn,
+          confirmed: isAutoSendOn,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Auto-enrichment failed");
+      if (data.dailyQuota) setDailyQuota(data.dailyQuota as DailyQuota);
+      setNotice(
+        `Apollo Waterfall complete: scanned ${data.processed} leads, verified ${data.emailsFound} decision-maker email${data.emailsFound === 1 ? "" : "s"}, and auto-sent ${data.emailsSent} email${data.emailsSent === 1 ? "" : "s"}!`
+      );
+      await fetchDirectory();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Auto-enrichment failed");
+    } finally {
+      setEnrichingMissing(false);
+    }
+  }
+
+  async function handleDiscoverSuggestions() {
+    if (loadingSuggestions) return;
+    setLoadingSuggestions(true);
+    setError("");
+    setNotice("");
+    try {
+      const res = await fetch(`/api/businesses/${businessId}/find-person`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "suggest_targets" }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Account discovery failed");
+      const brands = Array.isArray(data.brands)
+        ? (data.brands as SuggestedTargetBrand[])
+        : [];
+      setSuggestedBrands(brands);
+      if (brands.length === 0) {
+        setNotice(
+          "No new ICP target brands returned for this query — try updating your Client ICP keywords or locations."
+        );
+      } else {
+        setNotice(
+          `Discovered ${brands.length} fresh ICP target accounts — click "Auto-Find & Email" on any brand for zero-manual-entry outreach.`
+        );
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Account discovery failed");
+    } finally {
+      setLoadingSuggestions(false);
+    }
+  }
 
   async function handleSearch(event: FormEvent) {
     event.preventDefault();
@@ -401,8 +618,8 @@ export default function BrandPersonFinderPage() {
     <div className="min-h-screen bg-[#080d18] text-slate-100">
       <BusinessHeader
         businessId={businessId}
-        title="Find Responsible Person & Send Direct Mail"
-        subtitle="Enter any brand and department. BuildLead AI runs a 3-pass intelligence search across LinkedIn profiles, official company pages, and direct public email sources — then writes and sends tailored emails with 30-day follow-ups."
+        title="People Intelligence & Automatic Outreach"
+        subtitle="Apollo.io-inspired 4-pass waterfall (LinkedIn + official site + @domain sweep + live DNS MX verification). Let AI automatically discover responsible decision-makers and send tailored emails — no manual email searching or entry needed."
         action={
           <Link
             href={`/businesses/${businessId}/emails`}
@@ -463,7 +680,145 @@ export default function BrandPersonFinderPage() {
           </div>
         )}
 
-        {/* SEARCH FORM */}
+        {/* APOLLO-STYLE ZERO-TOUCH AUTOMATIC OUTREACH BAR */}
+        <section className="card-elevated relative overflow-hidden rounded-2xl border-emerald-500/25 p-5">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 via-cyan-400 to-indigo-500" />
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+                    isAutoSendOn
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                      : "border-amber-500/35 bg-amber-500/10 text-amber-200"
+                  }`}
+                >
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      isAutoSendOn
+                        ? "animate-pulse bg-emerald-400"
+                        : "bg-amber-400"
+                    }`}
+                  />
+                  {isAutoSendOn
+                    ? "Zero-Touch Auto-Send Active"
+                    : "Manual Approval Mode"}
+                </span>
+                <span className="text-xs font-semibold text-slate-300">
+                  No email searching or typing required — AI discovers, verifies
+                  DNS MX, writes &amp; sends automatically.
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {autopilot && (
+                <button
+                  type="button"
+                  onClick={handleToggleAutoSend}
+                  disabled={togglingAuto}
+                  className={`rounded-xl border px-3.5 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                    isAutoSendOn
+                      ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
+                      : "border-amber-400/50 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25"
+                  }`}
+                >
+                  {togglingAuto
+                    ? "Saving..."
+                    : isAutoSendOn
+                      ? "Auto-Send: ON"
+                      : "Turn ON Auto-Send"}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={handleEnrichMissing}
+                disabled={enrichingMissing || missingEmailLeadsCount === 0}
+                className="rounded-xl border border-cyan-500/40 bg-cyan-500/15 px-3.5 py-2 text-xs font-bold text-cyan-200 transition hover:bg-cyan-500/25 disabled:opacity-45"
+              >
+                {enrichingMissing
+                  ? "Running Waterfall Enrichment..."
+                  : `Auto-Enrich Missing Leads (${missingEmailLeadsCount})`}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleDiscoverSuggestions}
+                disabled={loadingSuggestions}
+                className="rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/25 transition hover:brightness-110 disabled:opacity-50"
+              >
+                {loadingSuggestions
+                  ? "Discovering ICP Accounts..."
+                  : "Discover ICP Target Brands →"}
+              </button>
+            </div>
+          </div>
+
+          {suggestedBrands.length > 0 && (
+            <div className="mt-5 grid gap-3 border-t border-slate-800/80 pt-5 sm:grid-cols-2 lg:grid-cols-3">
+              {suggestedBrands.map((item) => {
+                const key = `suggest-${item.brandName}`;
+                const busy = autoBusyKey === key;
+                return (
+                  <div
+                    key={item.brandName}
+                    className="flex flex-col justify-between rounded-xl border border-slate-800 bg-slate-900/70 p-4"
+                  >
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="text-sm font-extrabold text-white">
+                          {item.brandName}
+                        </h3>
+                        <span className="shrink-0 rounded-full border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-semibold text-blue-300">
+                          {item.location}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-semibold text-cyan-300">
+                        Target: {item.responsibility}
+                      </p>
+                      <p className="mt-1.5 text-[11px] leading-4 text-slate-400">
+                        {item.reason}
+                      </p>
+                    </div>
+                    <div className="mt-3 flex items-center gap-2 pt-2">
+                      <button
+                        type="button"
+                        disabled={Boolean(autoBusyKey)}
+                        onClick={() =>
+                          handleAutoFindAndSend(
+                            item.brandName,
+                            item.responsibility,
+                            item.location,
+                            key
+                          )
+                        }
+                        className="flex-1 rounded-lg bg-gradient-to-r from-emerald-600 to-cyan-600 px-3 py-2 text-xs font-bold text-white transition hover:brightness-110 disabled:opacity-50"
+                      >
+                        {busy
+                          ? "Finding & Sending..."
+                          : "Auto-Find & Email →"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setBrandName(item.brandName);
+                          setResponsibility(item.responsibility);
+                          setLocation(item.location);
+                        }}
+                        className="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-2 text-[11px] font-semibold text-slate-300 hover:text-white"
+                      >
+                        Fill
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* SEARCH / INSTANT AUTO-OUTREACH FORM */}
         <form
           onSubmit={handleSearch}
           className="card-elevated rounded-2xl p-6 sm:p-7"
@@ -490,7 +845,7 @@ export default function BrandPersonFinderPage() {
                 required
                 value={responsibility}
                 onChange={(e) => setResponsibility(e.target.value)}
-                placeholder="e.g., Procurement, Tile Sourcing, Interior Design, Vendor Empanelment"
+                placeholder="e.g., Procurement, Sourcing, Projects, IT, Partnerships"
                 className="input-dark mt-2 w-full rounded-xl px-4 py-3 text-sm"
               />
             </div>
@@ -530,19 +885,38 @@ export default function BrandPersonFinderPage() {
 
           <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-800 pt-5">
             <p className="text-xs text-slate-400">
-              3-pass live lookup: LinkedIn decision-makers (with smart role
-              synonyms) + official website contact scraping + direct named-person
-              email discovery via Firecrawl v2 &amp; Gemini AI.
+              4-pass Apollo-style waterfall: LinkedIn decision-makers + official
+              domain &amp; /contact scraping + @domain web sweep + live DNS MX
+              verification.
             </p>
-            <button
-              type="submit"
-              disabled={searching}
-              className="rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/30 transition hover:brightness-110 disabled:opacity-50"
-            >
-              {searching
-                ? "Running 3-Pass LinkedIn & Web Search..."
-                : "Find Responsible Person & Email →"}
-            </button>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="submit"
+                disabled={searching || Boolean(autoBusyKey)}
+                className="rounded-xl border border-slate-700 bg-slate-800/90 px-5 py-3 text-xs font-bold text-slate-200 transition hover:bg-slate-700 disabled:opacity-50"
+              >
+                {searching ? "Searching..." : "Search & Preview First"}
+              </button>
+              <button
+                type="button"
+                disabled={
+                  searching || Boolean(autoBusyKey) || !brandName.trim()
+                }
+                onClick={() =>
+                  handleAutoFindAndSend(
+                    brandName,
+                    responsibility,
+                    location,
+                    "form-auto"
+                  )
+                }
+                className="rounded-xl bg-gradient-to-r from-emerald-500 via-blue-600 to-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-blue-600/30 transition hover:brightness-110 disabled:opacity-50"
+              >
+                {autoBusyKey === "form-auto"
+                  ? "Auto-Finding & Sending Email..."
+                  : "Auto-Find Responsible Person & Email Now →"}
+              </button>
+            </div>
           </div>
         </form>
 
@@ -687,6 +1061,16 @@ export default function BrandPersonFinderPage() {
                               {contact.emailType === "VERIFIED_DEPARTMENT" && (
                                 <span className="rounded-full border border-blue-500/30 bg-blue-500/15 px-2.5 py-0.5 text-[10px] font-bold text-blue-200">
                                   VERIFIED BRAND EMAIL
+                                </span>
+                              )}
+                              {contact.mxVerified === true && (
+                                <span className="rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                                  ✓ MX VERIFIED
+                                </span>
+                              )}
+                              {contact.mxVerified === false && (
+                                <span className="rounded-full border border-red-500/35 bg-red-500/15 px-2.5 py-0.5 text-[10px] font-bold text-red-300">
+                                  ✕ NO MX RECORD
                                 </span>
                               )}
                             </div>

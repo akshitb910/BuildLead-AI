@@ -6,6 +6,11 @@ import {
 } from "@/src/lib/auth/require-business";
 import { pool } from "@/src/lib/db/pool";
 
+import {
+  isValidEmailAddress,
+  sanitizeHttpUrl,
+} from "@/src/lib/security/validation";
+
 type RouteContext = {
   params: Promise<{ businessId: string; opportunityId: string }>;
 };
@@ -49,20 +54,16 @@ export async function POST(
         : "";
     const fullName =
       typeof body.fullName === "string" ? body.fullName.trim() : "";
-    const role = typeof body.role === "string" ? body.role.trim() || null : null;
+    const role = typeof body.role === "string" ? body.role.trim().slice(0, 160) || null : null;
     const email =
       typeof body.email === "string" ? body.email.trim().toLowerCase() || null : null;
     const phone =
-      typeof body.phone === "string" ? body.phone.trim() || null : null;
-    const linkedinUrl =
-      typeof body.linkedinUrl === "string"
-        ? body.linkedinUrl.trim() || null
-        : null;
-    const sourceUrl =
-      typeof body.sourceUrl === "string" ? body.sourceUrl.trim() || null : null;
+      typeof body.phone === "string" ? body.phone.trim().slice(0, 50) || null : null;
+    const linkedinUrl = sanitizeHttpUrl(body.linkedinUrl, 500);
+    const sourceUrl = sanitizeHttpUrl(body.sourceUrl, 1000);
     const organizationIndustry =
       typeof body.organizationIndustry === "string"
-        ? body.organizationIndustry.trim() || null
+        ? body.organizationIndustry.trim().slice(0, 120) || null
         : null;
 
     if (!organizationName || organizationName.length > 200) {
@@ -79,7 +80,7 @@ export async function POST(
       );
     }
 
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (email && !isValidEmailAddress(email)) {
       return NextResponse.json(
         { error: "Please provide a valid email address" },
         { status: 400 }

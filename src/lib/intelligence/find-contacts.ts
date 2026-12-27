@@ -1,3 +1,4 @@
+import { resolveMx } from "node:dns/promises";
 import { generateAiText, getConfiguredAiProvider } from "@/src/lib/ai/provider";
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { pool } from "@/src/lib/db/pool";
@@ -14,6 +15,7 @@ export type DiscoveredBusinessContact = {
   role: string;
   email: string | null;
   emailType?: "VERIFIED_DIRECT" | "VERIFIED_DEPARTMENT" | "NONE";
+  mxVerified?: boolean;
   phone: string | null;
   linkedinUrl: string | null;
   website: string | null;
@@ -97,6 +99,217 @@ function isGenericInbox(email: string): boolean {
   return /^(info|contact|hello|sales|support|admin|office|procurement|purchase|vendor|projects|enquiry|inquiry|care|help|marketing|hr|careers|media|press|desk|team|bd|customercare)$/.test(
     local
   );
+}
+
+/** Hosts that list many companies and must never be treated as a brand's own site. */
+const DIRECTORY_HOST_PATTERN =
+  /linkedin\.com|facebook\.com|instagram\.com|youtube\.com|twitter\.com|wikipedia\.org|ambitionbox|glassdoor|zaubacorp|tofler|justdial|indiamart|tradeindia|crunchbase|zoominfo|rocketreach|apollo\.io|lusha|signalhire|dnb\.com|bloomberg|economictimes|timesofindia|moneycontrol|business-standard|thehindu|ndtv|livemint|reuters|yelp|yellowpages|exportersindia|sulekha|naukri|indeed/i;
+
+const FREE_MAIL_DOMAINS = new Set([
+  "gmail.com",
+  "yahoo.com",
+  "yahoo.co.in",
+  "outlook.com",
+  "hotmail.com",
+  "rediffmail.com",
+  "icloud.com",
+  "proton.me",
+  "protonmail.com",
+]);
+
+const BRAND_STOPWORDS = new Set([
+  "the",
+  "and",
+  "group",
+  "ltd",
+  "limited",
+  "pvt",
+  "private",
+  "inc",
+  "llc",
+  "llp",
+  "corp",
+  "corporation",
+  "company",
+  "india",
+  "industries",
+  "international",
+  "co",
+]);
+
+/** Significant lowercase tokens of a brand name, e.g. "Prestige Group" -> ["prestige"]. */
+export function brandTokens(brandName: string): string[] {
+  return brandName
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length >= 3 && !BRAND_STOPWORDS.has(t));
+}
+
+/** True when the URL/hostname plausibly belongs to the brand itself (not a directory). */
+export function hostMatchesBrand(urlOrHost: string, brandName: string): boolean {
+  let host = urlOrHost.toLowerCase();
+  try {
+    host = new URL(urlOrHost.includes("://") ? urlOrHost : `https://${urlOrHost}`)
+      .hostname.toLowerCase();
+  } catch {
+    // keep raw value
+  }
+  if (DIRECTORY_HOST_PATTERN.test(host)) return false;
+  const tokens = brandTokens(brandName);
+  if (tokens.length === 0) return false;
+  const compactHost = host.replace(/[^a-z0-9]/g, "");
+  // The first significant word is usually the distinctive brand name
+  // ("Elgres" in "Elgres Tiles"); trailing generic words like "tiles" are not.
+  return compactHost.includes(tokens[0]) || compactHost.includes(tokens.join(""));
+}
+
+export function pickOfficialWebsiteResult<T extends { url: string }>(
+  results: T[],
+  brandName: string
+): T | undefined {
+  const usable = results.filter(
+    (r) => r.url && !DIRECTORY_HOST_PATTERN.test(r.url)
+  );
+  return (
+    usable.find((r) => hostMatchesBrand(r.url, brandName)) ?? usable[0]
+  );
+}
+
+export function isEmailOnDomain(email: string, domain: string): boolean {
+  const emailDomain = email.split("@")[1]?.toLowerCase() ?? "";
+  const d = domain.toLowerCase().replace(/^www\./, "");
+  return emailDomain === d || emailDomain.endsWith(`.${d}`);
+}
+
+/**
+ * Keeps only emails that genuinely belong to the target brand:
+ * - addresses on the brand's official domain (or a domain matching the brand name), or
+ * - named (non-generic) addresses that clearly contain a discovered decision-maker's name.
+ * Off-brand addresses scraped from news/directories are discarded so the AI never
+ * emails the wrong organisation. Results are ordered on-domain first.
+ */
+export function filterTrustedEmails(params: {
+  emails: string[];
+  officialDomain: string | null;
+  brandName: string;
+  personNames?: string[];
+  responsibilityHint?: string;
+}): string[] {
+  const nameTokenSets = (params.personNames ?? []).map((n) =>
+    n
+      .toLowerCase()
+      .split(/\s+/)
+      .filter((t) => t.length >= 3)
+  );
+  const unique = [...new Set(params.emails.map((e) => e.trim().toLowerCase()))];
+
+  const scored: Array<{ email: string; score: number }> = [];
+  for (const email of unique) {
+    const [local, domain] = email.split("@");
+    if (!local || !domain) continue;
+
+    const onOfficial =
+      params.officialDomain !== null && isEmailOnDomain(email, params.officialDomain);
+    const brandDomain = !FREE_MAIL_DOMAINS.has(domain) && hostMatchesBrand(domain, params.brandName);
+    const namesPerson =
+      !isGenericInbox(email) &&
+      !DIRECTORY_HOST_PATTERN.test(domain) &&
+      nameTokenSets.some((tokens) => {
+        const matched = tokens.filter((tok) => local.includes(tok));
+        return matched.length >= 2 || matched.some((tok) => tok.length >= 5);
+      });
+
+    if (!onOfficial && !brandDomain && !namesPerson) continue;
+
+    let score = scoreEmailPriority(email, params.responsibilityHint);
+    if (onOfficial) score += 60;
+    else if (brandDomain) score += 40;
+    if (namesPerson) score += 30;
+    scored.push({ email, score });
+  }
+
+  return scored.sort((a, b) => b.score - a.score).map((s) => s.email);
+}
+
+const mxCache = new Map<string, boolean>();
+
+/**
+ * Apollo-style real-time DNS MX verification.
+ * Returns true if the email domain publishes MX records, false if DNS
+ * definitively reports ENOTFOUND/ENODATA, or undefined on transient timeout.
+ */
+export async function verifyEmailDomainMx(
+  email: string
+): Promise<boolean | undefined> {
+  const domain = email.split("@")[1]?.trim().toLowerCase();
+  if (!domain || !domain.includes(".")) return false;
+  if (mxCache.has(domain)) return mxCache.get(domain);
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const records = await Promise.race([
+      resolveMx(domain),
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), 2000);
+      }),
+    ]);
+    if (records === null) return undefined;
+    const valid = Array.isArray(records) && records.length > 0;
+    mxCache.set(domain, valid);
+    return valid;
+  } catch (err) {
+    const code =
+      err && typeof err === "object" && "code" in err
+        ? String((err as { code?: unknown }).code)
+        : "";
+    if (code === "ENOTFOUND" || code === "ENODATA" || code === "NXDOMAIN") {
+      mxCache.set(domain, false);
+      return false;
+    }
+    return undefined;
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+const HEADLINE_SPLIT_PATTERN =
+  /\s+(?:announces|launches|unveils|plans|breaks ground|starts|begins|opens|expands|invests|raises|secures|bags|wins|signs|acquires|to build|to develop|to set up|to invest|for|in|at)\b/i;
+
+/**
+ * Extracts a clean target company/brand name from opportunity metadata or a
+ * news-headline project title so LinkedIn & domain searches find real people
+ * instead of querying an entire news headline.
+ */
+export function extractCleanCompanyName(params: {
+  targetCompany?: string | null;
+  organizationName?: string | null;
+  stakeholders?: Array<{ name?: string; role?: string }> | null;
+  projectName: string;
+}): string {
+  const explicit = params.targetCompany?.trim() || params.organizationName?.trim();
+  if (explicit && explicit.length >= 2) {
+    return explicit.slice(0, 120);
+  }
+
+  const stakeholderName = params.stakeholders
+    ?.map((s) => s.name?.trim() || "")
+    .find((n) => n.length >= 2 && n.length <= 80);
+  if (stakeholderName) {
+    return stakeholderName;
+  }
+
+  const cleaned = params.projectName
+    .replace(/\s*[—–|:]\s*.*$/, "")
+    .trim();
+  const splitIdx = cleaned.search(HEADLINE_SPLIT_PATTERN);
+  if (splitIdx > 2) {
+    const candidate = cleaned.slice(0, splitIdx).replace(/^new\s+/i, "").trim();
+    if (candidate.length >= 2 && candidate.length <= 70) {
+      return candidate;
+    }
+  }
+
+  return cleaned.slice(0, 100) || params.projectName.slice(0, 100);
 }
 
 function scoreEmailPriority(email: string, responsibilityHint = ""): number {
@@ -432,14 +645,10 @@ export async function searchBrandDecisionMakers(params: {
     searchWeb(webPersonEmailQuery, { limit: 4 }).catch(() => []),
   ]);
 
-  // Scrape top official company contact page if search snippet lacked an email
-  const officialCandidate = officialRes.find(
-    (p) =>
-      p.url &&
-      !/linkedin\.com|facebook\.com|instagram\.com|youtube\.com|wikipedia\.org|ambitionbox|glassdoor|zaubacorp|tofler/i.test(
-        p.url
-      )
-  );
+  // Scrape top official company contact page if search snippet lacked an email.
+  // Prefer a result whose hostname actually matches the brand name (the real
+  // company website) over directories, aggregators, and news portals.
+  const officialCandidate = pickOfficialWebsiteResult(officialRes, brandName);
 
   let scrapedOfficialText = "";
   let officialWebsite: string | null = null;
@@ -534,7 +743,7 @@ export async function searchBrandDecisionMakers(params: {
       responsibilityHint: responsibility,
     });
     for (const item of extracted) {
-      if (!officialWebsite && item.website) {
+      if (!officialWebsite && item.website && hostMatchesBrand(item.website, brandName)) {
         officialWebsite = item.website;
         try {
           officialDomain = new URL(item.website).hostname
@@ -552,13 +761,122 @@ export async function searchBrandDecisionMakers(params: {
     }
   }
 
-  const verifiedEmails = [
-    ...new Set(
-      publishedContacts
-        .map((c) => c.email)
-        .filter((e): e is string => Boolean(e))
-    ),
-  ];
+  const personNameTokens = linkedInPeople.map((p) => p.fullName);
+  let verifiedEmails = filterTrustedEmails({
+    emails: publishedContacts
+      .map((c) => c.email)
+      .filter((e): e is string => Boolean(e)),
+    officialDomain,
+    brandName,
+    personNames: personNameTokens,
+  });
+
+  // Pass 2B (Apollo-style Domain Email Sweep): when officialDomain is known and
+  // we haven't found a direct named address on that domain yet, search the public
+  // web specifically for `"@officialDomain"` (press releases, PDFs, tenders, RERA).
+  const hasDirectOnDomain =
+    officialDomain !== null &&
+    verifiedEmails.some(
+      (e) => isEmailOnDomain(e, officialDomain!) && !isGenericInbox(e)
+    );
+  if (officialDomain && !hasDirectOnDomain) {
+    try {
+      const domainSweepPages = await searchWeb(
+        `"@${officialDomain}" (${roleOrClause} OR procurement OR vendor OR contact)`,
+        { limit: 4 }
+      ).catch((): Awaited<ReturnType<typeof searchWeb>> => []);
+
+      for (const page of domainSweepPages) {
+        allPages.push(page);
+        const combined = [page.title, page.description, page.markdown || ""].join(
+          "\n"
+        );
+        const extracted = extractPublishedContactsFromText({
+          text: combined,
+          sourceUrl: page.url,
+          organizationName: brandName,
+          responsibilityHint: responsibility,
+        });
+        for (const item of extracted) {
+          const key = item.email || `${item.phone}-${item.sourceUrl}`;
+          if (!seenEmails.has(key)) {
+            seenEmails.add(key);
+            publishedContacts.push(item);
+          }
+        }
+      }
+      verifiedEmails = filterTrustedEmails({
+        emails: publishedContacts
+          .map((c) => c.email)
+          .filter((e): e is string => Boolean(e)),
+        officialDomain,
+        brandName,
+        personNames: personNameTokens,
+        responsibilityHint: responsibility,
+      });
+    } catch {
+      // Non-fatal fallback
+    }
+  }
+
+  // Apollo-style official website contact/vendor page scrape when still lacking an on-domain email.
+  const hasOnDomainEmail =
+    officialDomain !== null &&
+    verifiedEmails.some((e) => isEmailOnDomain(e, officialDomain!));
+  if (officialWebsite && officialDomain && !hasOnDomainEmail) {
+    for (const path of ["/contact-us", "/contact", "/vendors", "/about"]) {
+      try {
+        const scraped = await scrapeUrl(`${officialWebsite}${path}`, {
+          timeoutMs: 9_000,
+        });
+        const text = [scraped.title, scraped.description, scraped.markdown]
+          .filter(Boolean)
+          .join("\n");
+        const extracted = extractPublishedContactsFromText({
+          text,
+          sourceUrl: `${officialWebsite}${path}`,
+          organizationName: brandName,
+          responsibilityHint: responsibility,
+        });
+        allPages.push({
+          url: `${officialWebsite}${path}`,
+          title: scraped.title,
+          description: scraped.description,
+          markdown: scraped.markdown,
+        });
+        for (const item of extracted) {
+          const key = item.email || `${item.phone}-${item.sourceUrl}`;
+          if (!seenEmails.has(key)) {
+            seenEmails.add(key);
+            publishedContacts.push(item);
+          }
+        }
+        verifiedEmails = filterTrustedEmails({
+          emails: publishedContacts
+            .map((c) => c.email)
+            .filter((e): e is string => Boolean(e)),
+          officialDomain,
+          brandName,
+          personNames: personNameTokens,
+          responsibilityHint: responsibility,
+        });
+        if (verifiedEmails.some((e) => isEmailOnDomain(e, officialDomain!))) {
+          break;
+        }
+      } catch {
+        // Contact page may not exist at this path; try the next one.
+      }
+    }
+  }
+
+  // Drop published contacts whose email is untrusted (off-brand domains)
+  const trustedSet = new Set(verifiedEmails);
+  for (let i = publishedContacts.length - 1; i >= 0; i -= 1) {
+    const email = publishedContacts[i].email;
+    if (email && !trustedSet.has(email.toLowerCase())) {
+      publishedContacts.splice(i, 1);
+    }
+  }
 
   const primaryPhone =
     publishedContacts.find((c) => c.phone)?.phone ?? null;
@@ -664,6 +982,14 @@ Return strictly JSON:
         };
         if (Array.isArray(parsed.contacts) && parsed.contacts.length > 0) {
           const verifiedSet = new Set(verifiedEmails.map((e) => e.toLowerCase()));
+          const knownLinkedinSet = new Set(
+            [
+              ...linkedInPeople.map((p) => p.linkedinUrl),
+              ...publishedContacts.map((p) => p.linkedinUrl),
+            ]
+              .filter((u): u is string => Boolean(u))
+              .map((u) => u.toLowerCase())
+          );
           const aiContacts: DiscoveredBusinessContact[] = [];
 
           for (const item of parsed.contacts.slice(0, 6)) {
@@ -693,6 +1019,20 @@ Return strictly JSON:
                   ? "VERIFIED_DIRECT"
                   : "VERIFIED_DEPARTMENT";
 
+            // Strictly enforce LinkedIn URL grounding (zero fabrication)
+            const rawLinkedin =
+              typeof item.linkedinUrl === "string"
+                ? item.linkedinUrl.trim()
+                : null;
+            const safeLinkedin =
+              rawLinkedin && knownLinkedinSet.has(rawLinkedin.toLowerCase())
+                ? rawLinkedin
+                : linkedInPeople.find(
+                    (p) =>
+                      p.fullName.toLowerCase() === fullName.toLowerCase() &&
+                      p.linkedinUrl
+                  )?.linkedinUrl ?? null;
+
             aiContacts.push({
               organizationName: brandName,
               fullName: fullName.slice(0, 120),
@@ -703,11 +1043,7 @@ Return strictly JSON:
                 typeof item.phone === "string" && item.phone.trim()
                   ? item.phone.trim().slice(0, 40)
                   : primaryPhone,
-              linkedinUrl:
-                typeof item.linkedinUrl === "string" &&
-                /linkedin\.com\//i.test(item.linkedinUrl)
-                  ? item.linkedinUrl.trim()
-                  : null,
+              linkedinUrl: safeLinkedin,
               website: officialWebsite,
               location:
                 typeof item.location === "string" && item.location.trim()
@@ -740,13 +1076,56 @@ Return strictly JSON:
     }
   }
 
+  // Pass 4 (Apollo-style real-time deliverability check): verify MX records for
+  // discovered email domains and rank MX-verified direct emails highest.
+  const uniqueEmailsToCheck = [
+    ...new Set(
+      mergedContacts
+        .map((c) => c.email)
+        .filter((e): e is string => Boolean(e))
+    ),
+  ];
+  const mxMap = new Map<string, boolean | undefined>();
+  await Promise.all(
+    uniqueEmailsToCheck.map(async (em) => {
+      mxMap.set(em.toLowerCase(), await verifyEmailDomainMx(em));
+    })
+  );
+
+  const rankedContacts = mergedContacts
+    .map((c) => {
+      const mx = c.email ? mxMap.get(c.email.toLowerCase()) : undefined;
+      const baseConfidence = c.confidenceScore ?? 70;
+      const adjustedConfidence =
+        mx === true
+          ? Math.min(99, baseConfidence + 5)
+          : mx === false
+            ? Math.max(15, baseConfidence - 30)
+            : baseConfidence;
+      return {
+        ...c,
+        mxVerified: mx,
+        confidenceScore: adjustedConfidence,
+      };
+    })
+    .sort((a, b) => {
+      const aDeliverable = a.email && a.mxVerified !== false ? 1 : 0;
+      const bDeliverable = b.email && b.mxVerified !== false ? 1 : 0;
+      if (bDeliverable !== aDeliverable) return bDeliverable - aDeliverable;
+      const aDirect = a.emailType === "VERIFIED_DIRECT" ? 1 : 0;
+      const bDirect = b.emailType === "VERIFIED_DIRECT" ? 1 : 0;
+      if (bDirect !== aDirect) return bDirect - aDirect;
+      return (b.confidenceScore ?? 0) - (a.confidenceScore ?? 0);
+    })
+    .slice(0, 6);
+
   return {
     brandName,
     responsibility,
     officialWebsite,
     officialDomain,
     verifiedEmailsFound: verifiedEmails,
-    contacts: mergedContacts.slice(0, 6),
+    contacts: rankedContacts,
     sourcesScanned: allPages.length,
   };
 }
@@ -808,11 +1187,12 @@ export async function findAndPersistStakeholderContacts(params: {
   );
   const targetRoles = (rulesRes.rows[0]?.targetRoles ?? []).slice(0, 3);
 
-  const searchedCompany =
-    params.targetCompany?.trim() ||
-    opp.organizationName ||
-    opp.extractedMetadata?.stakeholders?.[0]?.name ||
-    opp.projectName;
+  const searchedCompany = extractCleanCompanyName({
+    targetCompany: params.targetCompany,
+    organizationName: opp.organizationName,
+    stakeholders: opp.extractedMetadata?.stakeholders,
+    projectName: opp.projectName,
+  });
 
   const responsibility =
     params.responsibility?.trim() ||
@@ -828,6 +1208,14 @@ export async function findAndPersistStakeholderContacts(params: {
 
   const discovered = searchResult.contacts;
   if (discovered.length === 0) {
+    await recordAuditLog({
+      userId: params.userId,
+      businessId: params.businessId,
+      action: "STAKEHOLDER_CONTACTS_NOT_FOUND",
+      entityType: "Opportunity",
+      entityId: params.opportunityId,
+      metadata: { searchedCompany, responsibility, sourcesScanned: searchResult.sourcesScanned },
+    });
     return {
       searchedCompany,
       contactsFound: [],
@@ -865,6 +1253,9 @@ export async function findAndPersistStakeholderContacts(params: {
           )
         ).rows[0].id;
     }
+
+    let firstContactId: number | null = null;
+    let bestEmailContactId: number | null = null;
 
     for (const candidate of discovered.slice(0, 5)) {
       const existingContact = candidate.email
@@ -930,22 +1321,29 @@ export async function findAndPersistStakeholderContacts(params: {
       }
 
       // Prefer linking a contact that actually has a verified email address
-      if (contactId && (!linkedContactId || candidate.email)) {
-        if (!linkedContactId) {
-          linkedContactId = contactId;
-        }
+      if (contactId) {
+        if (!firstContactId) firstContactId = contactId;
+        if (candidate.email && !bestEmailContactId) bestEmailContactId = contactId;
       }
     }
 
+    linkedContactId = bestEmailContactId ?? linkedContactId ?? firstContactId;
+
     await client.query(
       `
-      UPDATE "opportunity"
+      UPDATE "opportunity" o
       SET
-        "organizationId" = COALESCE("organizationId", $1),
-        "contactId" = COALESCE("contactId", $2)
-      WHERE "id" = $3 AND "businessId" = $4
+        "organizationId" = COALESCE(o."organizationId", $1),
+        "contactId" = CASE
+          WHEN o."contactId" IS NOT NULL AND EXISTS (
+            SELECT 1 FROM "contact" c
+            WHERE c."id" = o."contactId" AND c."email" IS NOT NULL AND c."email" <> ''
+          ) THEN o."contactId"
+          ELSE COALESCE($2, o."contactId", $5)
+        END
+      WHERE o."id" = $3 AND o."businessId" = $4
       `,
-      [organizationId, linkedContactId, opp.opportunityId, params.businessId]
+      [organizationId, bestEmailContactId, opp.opportunityId, params.businessId, firstContactId]
     );
 
     await client.query("COMMIT");
@@ -976,3 +1374,191 @@ export async function findAndPersistStakeholderContacts(params: {
     linkedContactId,
   };
 }
+
+export type SuggestedTargetBrand = {
+  brandName: string;
+  responsibility: string;
+  location: string;
+  reason: string;
+  sourceUrl: string;
+};
+
+/**
+ * Apollo-style ICP Account Discovery: uses the business's saved industry,
+ * target company types, geographies, and target roles to discover fresh,
+ * un-contacted target brands via Firecrawl + Gemini (strictly grounded in
+ * live web results, never fabricated).
+ */
+export async function discoverIcpTargetBrands(params: {
+  businessName: string;
+  industry: string;
+  location: string;
+  companyTypes: string[];
+  locations: string[];
+  targetRoles: string[];
+  keywords: string[];
+  existingOrganizations: string[];
+}): Promise<SuggestedTargetBrand[]> {
+  if (!isFirecrawlConfigured()) {
+    throw new Error(
+      "FIRECRAWL_API_KEY is not configured. Add it in environment variables to discover target accounts."
+    );
+  }
+
+  const primaryLocation =
+    params.locations[0]?.trim() || params.location.trim() || "India";
+  const primaryType =
+    params.companyTypes[0]?.trim() ||
+    params.keywords[0]?.trim() ||
+    params.industry.trim() ||
+    "enterprise companies";
+  const secondaryType = params.companyTypes[1]?.trim() || "";
+  const defaultRole = params.targetRoles[0]?.trim() || "Procurement & Purchase";
+
+  const queries = [
+    `top "${primaryType}" companies "${primaryLocation}" (projects OR expansion OR procurement OR headquarters)`,
+    secondaryType
+      ? `leading "${secondaryType}" brands "${primaryLocation}" official website`
+      : `"${primaryType}" "${primaryLocation}" new project expansion OR vendor empanelment`,
+  ];
+
+  const batches = await Promise.all(
+    queries.map((q) =>
+      searchWeb(q, { limit: 6 }).catch(
+        (): Awaited<ReturnType<typeof searchWeb>> => []
+      )
+    )
+  );
+
+  const pages = batches.flat();
+  if (pages.length === 0) return [];
+
+  const existingSet = new Set(
+    params.existingOrganizations.map((n) => n.trim().toLowerCase())
+  );
+  const selfName = params.businessName.trim().toLowerCase();
+
+  if (getConfiguredAiProvider() !== "none") {
+    try {
+      const snippets = pages.slice(0, 12).map((p) => ({
+        url: p.url,
+        title: p.title || "",
+        description: (p.description || p.markdown || "").slice(0, 350),
+      }));
+
+      const aiRes = await generateAiText({
+        systemPrompt: `You are an Apollo.io-style B2B outbound account researcher.
+Extract 5-8 REAL target companies/brands mentioned verbatim in the provided web search snippets that match the seller's Ideal Customer Profile (ICP).
+RULES:
+1. Only output companies/brands explicitly named in the snippets. NEVER invent company names.
+2. Exclude the seller's own brand and any company in existingOrganizations.
+3. Exclude directories, news portals, Wikipedia, LinkedIn, or generic category labels.
+4. For each brand, recommend the exact decision-maker responsibility to target (e.g. "${defaultRole}").
+Return strictly JSON:
+{
+  "brands": [
+    {
+      "brandName": string,
+      "responsibility": string,
+      "location": string,
+      "reason": string (1 short sentence why this brand fits the ICP),
+      "sourceUrl": string
+    }
+  ]
+}`,
+        userPrompt: JSON.stringify({
+          sellerBusiness: params.businessName,
+          sellerIndustry: params.industry,
+          targetCompanyTypes: params.companyTypes,
+          targetLocations: params.locations,
+          targetRoles: params.targetRoles,
+          existingOrganizations: params.existingOrganizations.slice(0, 30),
+          snippets,
+        }),
+        jsonMode: true,
+        temperature: 0.2,
+        timeoutMs: 12_000,
+      });
+
+      if (aiRes) {
+        const parsed = JSON.parse(aiRes.text) as {
+          brands?: Array<Record<string, unknown>>;
+        };
+        if (Array.isArray(parsed.brands)) {
+          const out: SuggestedTargetBrand[] = [];
+          const seen = new Set<string>();
+          for (const item of parsed.brands) {
+            const brandName =
+              typeof item.brandName === "string" ? item.brandName.trim() : "";
+            const key = brandName.toLowerCase();
+            if (
+              !brandName ||
+              brandName.length < 2 ||
+              key === selfName ||
+              existingSet.has(key) ||
+              seen.has(key)
+            ) {
+              continue;
+            }
+            seen.add(key);
+            out.push({
+              brandName: brandName.slice(0, 120),
+              responsibility:
+                typeof item.responsibility === "string" &&
+                item.responsibility.trim()
+                  ? item.responsibility.trim().slice(0, 140)
+                  : defaultRole,
+              location:
+                typeof item.location === "string" && item.location.trim()
+                  ? item.location.trim().slice(0, 100)
+                  : primaryLocation,
+              reason:
+                typeof item.reason === "string" && item.reason.trim()
+                  ? item.reason.trim().slice(0, 200)
+                  : `High-fit ${primaryType} target in ${primaryLocation}`,
+              sourceUrl:
+                typeof item.sourceUrl === "string" &&
+                /^https?:\/\//i.test(item.sourceUrl)
+                  ? item.sourceUrl.trim()
+                  : pages[0]?.url || "",
+            });
+            if (out.length >= 8) break;
+          }
+          if (out.length > 0) return out;
+        }
+      }
+    } catch {
+      // Fall back to deterministic extraction below
+    }
+  }
+
+  // Deterministic fallback from non-directory page titles
+  const out: SuggestedTargetBrand[] = [];
+  const seen = new Set<string>();
+  for (const page of pages) {
+    if (!page.url || DIRECTORY_HOST_PATTERN.test(page.url)) continue;
+    const candidate = extractCleanCompanyName({ projectName: page.title || "" });
+    const key = candidate.toLowerCase();
+    if (
+      !candidate ||
+      candidate.length < 2 ||
+      key === selfName ||
+      existingSet.has(key) ||
+      seen.has(key)
+    ) {
+      continue;
+    }
+    seen.add(key);
+    out.push({
+      brandName: candidate,
+      responsibility: defaultRole,
+      location: primaryLocation,
+      reason: `Discovered ${primaryType} brand matching your ${primaryLocation} ICP`,
+      sourceUrl: page.url,
+    });
+    if (out.length >= 6) break;
+  }
+
+  return out;
+}
+

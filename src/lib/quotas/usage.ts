@@ -205,6 +205,29 @@ export async function getBusinessSubscription(businessId: number): Promise<{
   };
 }
 
+export async function getUserStripeCustomerId(
+  userId: number
+): Promise<string | null> {
+  try {
+    const res = await pool.query<{ stripeCustomerId: string }>(
+      `
+      SELECT s."stripeCustomerId"
+      FROM "subscription" s
+      INNER JOIN "business" b ON b."id" = s."businessId"
+      WHERE b."userId" = $1
+        AND s."stripeCustomerId" IS NOT NULL
+        AND s."stripeCustomerId" <> ''
+      ORDER BY s."updatedAt" DESC
+      LIMIT 1
+      `,
+      [userId]
+    );
+    return res.rows[0]?.stripeCustomerId ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getUserDailyEmailQuota(userId: number): Promise<{
   plan: PlanTier;
   limits: PlanLimits;
@@ -223,7 +246,7 @@ export async function getUserDailyEmailQuota(userId: number): Promise<{
     INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
     INNER JOIN "business" b ON b."id" = ea."businessId"
     WHERE b."userId" = $1
-      AND e."status" = 'SENT'
+      AND e."status" IN ('SENT', 'SENDING')
       AND COALESCE(e."sentAt", e."createdAt") >= $2
     `,
     [userId, dayStart.toISOString()]

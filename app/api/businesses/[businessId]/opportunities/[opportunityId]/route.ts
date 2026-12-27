@@ -282,26 +282,46 @@ export async function DELETE(
       );
     }
 
-    // Remove dependent campaign leads first to respect FK constraints cleanly
-    await pool.query(
-      `DELETE FROM "campaignLead" WHERE "opportunityId" = $1`,
-      [oppId]
-    );
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
 
-    const deleted = await pool.query(
-      `
-      DELETE FROM "opportunity"
-      WHERE "id" = $1 AND "businessId" = $2
-      RETURNING "id"
-      `,
-      [oppId, access.business.id]
-    );
-
-    if (deleted.rowCount === 0) {
-      return NextResponse.json(
-        { error: "Opportunity not found" },
-        { status: 404 }
+      const ownedCheck = await client.query<{ id: number }>(
+        `SELECT "id" FROM "opportunity" WHERE "id" = $1 AND "businessId" = $2 LIMIT 1`,
+        [oppId, access.business.id]
       );
+
+      if (ownedCheck.rowCount === 0) {
+        await client.query("ROLLBACK");
+        return NextResponse.json(
+          { error: "Opportunity not found" },
+          { status: 404 }
+        );
+      }
+
+      // Remove dependent campaign leads only for verified owned opportunity
+      await client.query(
+        `
+        DELETE FROM "campaignLead" cl
+        USING "opportunity" o
+        WHERE cl."opportunityId" = o."id"
+          AND o."id" = $1
+          AND o."businessId" = $2
+        `,
+        [oppId, access.business.id]
+      );
+
+      await client.query(
+        `DELETE FROM "opportunity" WHERE "id" = $1 AND "businessId" = $2`,
+        [oppId, access.business.id]
+      );
+
+      await client.query("COMMIT");
+    } catch (txErr) {
+      await client.query("ROLLBACK");
+      throw txErr;
+    } finally {
+      client.release();
     }
 
     await recordAuditLog({

@@ -63,6 +63,20 @@ type DailyPoint = {
 };
 
 type EmailsBoardData = {
+  plan?: "FREE" | "PRO" | "ENTERPRISE";
+  planLimits?: {
+    tier: "FREE" | "PRO" | "ENTERPRISE";
+    displayName: string;
+    dailyEmailLimit: number;
+    maxBusinesses: number;
+  };
+  dailyQuota?: {
+    used: number;
+    limit: number;
+    remaining: number;
+    percentUsed: number;
+    exceeded: boolean;
+  };
   delivery: {
     configured: boolean;
     provider: string;
@@ -402,7 +416,7 @@ export default function EmailsAnalyticsBoardPage() {
                     </p>
                   </div>
                   <Link
-                    href="/onboarding"
+                    href={`/onboarding?businessId=${businessId}`}
                     className="shrink-0 rounded-xl border border-amber-400/40 bg-slate-900/80 px-4 py-2 text-xs font-semibold text-amber-200 hover:bg-slate-800"
                   >
                     Autopilot Settings →
@@ -411,19 +425,30 @@ export default function EmailsAnalyticsBoardPage() {
               </section>
             ) : (
               <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-5 py-3.5 text-xs text-emerald-200">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
                   <strong>Live Email Delivery Active (Resend)</strong> ·{" "}
                   <span>
                     30-Day Follow-Up Sequence:{" "}
                     {data.sequenceConfig.enabled
-                      ? `ON (Every ${data.sequenceConfig.intervalDays} day for ${data.sequenceConfig.durationDays} days · Auto-stops on reply)`
+                      ? `ON (Every ${data.sequenceConfig.intervalDays} day for ${data.sequenceConfig.durationDays} days · Auto-stops on reply & bounce)`
                       : "Paused"}
                   </span>
                 </div>
-                <span className="text-emerald-300/80">
-                  Inbound Reply Webhook: /api/webhooks/resend
-                </span>
+                {data.dailyQuota && data.planLimits && (
+                  <div className="flex items-center gap-3">
+                    <span className="rounded-full border border-emerald-400/35 bg-slate-950/60 px-3 py-1 font-bold text-emerald-200">
+                      {data.planLimits.displayName}: {data.dailyQuota.used}/
+                      {data.dailyQuota.limit} sent today
+                    </span>
+                    <Link
+                      href={`/businesses/${businessId}/billing`}
+                      className="font-semibold text-cyan-300 hover:underline"
+                    >
+                      Upgrade →
+                    </Link>
+                  </div>
+                )}
               </section>
             )}
 

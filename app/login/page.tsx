@@ -58,20 +58,21 @@ export default async function LoginPage() {
             Firecrawl v2 + Gemini AI Intelligence
           </span>
           <h2 className="text-4xl font-extrabold leading-tight tracking-tight">
-            Spot upcoming projects before your competitors even hear about them.
+            Find the exact decision-maker and land in their inbox automatically.
           </h2>
           <p className="text-sm leading-6 text-slate-300">
-            Tell BuildLead AI exactly what you sell and what kind of clients you
-            want. We scan the web, filter out noise, score every opportunity,
-            find official contacts, and draft personalized outreach.
+            Tell BuildLead AI what you sell and who your ideal buyers are. Our
+            Apollo-inspired 4-pass AI discovers real opportunities, verifies
+            decision-maker emails, writes tailored pitches, and follows up daily
+            until they reply.
           </p>
 
           <div className="grid grid-cols-2 gap-3 pt-2">
             {[
-              ["Detailed Client ICP", "Exact buyers, budgets & cities"],
-              ["AI Lead Briefs", "Budgets, Timelines & Materials"],
-              ["Contact Finder", "Official Company Pages & Emails"],
-              ["Safe Outreach", "Editable Drafts · Human Approved"],
+              ["Universal Client ICP", "Any industry, buyers & geographies"],
+              ["4-Pass Waterfall Finder", "LinkedIn, @domain & live DNS MX"],
+              ["Zero-Touch Autopilot", "Auto-discovers & emails decision-makers"],
+              ["30-Day Follow-Ups", "Auto-stops on reply or bounce"],
             ].map(([title, sub]) => (
               <div
                 key={title}

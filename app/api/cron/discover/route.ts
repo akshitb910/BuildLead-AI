@@ -2,17 +2,25 @@ import { NextResponse } from "next/server";
 import { runAutopilotForBusiness } from "@/src/lib/autopilot/run-autopilot";
 import { pool } from "@/src/lib/db/pool";
 import { isFirecrawlConfigured } from "@/src/lib/firecrawl/client";
+import { timingSafeStringEqual } from "@/src/lib/security/validation";
 
 /**
  * Automated background cron runner (Vercel Cron).
  * Runs the full hands-free AI Autopilot cycle (Discover -> Enrich -> Find Responsible
  * Contacts -> Write Customized Emails -> Auto-Send if authorized) for every scheduled business.
  */
+export const maxDuration = 60;
+
+// Stop starting new businesses after 45s so an in-flight run finishes safely
+// inside the 60s serverless limit across all Vercel tiers. Deferred businesses
+// remain due and execute on the next cron invocation.
+const CRON_TIME_BUDGET_MS = 45_000;
+
 export async function GET(request: Request) {
   const cronSecret = process.env.CRON_SECRET?.trim();
   const authHeader = request.headers.get("authorization") || "";
 
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!cronSecret || !timingSafeStringEqual(authHeader, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
@@ -46,7 +54,7 @@ export async function GET(request: Request) {
       WHERE ds."enabled" = true
         AND (ds."nextRunAt" IS NULL OR ds."nextRunAt" <= NOW())
       ORDER BY ds."nextRunAt" ASC NULLS FIRST
-      LIMIT 5
+      LIMIT 10
       `
     );
 
@@ -56,10 +64,18 @@ export async function GET(request: Request) {
       contactsFound: number;
       emailsDrafted: number;
       emailsSent: number;
+      followUpsSent: number;
       error?: string;
     }> = [];
 
+    const startedAt = Date.now();
+    let deferred = 0;
+
     for (const job of dueRes.rows) {
+      if (Date.now() - startedAt > CRON_TIME_BUDGET_MS) {
+        deferred += 1;
+        continue;
+      }
       try {
         const result = await runAutopilotForBusiness({
           businessId: job.businessId,
@@ -75,21 +91,25 @@ export async function GET(request: Request) {
           contactsFound: result.contactsFound,
           emailsDrafted: result.emailsDrafted,
           emailsSent: result.emailsSent,
+          followUpsSent: result.followUpsSent,
         });
       } catch (err) {
+        console.error(`Cron autopilot failed for business ${job.businessId}:`, err);
         summary.push({
           businessId: job.businessId,
           projectsDiscovered: 0,
           contactsFound: 0,
           emailsDrafted: 0,
           emailsSent: 0,
-          error: err instanceof Error ? err.message : "Autopilot run failed",
+          followUpsSent: 0,
+          error: "Autopilot run failed",
         });
       }
     }
 
     return NextResponse.json({
       processed: summary.length,
+      deferred,
       summary,
     });
   } catch (error) {

@@ -9,6 +9,7 @@ import {
 import {
   getBusinessSubscription,
   getBusinessUsageSummary,
+  getUserStripeCustomerId,
   PLAN_LIMITS,
 } from "@/src/lib/quotas/usage";
 
@@ -30,9 +31,10 @@ export async function GET(
       );
     }
 
-    const [subscription, usage] = await Promise.all([
+    const [subscription, usage, userStripeCustomerId] = await Promise.all([
       getBusinessSubscription(access.business.id),
       getBusinessUsageSummary(access.business.id, access.user.id),
+      getUserStripeCustomerId(access.user.id),
     ]);
 
     return NextResponse.json({
@@ -40,7 +42,12 @@ export async function GET(
         id: access.business.id,
         name: access.business.name,
       },
-      subscription,
+      subscription: {
+        ...subscription,
+        plan: usage.plan,
+        stripeCustomerId:
+          subscription.stripeCustomerId || userStripeCustomerId,
+      },
       usage,
       plans: PLAN_LIMITS,
       stripeConfigured: isStripeConfigured(),
@@ -88,17 +95,22 @@ export async function POST(
       new URL(request.url).origin;
     const billingUrl = `${origin}/businesses/${access.business.id}/billing`;
 
-    const subscription = await getBusinessSubscription(access.business.id);
+    const [subscription, userStripeCustomerId] = await Promise.all([
+      getBusinessSubscription(access.business.id),
+      getUserStripeCustomerId(access.user.id),
+    ]);
+    const effectiveCustomerId =
+      subscription.stripeCustomerId || userStripeCustomerId;
 
     if (body.action === "portal") {
-      if (!subscription.stripeCustomerId) {
+      if (!effectiveCustomerId) {
         return NextResponse.json(
-          { error: "No active Stripe customer found for this business yet." },
+          { error: "No active Stripe customer found for your account yet." },
           { status: 400 }
         );
       }
       const portal = await createStripeBillingPortalSession({
-        stripeCustomerId: subscription.stripeCustomerId,
+        stripeCustomerId: effectiveCustomerId,
         returnUrl: billingUrl,
       });
       return NextResponse.json({ url: portal.url });
@@ -109,7 +121,7 @@ export async function POST(
       businessId: access.business.id,
       businessName: access.business.name,
       customerEmail: access.user.email,
-      stripeCustomerId: subscription.stripeCustomerId,
+      stripeCustomerId: effectiveCustomerId,
       plan,
       successUrl: `${billingUrl}?checkout=success`,
       cancelUrl: `${billingUrl}?checkout=canceled`,

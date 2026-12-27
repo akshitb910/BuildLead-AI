@@ -1,6 +1,7 @@
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { pool } from "@/src/lib/db/pool";
 import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
+import { isValidEmailAddress } from "@/src/lib/security/validation";
 
 export function isEmailDeliveryConfigured(): boolean {
   return Boolean(
@@ -24,6 +25,12 @@ export async function sendApprovedEmailDraft(params: {
     );
   }
 
+  if (!isEmailDeliveryConfigured()) {
+    throw new Error(
+      "Email delivery provider (RESEND_API_KEY and EMAIL_FROM) is not configured yet. Your draft is saved safely — you can copy it or open it in your email client, or add Resend credentials to send directly from BuildLead AI."
+    );
+  }
+
   const dailyQuota = await getUserDailyEmailQuota(params.userId);
   if (dailyQuota.dailyEmailsSent.exceeded) {
     throw new Error(
@@ -31,74 +38,129 @@ export async function sendApprovedEmailDraft(params: {
     );
   }
 
-  const emailRes = await pool.query<{
+  // Atomically claim the draft ('DRAFT' -> 'SENDING') to prevent duplicate sends
+  // under concurrent clicks or overlapping autopilot runs.
+  const claimRes = await pool.query<{
     id: number;
     toEmail: string;
     subject: string;
     body: string;
-    status: string;
     opportunityId: number | null;
     campaignLeadId: number | null;
     businessId: number;
   }>(
     `
-    SELECT
+    UPDATE "email" e
+    SET "status" = 'SENDING'
+    FROM "emailAccount" ea
+    WHERE e."emailAccountId" = ea."id"
+      AND e."id" = $1
+      AND ea."businessId" = $2
+      AND e."status" = 'DRAFT'
+    RETURNING
       e."id",
       e."toEmail",
       e."subject",
       e."body",
-      e."status",
       e."opportunityId",
       e."campaignLeadId",
       ea."businessId"
-    FROM "email" e
-    INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
-    WHERE e."id" = $1 AND ea."businessId" = $2
-    LIMIT 1
     `,
     [params.emailId, params.businessId]
   );
 
-  const draft = emailRes.rows[0];
+  const draft = claimRes.rows[0];
   if (!draft) {
-    throw new Error("Email draft not found");
+    const existing = await pool.query<{ status: string }>(
+      `
+      SELECT e."status"
+      FROM "email" e
+      INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+      WHERE e."id" = $1 AND ea."businessId" = $2
+      LIMIT 1
+      `,
+      [params.emailId, params.businessId]
+    );
+    if (!existing.rows[0]) {
+      throw new Error("Email draft not found");
+    }
+    if (existing.rows[0].status === "SENT") {
+      throw new Error("This email has already been sent.");
+    }
+    throw new Error("This email is already being sent. Please wait a moment.");
   }
 
-  if (draft.status === "SENT") {
-    throw new Error("This email has already been sent.");
-  }
+  const revertToDraft = async () => {
+    await pool.query(
+      `UPDATE "email" SET "status" = 'DRAFT' WHERE "id" = $1 AND "status" = 'SENDING'`,
+      [draft.id]
+    );
+  };
 
-  if (
-    !draft.toEmail ||
-    draft.toEmail === "recipient@example.com" ||
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.toEmail)
-  ) {
+  if (!isValidEmailAddress(draft.toEmail)) {
+    await revertToDraft();
     throw new Error(
       "Please enter a valid recipient email address before sending."
     );
   }
 
-  if (!isEmailDeliveryConfigured()) {
+  const normalizedTo = draft.toEmail.trim().toLowerCase();
+
+  // Suppression guard: never send again to an address that previously bounced or complained
+  const suppressedRes = await pool.query<{ eventType: string }>(
+    `
+    SELECT ev."eventType"
+    FROM "emailEvent" ev
+    INNER JOIN "email" e ON e."id" = ev."emailId"
+    INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+    WHERE ea."businessId" = $1
+      AND lower(e."toEmail") = $2
+      AND ev."eventType" IN ('EMAIL.BOUNCED', 'EMAIL.COMPLAINED')
+    LIMIT 1
+    `,
+    [params.businessId, normalizedTo]
+  );
+
+  if (suppressedRes.rows[0]) {
+    await revertToDraft();
     throw new Error(
-      "Email delivery provider (RESEND_API_KEY and EMAIL_FROM) is not configured yet. Your draft is saved safely — you can copy it or open it in your email client, or add Resend credentials to send directly from BuildLead AI."
+      `Sending suppressed: ${normalizedTo} previously recorded ${suppressedRes.rows[0].eventType}.`
     );
   }
 
-  const resendResponse = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from: process.env.EMAIL_FROM!.trim(),
-      to: [draft.toEmail],
-      subject: draft.subject,
-      text: draft.body,
-    }),
-  });
+  const payload: Record<string, unknown> = {
+    from: process.env.EMAIL_FROM!.trim(),
+    to: [normalizedTo],
+    subject: draft.subject.replace(/[\r\n]+/g, " ").trim(),
+    text: draft.body,
+  };
+
+  const replyTo = process.env.EMAIL_REPLY_TO?.trim();
+  if (replyTo && isValidEmailAddress(replyTo)) {
+    payload.reply_to = replyTo;
+  }
+
+  let resendResponse: Response;
+  try {
+    resendResponse = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch (networkErr) {
+    await revertToDraft();
+    throw new Error(
+      `Network error reaching email provider: ${
+        networkErr instanceof Error ? networkErr.message : "connection failed"
+      }`
+    );
+  }
 
   if (!resendResponse.ok) {
+    await revertToDraft();
     const errBody = await resendResponse.text().catch(() => "");
     throw new Error(
       `Email provider rejected the message (HTTP ${resendResponse.status}): ${errBody.slice(0, 200)}`
@@ -150,7 +212,7 @@ export async function sendApprovedEmailDraft(params: {
     entityType: "Email",
     entityId: draft.id,
     metadata: {
-      toEmail: draft.toEmail,
+      toEmail: normalizedTo,
       opportunityId: draft.opportunityId,
       messageId,
     },
