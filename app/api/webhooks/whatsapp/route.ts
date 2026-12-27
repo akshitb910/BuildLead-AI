@@ -35,17 +35,43 @@ export async function GET(request: Request) {
   return NextResponse.json({ error: "Verification failed" }, { status: 403 });
 }
 
-function verifyMetaHubSignature(rawBody: string, header: string | null): boolean {
-  const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
-  if (!appSecret) return true; // Only enforced when WHATSAPP_APP_SECRET is configured
-  if (!header || !header.startsWith("sha256=")) return false;
+function verifyMetaHubSignature(
+  rawBody: string,
+  header: string | null,
+  appSecret: string
+): boolean {
+  if (!appSecret || !header || !header.startsWith("sha256=")) return false;
   const expected = crypto
     .createHmac("sha256", appSecret)
     .update(rawBody, "utf8")
     .digest("hex");
   const provided = header.slice("sha256=".length);
+  if (provided.length !== expected.length || !/^[0-9a-f]+$/i.test(provided)) {
+    return false;
+  }
   const a = Buffer.from(expected, "hex");
   const b = Buffer.from(provided, "hex");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+function verifyTwilioSignature(params: {
+  url: string;
+  form: URLSearchParams;
+  signatureHeader: string | null;
+  authToken: string;
+}): boolean {
+  if (!params.authToken || !params.signatureHeader) return false;
+  const entries = Array.from(params.form.entries()).sort(([a], [b]) =>
+    a.localeCompare(b)
+  );
+  const data = entries.reduce((acc, [k, v]) => acc + k + v, params.url);
+  const expected = crypto
+    .createHmac("sha1", params.authToken)
+    .update(data, "utf8")
+    .digest("base64");
+  const a = Buffer.from(expected, "utf8");
+  const b = Buffer.from(params.signatureHeader.trim(), "utf8");
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
 }
@@ -171,7 +197,27 @@ export async function POST(request: Request) {
 
     // Twilio WhatsApp form-urlencoded webhook
     if (contentType.includes("application/x-www-form-urlencoded")) {
+      const twilioAuthToken = process.env.TWILIO_AUTH_TOKEN?.trim();
+      if (!twilioAuthToken) {
+        return NextResponse.json(
+          { error: "TWILIO_AUTH_TOKEN is not configured" },
+          { status: 503 }
+        );
+      }
       const form = new URLSearchParams(rawBody);
+      if (
+        !verifyTwilioSignature({
+          url: request.url,
+          form,
+          signatureHeader: request.headers.get("x-twilio-signature"),
+          authToken: twilioAuthToken,
+        })
+      ) {
+        return NextResponse.json(
+          { error: "Invalid Twilio signature" },
+          { status: 401 }
+        );
+      }
       const fromRaw = (form.get("From") || "").replace(/^whatsapp:/i, "");
       const bodyText = form.get("Body") || "";
       if (fromRaw && bodyText) {
@@ -184,10 +230,18 @@ export async function POST(request: Request) {
     }
 
     // Meta WhatsApp Cloud API JSON webhook
+    const appSecret = process.env.WHATSAPP_APP_SECRET?.trim();
+    if (!appSecret) {
+      return NextResponse.json(
+        { error: "WHATSAPP_APP_SECRET is not configured" },
+        { status: 503 }
+      );
+    }
     if (
       !verifyMetaHubSignature(
         rawBody,
-        request.headers.get("x-hub-signature-256")
+        request.headers.get("x-hub-signature-256"),
+        appSecret
       )
     ) {
       return NextResponse.json({ error: "Invalid signature" }, { status: 401 });

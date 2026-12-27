@@ -181,7 +181,10 @@ export default async function SettingsPage() {
         </div>
       </section>
 
-      <AccountSettingsClient email={user.email} />
+      <AccountSettingsClient
+        email={user.email}
+        initialName={user.name || ""}
+      />
     </main>
   );
 }

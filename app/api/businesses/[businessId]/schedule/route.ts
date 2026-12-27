@@ -115,13 +115,17 @@ export async function GET(_request: Request, { params }: RouteContext) {
         running: number;
         completed: number;
         failed: number;
+        retrying: number;
+        lastFailedAt: string | null;
       }>(
         `
         SELECT
           COUNT(*) FILTER (WHERE "status" = 'PENDING')::int AS "pending",
           COUNT(*) FILTER (WHERE "status" = 'RUNNING')::int AS "running",
           COUNT(*) FILTER (WHERE "status" = 'COMPLETED')::int AS "completed",
-          COUNT(*) FILTER (WHERE "status" = 'FAILED')::int AS "failed"
+          COUNT(*) FILTER (WHERE "status" = 'FAILED')::int AS "failed",
+          COUNT(*) FILTER (WHERE "status" = 'PENDING' AND "attempts" > 0)::int AS "retrying",
+          MAX("completedAt") FILTER (WHERE "status" = 'FAILED') AS "lastFailedAt"
         FROM "backgroundJob"
         WHERE "businessId" = $1
         `,
@@ -228,12 +232,14 @@ export async function GET(_request: Request, { params }: RouteContext) {
         activeWorkers: workerRes.rows,
       },
       jobs: {
-        counts: jobCountsRes.rows[0] ?? {
-          pending: 0,
-          running: 0,
-          completed: 0,
-          failed: 0,
+        counts: {
+          pending: jobCountsRes.rows[0]?.pending ?? 0,
+          running: jobCountsRes.rows[0]?.running ?? 0,
+          completed: jobCountsRes.rows[0]?.completed ?? 0,
+          failed: jobCountsRes.rows[0]?.failed ?? 0,
+          retrying: jobCountsRes.rows[0]?.retrying ?? 0,
         },
+        lastFailedAt: jobCountsRes.rows[0]?.lastFailedAt ?? null,
         recent: recentJobsRes.rows,
       },
       metrics30d: {

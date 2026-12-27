@@ -35,13 +35,16 @@ type ActivityPayload = {
       running: number;
       completed: number;
       failed: number;
+      retrying?: number;
     };
+    lastFailedAt?: string | null;
     recent: Array<{
       id: number;
       jobType: string;
       status: string;
       attempts: number;
       maxAttempts: number;
+      nextRetryAt?: string | null;
       durationMs: number | null;
       lastError: string | null;
       createdAt: string;
@@ -236,6 +239,7 @@ export default function AutopilotActivityPanel({
           </p>
           <p className="text-[11px] text-slate-400">
             {c.completed} completed · {c.failed} failed
+            {(c.retrying ?? 0) > 0 ? ` · ${c.retrying} retrying` : ""}
           </p>
         </div>
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
@@ -244,10 +248,10 @@ export default function AutopilotActivityPanel({
           </p>
           <p className="mt-1 text-xs font-semibold text-sky-300">
             {data.metrics30d.projectsDiscovered} projects ·{" "}
-            {data.metrics30d.contactsFound} contacts
+            {data.metrics30d.opportunitiesMatched} matches
           </p>
           <p className="text-[11px] text-slate-400">
-            {data.metrics30d.emailsFound} public emails ({data.metrics30d.mxVerifiedCount} MX checked)
+            {data.metrics30d.contactsFound} contacts ({data.metrics30d.emailsFound} public emails, {data.metrics30d.mxVerifiedCount} MX checked)
           </p>
         </div>
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
@@ -265,9 +269,10 @@ export default function AutopilotActivityPanel({
         </div>
         <div className="rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
           <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-            Last Heartbeat / Next Run
+            Runs &amp; Heartbeat
           </p>
           <p className="mt-1 truncate text-xs font-semibold text-white">
+            Heartbeat:{" "}
             {w.latest?.lastHeartbeatAt
               ? new Date(w.latest.lastHeartbeatAt).toLocaleTimeString([], {
                   hour: "2-digit",
@@ -277,15 +282,37 @@ export default function AutopilotActivityPanel({
           </p>
           <p className="truncate text-[11px] text-slate-400">
             Next:{" "}
-            {s.nextRunAt
+            {s.enabled && s.nextRunAt
               ? new Date(s.nextRunAt).toLocaleTimeString([], {
                   hour: "2-digit",
                   minute: "2-digit",
                 })
               : "Paused"}
           </p>
+          <p className="truncate text-[10px] text-slate-400">
+            Last OK:{" "}
+            {s.lastSuccessAt
+              ? new Date(s.lastSuccessAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "None"}{" "}
+            · Failed:{" "}
+            {data.jobs.lastFailedAt
+              ? new Date(data.jobs.lastFailedAt).toLocaleTimeString([], {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                })
+              : "None"}
+          </p>
         </div>
       </div>
+
+      {data.providerUsage.budget.exceeded && data.providerUsage.budget.reason && (
+        <p className="mt-3 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+          Provider budget limit reached: {data.providerUsage.budget.reason}
+        </p>
+      )}
 
       {/* SCHEDULE & BUDGET CONTROLS */}
       <div className="mt-4 grid gap-3 rounded-xl border border-white/[0.08] bg-white/[0.02] p-4 text-xs sm:grid-cols-2 lg:grid-cols-4">
