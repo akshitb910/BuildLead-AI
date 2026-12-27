@@ -83,7 +83,7 @@ export default function DownloadAppActions({
     }
 
     setManualNotice(
-      "Direct install prompt is not active in this browser session. In Android Chrome tap the ⋮ menu → Install app (or Add to Home screen). On iPhone Safari tap Share → Add to Home Screen."
+      "Direct install prompt is not active in this browser session. In Android Chrome tap ⋮ → Install app. On iPhone Safari tap Share → Add to Home Screen."
     );
   }
 
@@ -95,17 +95,17 @@ export default function DownloadAppActions({
             type="button"
             disabled={installing}
             onClick={handlePwaInstall}
-            className="btn-primary-pro min-h-[46px] rounded-xl px-6 py-3 text-sm font-semibold text-white disabled:opacity-50"
+            className="btn-primary min-h-[44px] px-5 py-2.5 text-sm disabled:opacity-50"
           >
             {installing
               ? "Opening Install Prompt..."
               : installPrompt
-                ? "Install BuildLead AI (1-Tap) →"
-                : "Install BuildLead AI (Chrome / PWA)"}
+                ? "Install BuildLead AI (1-Tap)"
+                : "Install via Chrome (PWA)"}
           </button>
         ) : (
-          <span className="inline-flex min-h-[46px] items-center rounded-xl border border-emerald-500/35 bg-emerald-500/15 px-5 py-2.5 text-sm font-semibold text-emerald-200">
-            ✓ BuildLead AI Is Installed on This Device
+          <span className="inline-flex min-h-[44px] items-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800">
+            ✓ Installed on This Device
           </span>
         )}
 
@@ -113,19 +113,18 @@ export default function DownloadAppActions({
           <a
             href={apkUrl}
             download={apkFileName}
-            className="inline-flex min-h-[46px] items-center gap-2 rounded-xl border border-emerald-400/35 bg-emerald-500/15 px-5 py-3 text-sm font-semibold text-emerald-100 transition hover:bg-emerald-500/25"
+            className="btn-secondary min-h-[44px] gap-2 px-5 py-2.5 text-sm"
           >
             <span>Download Android APK (v{versionName})</span>
             {apkSizeLabel && (
-              <span className="rounded-md bg-black/25 px-1.5 py-0.5 text-[11px] font-medium text-emerald-200">
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">
                 {apkSizeLabel}
               </span>
             )}
           </a>
         ) : (
-          <span className="inline-flex min-h-[46px] items-center rounded-xl border border-white/[0.12] bg-white/[0.04] px-4 py-2.5 text-xs font-medium text-slate-300">
-            Android APK package is being prepared — use 1-Tap Chrome Install
-            above right now
+          <span className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-xs font-medium text-slate-600">
+            Android APK is being prepared — use Chrome Install above
           </span>
         )}
       </div>
@@ -133,7 +132,7 @@ export default function DownloadAppActions({
       {manualNotice && (
         <div
           role="status"
-          className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-xs leading-5 text-sky-100"
+          className="rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-xs leading-5 text-blue-900"
         >
           {manualNotice}
         </div>

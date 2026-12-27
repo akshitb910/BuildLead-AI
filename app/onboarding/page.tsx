@@ -547,14 +547,16 @@ function OnboardingContent() {
 
 export default function OnboardingPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen py-16 text-center text-sm text-slate-400">
-          Loading setup...
-        </div>
-      }
-    >
-      <OnboardingContent />
-    </Suspense>
+    <div className="min-h-screen bg-[#0b1220] text-slate-100">
+      <Suspense
+        fallback={
+          <div className="min-h-screen py-16 text-center text-sm text-slate-400">
+            Loading setup...
+          </div>
+        }
+      >
+        <OnboardingContent />
+      </Suspense>
+    </div>
   );
 }

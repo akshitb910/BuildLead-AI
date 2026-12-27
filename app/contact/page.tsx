@@ -22,54 +22,54 @@ export default async function ContactPage({
   const initialPlan = typeof params?.plan === "string" ? params.plan : "";
 
   return (
-    <main className="mx-auto max-w-4xl px-5 py-14 text-slate-100 sm:px-8">
+    <main className="mx-auto max-w-4xl px-5 py-14 text-slate-900 sm:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href="/"
-          className="text-xs font-semibold text-sky-400 hover:underline"
+          className="text-xs font-semibold text-blue-600 hover:underline"
         >
           ← Back to BuildLead AI
         </Link>
-        <div className="flex items-center gap-4 text-xs font-semibold text-slate-400">
-          <Link href="/pricing" className="hover:text-white">
+        <div className="flex items-center gap-4 text-xs font-medium text-slate-600">
+          <Link href="/pricing" className="hover:text-slate-900">
             Pricing
           </Link>
-          <Link href="/privacy" className="hover:text-white">
+          <Link href="/privacy" className="hover:text-slate-900">
             Privacy
           </Link>
-          <Link href="/login" className="text-sky-300 hover:underline">
+          <Link href="/login" className="font-semibold text-blue-600 hover:underline">
             Sign in
           </Link>
         </div>
       </div>
 
-      <div className="mt-6 grid gap-8 lg:grid-cols-12">
+      <div className="mt-8 grid gap-8 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
+          <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">
             Contact &amp; Support
           </p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight text-white">
+          <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900">
             Talk to the BuildLead AI team
           </h1>
-          <p className="mt-3 text-sm leading-6 text-slate-300">
+          <p className="mt-3 text-sm leading-6 text-slate-600">
             Need higher plan limits during beta, help configuring custom domain
             email sending, or assistance with your workspace? Send us a message
-            and we&apos;ll reply directly by email.
+            and we&apos;ll reply by email.
           </p>
 
-          <div className="mt-6 space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 text-xs leading-6 text-slate-300">
+          <div className="surface-card mt-6 space-y-3 p-5 text-xs leading-6 text-slate-600">
             <div>
-              <p className="font-semibold text-white">Plan &amp; Sales Inquiries</p>
-              <p className="text-slate-400">
+              <p className="font-semibold text-slate-900">Plan &amp; Sales Inquiries</p>
+              <p>
                 Request Growth Pro (50/day, 2 businesses) or Multi-Business
                 Scale (100/day, 4 businesses) onboarding.
               </p>
             </div>
             <div>
-              <p className="font-semibold text-white">Privacy &amp; Opt-Out Requests</p>
-              <p className="text-slate-400">
-                Signed-in users can also delete their account anytime in{" "}
-                <Link href="/settings" className="text-sky-300 hover:underline">
+              <p className="font-semibold text-slate-900">Privacy &amp; Data Deletion</p>
+              <p>
+                Signed-in users can permanently delete their account anytime in{" "}
+                <Link href="/settings" className="text-blue-600 hover:underline">
                   Account Settings
                 </Link>
                 .
@@ -78,7 +78,7 @@ export default async function ContactPage({
           </div>
         </div>
 
-        <div className="card-elevated rounded-2xl p-6 sm:p-8 lg:col-span-7">
+        <div className="surface-card p-6 sm:p-8 lg:col-span-7">
           <ContactForm initialTopic={initialTopic} initialPlan={initialPlan} />
         </div>
       </div>

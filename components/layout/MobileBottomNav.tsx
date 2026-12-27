@@ -53,7 +53,7 @@ export default function MobileBottomNav() {
 
   const tabs = [
     {
-      label: "Home",
+      label: "Overview",
       href: "/dashboard",
       active: pathname === "/dashboard",
       icon: (
@@ -63,39 +63,7 @@ export default function MobileBottomNav() {
       ),
     },
     {
-      label: "Auto-Send",
-      href: activeBusinessId ? `/businesses/${activeBusinessId}/contacts` : "/onboarding",
-      active: pathname.includes("/contacts"),
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.9">
-          <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" strokeLinejoin="round" />
-        </svg>
-      ),
-    },
-    {
-      label: "Personal AI",
-      href: activeBusinessId ? `/assistant?businessId=${activeBusinessId}` : "/assistant",
-      active: pathname.startsWith("/assistant"),
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.9">
-          <path d="M12 3a9 9 0 0 0-7.8 13.5L3 21l4.6-1.2A9 9 0 1 0 12 3Z" strokeLinejoin="round" />
-          <path d="M8.5 11.5h.01M12 11.5h.01M15.5 11.5h.01" strokeLinecap="round" strokeWidth="2.5" />
-        </svg>
-      ),
-    },
-    {
-      label: "Emails",
-      href: activeBusinessId ? `/businesses/${activeBusinessId}/emails` : "/dashboard",
-      active: pathname.includes("/emails"),
-      icon: (
-        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.9">
-          <rect x="3" y="5" width="18" height="14" rx="2.5" />
-          <path d="m4 7 8 6 8-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      ),
-    },
-    {
-      label: "Leads",
+      label: "Projects",
       href: activeBusinessId ? `/businesses/${activeBusinessId}/opportunities` : "/dashboard",
       active: pathname.includes("/opportunities"),
       icon: (
@@ -106,12 +74,45 @@ export default function MobileBottomNav() {
         </svg>
       ),
     },
+    {
+      label: "Contacts",
+      href: activeBusinessId ? `/businesses/${activeBusinessId}/contacts` : "/onboarding",
+      active: pathname.includes("/contacts"),
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.9">
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+        </svg>
+      ),
+    },
+    {
+      label: "Outreach",
+      href: activeBusinessId ? `/businesses/${activeBusinessId}/emails` : "/dashboard",
+      active: pathname.includes("/emails"),
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.9">
+          <rect x="3" y="5" width="18" height="14" rx="2.5" />
+          <path d="m4 7 8 6 8-6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      ),
+    },
+    {
+      label: "Auto",
+      href: activeBusinessId ? `/businesses/${activeBusinessId}/automation` : "/settings",
+      active: pathname.includes("/automation") || pathname === "/settings",
+      icon: (
+        <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.9">
+          <path d="M13 2 3 14h7l-1 8 10-12h-7l1-8Z" strokeLinejoin="round" />
+        </svg>
+      ),
+    },
   ];
 
   return (
     <nav
       aria-label="Mobile navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.1] bg-[#050811]/92 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur-xl md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 backdrop-blur md:hidden"
     >
       <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
         {tabs.map((tab) => (
@@ -120,8 +121,8 @@ export default function MobileBottomNav() {
             href={tab.href}
             className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-semibold transition ${
               tab.active
-                ? "bg-sky-500/15 text-sky-300"
-                : "text-slate-400 hover:text-white"
+                ? "bg-blue-50 text-blue-700"
+                : "text-slate-500 hover:text-slate-900"
             }`}
           >
             {tab.icon}

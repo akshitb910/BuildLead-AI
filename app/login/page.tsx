@@ -8,7 +8,10 @@ import { redirect } from "next/navigation";
 export const metadata: Metadata = {
   title: "Sign In",
   description:
-    "Sign in to BuildLead AI with Google or your official business email to discover projects and match your products.",
+    "Sign in to BuildLead AI with Google or email verification code to manage your B2B project intelligence workspace.",
+  alternates: {
+    canonical: "/login",
+  },
 };
 
 export default async function LoginPage() {
@@ -30,15 +33,15 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-5 py-10 text-slate-100">
-      <Link href="/" className="mb-7 flex items-center gap-2.5">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-lg shadow-blue-500/25">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-5 py-10 text-slate-900">
+      <Link href="/" className="mb-6 flex items-center gap-2.5">
+        <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-600 text-white">
           <svg
             viewBox="0 0 24 24"
             fill="none"
             className="h-5 w-5"
             stroke="currentColor"
-            strokeWidth="2"
+            strokeWidth="2.2"
             aria-hidden="true"
           >
             <path
@@ -47,18 +50,17 @@ export default async function LoginPage() {
             />
           </svg>
         </span>
-        <span className="text-xl font-bold tracking-tight text-white">
-          BuildLead <span className="text-sky-400">AI</span>
+        <span className="text-lg font-bold tracking-tight text-slate-900">
+          BuildLead <span className="text-blue-600">AI</span>
         </span>
       </Link>
 
-      <div className="card-elevated w-full max-w-md rounded-3xl p-7 sm:p-9">
-        <h1 className="text-2xl font-bold tracking-tight text-white">
+      <div className="surface-card w-full max-w-md p-7 sm:p-8">
+        <h1 className="text-xl font-bold tracking-tight text-slate-900">
           Sign in to BuildLead AI
         </h1>
-        <p className="mt-1.5 text-sm text-slate-400">
-          Access your business workspace, product catalog, and matched project
-          opportunities.
+        <p className="mt-1 text-sm text-slate-600">
+          Access your projects, product matches, contacts, and outreach.
         </p>
 
         <form
@@ -72,7 +74,7 @@ export default async function LoginPage() {
         >
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/[0.14] bg-white/[0.06] px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
+            className="btn-secondary flex w-full items-center justify-center gap-3 px-4 py-2.5 text-sm"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -97,22 +99,24 @@ export default async function LoginPage() {
         </form>
 
         <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-white/[0.08]" />
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <div className="h-px flex-1 bg-slate-200" />
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
             or sign in with email code
           </span>
-          <div className="h-px flex-1 bg-white/[0.08]" />
+          <div className="h-px flex-1 bg-slate-200" />
         </div>
 
-        <OtpLoginForm />
+        <div className="rounded-xl bg-slate-900 p-4 text-slate-100">
+          <OtpLoginForm />
+        </div>
 
-        <p className="mt-5 text-center text-[11px] leading-5 text-slate-500">
+        <p className="mt-5 text-center text-xs leading-5 text-slate-500">
           By signing in, you agree to our{" "}
-          <Link href="/terms" className="text-slate-300 hover:underline">
+          <Link href="/terms" className="text-blue-600 hover:underline">
             Terms of Service
           </Link>{" "}
           and{" "}
-          <Link href="/privacy" className="text-slate-300 hover:underline">
+          <Link href="/privacy" className="text-blue-600 hover:underline">
             Privacy Policy
           </Link>
           .
@@ -123,7 +127,7 @@ export default async function LoginPage() {
 
       <Link
         href="/"
-        className="mt-6 text-xs font-semibold text-slate-400 hover:text-white"
+        className="mt-6 text-xs font-medium text-slate-500 hover:text-slate-900"
       >
         ← Back to homepage
       </Link>

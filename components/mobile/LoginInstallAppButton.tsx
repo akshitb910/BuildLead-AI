@@ -37,7 +37,7 @@ export default function LoginInstallAppButton() {
       setInstalled(true);
       setInstallPrompt(null);
       setShowSteps(false);
-      setStatusMsg("BuildLead AI app installed on your device!");
+      setStatusMsg("BuildLead AI app installed on your device.");
     };
 
     window.addEventListener("buildlead:install-ready", onReady);
@@ -73,7 +73,7 @@ export default function LoginInstallAppButton() {
   }
 
   return (
-    <div className="mt-5 w-full max-w-md rounded-2xl border border-white/[0.09] bg-white/[0.03] px-4 py-3.5 backdrop-blur-md">
+    <div className="surface-card mt-5 w-full max-w-md px-4 py-3.5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -82,14 +82,14 @@ export default function LoginInstallAppButton() {
             alt="BuildLead AI App Icon"
             width={36}
             height={36}
-            className="h-9 w-9 shrink-0 rounded-xl ring-1 ring-white/15"
+            className="h-9 w-9 shrink-0 rounded-lg border border-slate-200"
           />
           <div className="min-w-0">
-            <p className="truncate text-xs font-bold text-white">
+            <p className="truncate text-xs font-semibold text-slate-900">
               Install BuildLead AI App
             </p>
-            <p className="truncate text-[11px] text-slate-400">
-              Android, iPhone &amp; Desktop · 1-tap access
+            <p className="truncate text-[11px] text-slate-500">
+              Android, iPhone &amp; Desktop
             </p>
           </div>
         </div>
@@ -98,36 +98,29 @@ export default function LoginInstallAppButton() {
           type="button"
           disabled={installing}
           onClick={handleInstallClick}
-          className="shrink-0 rounded-xl border border-sky-400/35 bg-sky-500/15 px-3.5 py-2 text-xs font-semibold text-sky-200 transition hover:bg-sky-500/25 disabled:opacity-50"
+          className="btn-secondary shrink-0 px-3 py-1.5 text-xs"
         >
           {installing ? "Installing..." : "Install App"}
         </button>
       </div>
 
       {statusMsg && (
-        <p className="mt-2.5 text-[11px] font-medium text-emerald-300">
-          {statusMsg}
-        </p>
+        <p className="mt-2 text-xs font-medium text-emerald-700">{statusMsg}</p>
       )}
 
       {showSteps && (
-        <div className="mt-3 space-y-2 border-t border-white/[0.08] pt-3 text-[11px] leading-relaxed text-slate-300">
+        <div className="mt-3 space-y-1.5 border-t border-slate-200 pt-3 text-xs leading-5 text-slate-600">
           <p>
-            <strong className="text-emerald-300">Android (Chrome):</strong> Tap
-            the <strong className="text-white">⋮</strong> menu →{" "}
-            <strong className="text-white">Install app</strong>.
+            <strong className="text-slate-900">Android (Chrome):</strong> Tap{" "}
+            <strong>⋮</strong> → <strong>Install app</strong>.
           </p>
           <p>
-            <strong className="text-sky-300">iPhone / iPad (Safari):</strong>{" "}
-            Tap <strong className="text-white">Share</strong> →{" "}
-            <strong className="text-white">Add to Home Screen</strong>.
+            <strong className="text-slate-900">iPhone (Safari):</strong> Tap{" "}
+            <strong>Share</strong> → <strong>Add to Home Screen</strong>.
           </p>
-          <p className="pt-1">
-            <a
-              href="/download"
-              className="font-semibold text-sky-400 hover:underline"
-            >
-              Or download the Android APK directly →
+          <p className="pt-0.5">
+            <a href="/download" className="font-semibold text-blue-600 hover:underline">
+              Or download the signed Android APK →
             </a>
           </p>
         </div>

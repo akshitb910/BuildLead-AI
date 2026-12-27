@@ -5,7 +5,7 @@ import {
 } from "@/src/lib/outreach/suppression";
 
 export const metadata = {
-  title: "Unsubscribe — BuildLead AI",
+  title: "Unsubscribe",
   description: "Manage your email outreach preferences for BuildLead AI.",
 };
 
@@ -35,42 +35,40 @@ export default async function UnsubscribePage({
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-5 py-16 text-slate-100">
-      <div className="card-elevated w-full max-w-md rounded-2xl p-8 text-center">
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-5 py-16 text-slate-900">
+      <div className="surface-card w-full max-w-md p-8 text-center">
         {status === "unsubscribed" ? (
           <>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-emerald-400">
+            <p className="text-xs font-semibold uppercase tracking-widest text-emerald-700">
               Preferences Updated
             </p>
-            <h1 className="mt-2 text-2xl font-bold text-white">
+            <h1 className="mt-2 text-2xl font-bold text-slate-900">
               You have been unsubscribed
             </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-300">
-              <span className="font-mono text-white">{email}</span> has been
-              added to the permanent suppression list for this sender. You will
-              not receive further outreach emails from them through BuildLead AI.
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              <strong className="text-slate-900">{email}</strong> has been added
+              to the permanent suppression list and will not receive further
+              outreach emails from this sender.
             </p>
           </>
         ) : (
           <>
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-amber-400">
-              Unsubscribe Link
+            <p className="text-xs font-semibold uppercase tracking-widest text-amber-700">
+              Invalid or Expired Link
             </p>
-            <h1 className="mt-2 text-2xl font-bold text-white">
-              Invalid or incomplete link
+            <h1 className="mt-2 text-2xl font-bold text-slate-900">
+              Could not verify unsubscribe link
             </h1>
-            <p className="mt-3 text-sm leading-6 text-slate-300">
-              This unsubscribe link is missing a valid verification token. If
-              you received an email via BuildLead AI and wish to opt out, reply
-              with &ldquo;Unsubscribe&rdquo; or use the link directly from the
-              original email footer.
+            <p className="mt-3 text-sm leading-6 text-slate-600">
+              Please use the unsubscribe link directly from your email, or reply
+              &ldquo;unsubscribe&rdquo; to stop further messages.
             </p>
           </>
         )}
 
         <Link
           href="/"
-          className="mt-6 inline-block rounded-xl border border-white/[0.14] bg-white/[0.04] px-5 py-2.5 text-xs font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+          className="btn-secondary mt-6 px-5 py-2.5 text-xs"
         >
           Return to BuildLead AI
         </Link>

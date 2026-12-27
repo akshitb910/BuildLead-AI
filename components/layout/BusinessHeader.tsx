@@ -69,44 +69,45 @@ export default function BusinessHeader({
 
   const primaryTabs = [
     {
-      label: "Home",
+      label: "Overview",
       href: "/dashboard",
       match: (p: string) => p === "/dashboard",
     },
     {
-      label: "Auto-Send",
-      href: `${base}/contacts`,
-      match: (p: string) => p.startsWith(`${base}/contacts`),
-    },
-    {
-      label: "Sent Emails",
-      href: `${base}/emails`,
-      match: (p: string) => p.startsWith(`${base}/emails`),
-    },
-    {
-      label: "Leads",
+      label: "Opportunities",
       href: `${base}/opportunities`,
       match: (p: string) => p.startsWith(`${base}/opportunities`),
     },
     {
-      label: "Personal AI",
-      href: `/assistant?businessId=${businessId}`,
-      match: (p: string) => p.startsWith("/assistant"),
+      label: "Contacts",
+      href: `${base}/contacts`,
+      match: (p: string) => p.startsWith(`${base}/contacts`),
     },
     {
-      label: "Plans",
-      href: `${base}/billing`,
-      match: (p: string) => p.startsWith(`${base}/billing`),
+      label: "Products",
+      href: `${base}/products`,
+      match: (p: string) => p.startsWith(`${base}/products`),
+    },
+    {
+      label: "Outreach",
+      href: `${base}/emails`,
+      match: (p: string) => p.startsWith(`${base}/emails`),
+    },
+    {
+      label: "Automation",
+      href: `${base}/automation`,
+      match: (p: string) => p.startsWith(`${base}/automation`),
     },
   ];
 
   const moreLinks = [
+    { label: "Settings", href: "/settings" },
+    { label: "Personal AI", href: `/assistant?businessId=${businessId}` },
     { label: "Business Setup", href: `/onboarding?businessId=${businessId}` },
-    { label: "Products", href: `${base}/products` },
     { label: "Client ICP", href: `${base}/targets` },
     { label: "Campaigns", href: `${base}/campaigns` },
     { label: "Analytics", href: `${base}/analytics` },
-    { label: "Settings", href: "/settings" },
+    { label: "Billing & Plan", href: `${base}/billing` },
   ];
 
   const moreActive = moreLinks.some(

@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import MobileBottomNav from "@/components/layout/MobileBottomNav";
 import PwaRegistrar from "@/components/mobile/PwaRegistrar";
-import DynamicAmbientBackground from "@/components/ui/DynamicAmbientBackground";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -20,7 +19,7 @@ const APP_URL = (
 ).replace(/\/$/, "");
 
 export const viewport: Viewport = {
-  themeColor: "#050811",
+  themeColor: "#ffffff",
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
@@ -29,11 +28,11 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(APP_URL),
   title: {
-    default: "BuildLead AI — B2B Project Intelligence & Product-to-Project Matching",
+    default: "BuildLead AI — B2B Project Intelligence & Opportunity Matching",
     template: "%s | BuildLead AI",
   },
   description:
-    "BuildLead AI helps manufacturers and B2B suppliers discover relevant projects, match their products with real opportunities, and reach potential customers with transparent outreach safeguards.",
+    "BuildLead AI automatically discovers relevant B2B projects, matches them with your products, and researches publicly available business contacts.",
   keywords: [
     "AI project discovery for manufacturers",
     "construction project leads",
@@ -41,35 +40,34 @@ export const metadata: Metadata = {
     "product-to-project matching",
     "building materials lead generation",
   ],
-  alternates: {
-    canonical: "/",
-  },
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    statusBarStyle: "black-translucent",
-    title: "BuildLead AI",
+    statusBarStyle: "default",
+    title: "BuildLead",
   },
   icons: {
     icon: [
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
   },
   openGraph: {
     type: "website",
     url: APP_URL,
     siteName: "BuildLead AI",
-    title: "BuildLead AI — Find Projects That Need Your Products",
+    title: "BuildLead AI — Find the Projects. Discover the Buyers.",
     description:
-      "Discover relevant commercial, hospitality, infrastructure, and real-estate projects, match your products by application and customer segment, and reach potential B2B buyers.",
+      "Automatically discover relevant B2B projects, match them with your products, and research publicly available business contacts.",
   },
   twitter: {
     card: "summary_large_image",
     title: "BuildLead AI — B2B Project Intelligence & Opportunity Matching",
     description:
-      "Find projects that need your products, match opportunities by application & customer segment, and manage responsible B2B outreach.",
+      "Find the projects. Discover the buyers. Build your B2B pipeline.",
   },
 };
 
@@ -79,8 +77,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="relative min-h-full flex flex-col">
-        <DynamicAmbientBackground />
+      <body className="relative flex min-h-full flex-col bg-slate-50 text-slate-900">
         <PwaRegistrar />
         {children}
         <MobileBottomNav />

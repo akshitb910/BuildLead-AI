@@ -1,14 +1,19 @@
 import { auth } from "@/auth";
 import { isStripeConfigured } from "@/src/lib/billing/stripe";
-import { getWhatsAppProviderStatus } from "@/src/lib/outreach/whatsapp";
 import { PLAN_LIMITS } from "@/src/lib/quotas/usage";
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default async function HomePage() {
   const session = await auth();
   const isSignedIn = Boolean(session?.user?.email);
   const stripeActive = isStripeConfigured();
-  const whatsappStatus = getWhatsAppProviderStatus();
 
   const structuredData = {
     "@context": "https://schema.org",
@@ -18,26 +23,27 @@ export default async function HomePage() {
     operatingSystem: "Web, Android, iOS",
     url: "https://buildlead.akshitb.com",
     description:
-      "AI-powered B2B project intelligence and product-to-project matching platform for manufacturers and commercial suppliers.",
+      "BuildLead AI automatically discovers relevant B2B projects, matches them with your products, and researches publicly available business contacts.",
   };
 
   return (
-    <div className="relative min-h-screen text-slate-100">
+    <div className="min-h-screen bg-slate-50 text-slate-900">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      {/* 1. NAVIGATION BAR */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050811]/80 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link href="/" className="group flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-lg shadow-blue-600/20 transition duration-200 group-hover:scale-105">
+
+      {/* 1. CLEAN HEADER */}
+      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-3.5 sm:px-8">
+          <Link href="/" className="flex items-center gap-2.5">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
-                className="h-5 w-5"
+                className="h-4 w-4"
                 stroke="currentColor"
-                strokeWidth="2.1"
+                strokeWidth="2.2"
                 aria-hidden="true"
               >
                 <path
@@ -46,31 +52,22 @@ export default async function HomePage() {
                 />
               </svg>
             </span>
-            <span className="text-lg font-bold tracking-tight text-white">
-              BuildLead <span className="text-sky-400">AI</span>
+            <span className="text-base font-bold tracking-tight text-slate-900">
+              BuildLead <span className="text-blue-600">AI</span>
             </span>
           </Link>
 
           <nav
             aria-label="Primary navigation"
-            className="hidden items-center gap-7 text-sm font-medium text-slate-300 lg:flex"
+            className="hidden items-center gap-7 text-sm font-medium text-slate-600 md:flex"
           >
-            <a href="#how-it-works" className="transition hover:text-white">
-              How it works
+            <a href="#how-it-works" className="transition hover:text-slate-900">
+              Product
             </a>
-            <a href="#matching" className="transition hover:text-white">
-              Product Matching
-            </a>
-            <a href="#availability" className="transition hover:text-white">
-              Capabilities
-            </a>
-            <Link href="/pricing" className="transition hover:text-white">
+            <Link href="/pricing" className="transition hover:text-slate-900">
               Pricing
             </Link>
-            <a href="#faq" className="transition hover:text-white">
-              FAQ
-            </a>
-            <Link href="/contact" className="transition hover:text-white">
+            <Link href="/contact" className="transition hover:text-slate-900">
               Contact
             </Link>
           </nav>
@@ -79,23 +76,23 @@ export default async function HomePage() {
             {isSignedIn ? (
               <Link
                 href="/dashboard"
-                className="btn-primary-pro rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+                className="btn-primary px-4 py-2 text-sm"
               >
-                Open Dashboard →
+                Open Dashboard
               </Link>
             ) : (
               <>
                 <Link
                   href="/login"
-                  className="hidden rounded-xl px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white sm:inline-block"
+                  className="text-sm font-medium text-slate-600 transition hover:text-slate-900"
                 >
-                  Sign in
+                  Sign In
                 </Link>
                 <Link
                   href="/login"
-                  className="btn-primary-pro rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
+                  className="btn-primary px-4 py-2 text-sm"
                 >
-                  Get Started →
+                  Start Free
                 </Link>
               </>
             )}
@@ -103,686 +100,306 @@ export default async function HomePage() {
         </div>
       </header>
 
-      {/* 2 & 3. HERO + ILLUSTRATIVE DASHBOARD PREVIEW */}
-      <section className="relative border-b border-white/[0.06]">
-        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-12 lg:py-24">
-          <div className="animate-fade-up lg:col-span-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-400">
-              B2B Project Intelligence &amp; Opportunity Matching
+      {/* 2. HERO */}
+      <section className="border-b border-slate-200 bg-white">
+        <div className="mx-auto max-w-6xl px-5 py-16 sm:px-8 lg:py-22">
+          <div className="mx-auto max-w-3xl text-center">
+            <p className="text-xs font-semibold uppercase tracking-widest text-blue-600">
+              B2B Project Intelligence
             </p>
-
-            <h1 className="mt-4 text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl lg:text-[52px] lg:leading-[1.08]">
-              Find projects that need your products. Discover opportunities.
-              Reach potential customers.
+            <h1 className="mt-3 text-4xl font-bold tracking-tight text-slate-900 sm:text-5xl">
+              Find the projects. Discover the buyers. Build your pipeline.
             </h1>
-
-            <p className="mt-6 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
-              BuildLead AI helps manufacturers and B2B suppliers discover
-              relevant projects, match their products with real opportunities,
-              and identify businesses worth approaching—with source links,
-              transparent relevance scoring, and human-controlled outreach.
+            <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-slate-600 sm:text-lg">
+              BuildLead AI automatically discovers relevant B2B projects,
+              matches them with your products, and researches publicly available
+              business contacts.
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3.5">
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
               <Link
                 href={isSignedIn ? "/dashboard" : "/login"}
-                className="btn-primary-pro rounded-xl px-7 py-3.5 text-sm font-semibold text-white"
+                className="btn-primary px-6 py-3 text-sm"
               >
-                {isSignedIn
-                  ? "Open Your Workspace →"
-                  : "Start Discovering Projects →"}
+                {isSignedIn ? "Open Dashboard" : "Start Free"}
               </Link>
               <a
-                href="#matching"
-                className="rounded-xl border border-white/[0.14] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:border-white/[0.24] hover:bg-white/[0.08]"
+                href="#how-it-works"
+                className="btn-secondary px-6 py-3 text-sm"
               >
-                See Matching Example
+                See How It Works
               </a>
-            </div>
-
-            <div className="mt-10 grid grid-cols-3 gap-5 border-t border-white/[0.08] pt-6">
-              <div>
-                <p className="text-sm font-bold text-white">Source-Grounded</p>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Every lead links to its original public article or tender
-                </p>
-              </div>
-              <div>
-                <p className="text-sm font-bold text-white">Explainable Match</p>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Separate product applications &amp; buyer segments
-                </p>
-              </div>
-              <div>
-                <p className="text-sm font-bold text-white">Safe Outreach</p>
-                <p className="mt-0.5 text-xs text-slate-400">
-                  Review drafts, suppression lists &amp; 1-click opt-out
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* 4. ILLUSTRATIVE PRODUCT DASHBOARD PREVIEW */}
-          <div className="animate-fade-up lg:col-span-6">
-            <div className="card-elevated rounded-3xl p-6 sm:p-7">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-4">
-                <div>
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-400">
-                    Workspace Preview
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-white">
-                    Project Intelligence &amp; Product Match View
-                  </p>
-                </div>
-                <span className="rounded-full border border-white/[0.12] bg-white/[0.04] px-2.5 py-0.5 text-[10px] font-medium text-slate-300">
-                  Illustrative Example
-                </span>
-              </div>
-
-              <div className="mt-5 space-y-3.5">
-                <div className="rounded-2xl border border-white/[0.08] bg-white/[0.025] p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-white">
-                      Commercial Hotel Development (Example)
-                    </span>
-                    <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
-                      84 / 100 · Excellent Match
-                    </span>
-                  </div>
-                  <p className="mt-1.5 text-xs text-slate-400">
-                    Hospitality · Under Construction · Public project source
-                    preserved
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2 text-[11px]">
-                    <span className="rounded-lg bg-sky-500/15 px-2.5 py-1 font-medium text-sky-300">
-                      Product: Porcelain Tiles
-                    </span>
-                    <span className="rounded-lg bg-white/[0.06] px-2.5 py-1 text-slate-300">
-                      Application: Commercial Flooring
-                    </span>
-                    <span className="rounded-lg bg-emerald-500/15 px-2.5 py-1 font-medium text-emerald-300">
-                      Segment: Hotels
-                    </span>
-                  </div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Why It Matched
-                    </p>
-                    <ul className="mt-2 space-y-1 text-xs text-slate-300">
-                      <li>• Customer segment match: Hotels</li>
-                      <li>• Application match: Commercial Flooring</li>
-                      <li>• Region &amp; project stage aligned</li>
-                    </ul>
-                  </div>
-                  <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3.5">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Next Actions in App
-                    </p>
-                    <ul className="mt-2 space-y-1 text-xs text-slate-300">
-                      <li>• Inspect original source URL</li>
-                      <li>• Find public stakeholder contacts</li>
-                      <li>• Generate editable outreach draft</li>
-                    </ul>
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 5. WHO BUILDLEAD AI IS FOR */}
-      <section className="mx-auto max-w-7xl px-5 py-16 sm:px-8 lg:py-20">
+      {/* 3. SIMPLE THREE-STEP EXPLANATION */}
+      <section id="how-it-works" className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
-            Built For B2B Suppliers
-          </p>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
-            Designed for teams selling into real-world projects
+          <h2 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            From product catalog to qualified B2B pipeline
           </h2>
-          <p className="mt-3 text-sm leading-6 text-slate-400 sm:text-base">
-            Unlike generic email-blasting tools, BuildLead AI starts from
-            upcoming commercial, hospitality, infrastructure, and real-estate
-            developments—and maps them back to your exact catalog.
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Configure once and let scheduled discovery surface source-backed
+            commercial, hospitality, industrial, and infrastructure projects.
           </p>
         </div>
 
-        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-8 grid gap-5 md:grid-cols-3">
           {[
             {
-              title: "Building Material Manufacturers",
-              desc: "Tiles, marble, glass, cement, facades, sanitaryware, lighting, and architectural hardware.",
+              step: "01",
+              title: "Add your products",
+              body: "Define each product's category, where it is used (Applications), and who buys or specifies it (Customer Segments).",
             },
             {
-              title: "Construction & MEP Suppliers",
-              desc: "HVAC, electrical panels, cabling, plumbing, elevators, fire-safety, and industrial systems.",
+              step: "02",
+              title: "Discover and match relevant projects",
+              body: "Search public project announcements and tenders, detect duplicates, and score product fit with transparent explanations.",
             },
             {
-              title: "Commercial Interior Brands",
-              desc: "Hospitality furniture, acoustic panels, modular fittings, flooring, and turnkey interiors.",
+              step: "03",
+              title: "Find contacts and manage outreach",
+              body: "Research publicly listed business stakeholders with source links, edit drafts, and approve sending with suppression safeguards.",
+            },
+          ].map((item) => (
+            <div key={item.step} className="surface-card p-6">
+              <span className="text-xs font-bold text-blue-600">{item.step}</span>
+              <h3 className="mt-2 text-base font-semibold text-slate-900">
+                {item.title}
+              </h3>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{item.body}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 4. REALISTIC PRODUCT PREVIEW (ILLUSTRATIVE EXAMPLE) */}
+      <section className="border-y border-slate-200 bg-white py-16">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+                Explainable opportunity matching
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                Every discovered opportunity preserves its original source URL
+                and clear product-match reasoning.
+              </p>
+            </div>
+            <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+              Illustrative Example
+            </span>
+          </div>
+
+          <div className="mt-6 grid gap-6 lg:grid-cols-12">
+            {/* Opportunities Table Preview */}
+            <div className="surface-card overflow-x-auto lg:col-span-7">
+              <table className="w-full min-w-[460px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-500">
+                    <th className="px-4 py-3">Project (Example)</th>
+                    <th className="px-4 py-3">Segment</th>
+                    <th className="px-4 py-3">Stage</th>
+                    <th className="px-4 py-3 text-right">Match</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  <tr className="bg-blue-50/40">
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      Commercial Hotel Development
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">Hotels</td>
+                    <td className="px-4 py-3 text-slate-600">Construction</td>
+                    <td className="px-4 py-3 text-right font-semibold text-blue-700">
+                      84 / 100
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      Multi-Specialty Hospital Wing
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">Hospitals</td>
+                    <td className="px-4 py-3 text-slate-600">Tendering</td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-700">
+                      76 / 100
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      Mixed-Use Commercial Tower
+                    </td>
+                    <td className="px-4 py-3 text-slate-600">Developers</td>
+                    <td className="px-4 py-3 text-slate-600">Planning</td>
+                    <td className="px-4 py-3 text-right font-semibold text-slate-700">
+                      68 / 100
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            {/* Matching Detail Panel */}
+            <div className="surface-card p-5 lg:col-span-5">
+              <div className="flex items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                <p className="text-sm font-semibold text-slate-900">
+                  Commercial Hotel Development
+                </p>
+                <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700">
+                  84 / 100
+                </span>
+              </div>
+              <dl className="mt-4 space-y-2.5 text-xs">
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Matched Product</dt>
+                  <dd className="font-medium text-slate-900">Porcelain Tiles</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Application Match</dt>
+                  <dd className="font-medium text-slate-900">Commercial Flooring</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Customer Segment</dt>
+                  <dd className="font-medium text-slate-900">Hotels</dd>
+                </div>
+                <div className="flex justify-between gap-4">
+                  <dt className="text-slate-500">Source Provenance</dt>
+                  <dd className="font-medium text-blue-600">Original public URL stored</dd>
+                </div>
+              </dl>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 5. TRUST & SAFEGUARDS */}
+      <section className="mx-auto max-w-6xl px-5 py-16 sm:px-8">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+          Built for transparency and responsible B2B outreach
+        </h2>
+        <div className="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              title: "Source-backed projects",
+              body: "Every opportunity retains its original public URL and distinguishes extracted facts from unknowns.",
             },
             {
-              title: "B2B Distributors & Wholesalers",
-              desc: "Regional and pan-India suppliers targeting hotels, hospitals, airports, towers, and campuses.",
+              title: "Honest contact provenance",
+              body: "Publicly sourced contacts, syntax checks, and domain MX checks are clearly separated. No fabricated emails.",
             },
-          ].map((group) => (
-            <div
-              key={group.title}
-              className="card-elevated rounded-2xl p-5"
-            >
-              <h3 className="text-sm font-bold text-white">{group.title}</h3>
-              <p className="mt-2 text-xs leading-6 text-slate-400">
-                {group.desc}
+            {
+              title: "Approval by default",
+              body: "Discovery and contact research run in the background without automatically emailing prospects unless you opt in.",
+            },
+            {
+              title: "Permanent suppression",
+              body: "One-click List-Unsubscribe links, bounces, and spam complaints are permanently suppressed across outreach.",
+            },
+          ].map((item) => (
+            <div key={item.title} className="surface-card p-5">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {item.title}
+              </h3>
+              <p className="mt-1.5 text-xs leading-6 text-slate-600">
+                {item.body}
               </p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 6. HOW IT WORKS */}
-      <section
-        id="how-it-works"
-        className="border-y border-white/[0.06] bg-white/[0.015] py-20"
-      >
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
-              Workflow
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
-              From product catalog to qualified project outreach
-            </h2>
-          </div>
-
-          <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                step: "01",
-                title: "Configure Business & Products",
-                body: "Add your products with separate Applications (where/how used) and Customer Segments (who buys or specifies them).",
-              },
-              {
-                step: "02",
-                title: "Discover Real Projects",
-                body: "Search public web announcements, tenders, and capex news with automatic duplicate detection and source URL caching.",
-              },
-              {
-                step: "03",
-                title: "Match & Score Opportunities",
-                body: "Evaluate every project against your catalog with transparent scores and plain-English explanations for why it fits.",
-              },
-              {
-                step: "04",
-                title: "Identify Contacts & Reach Out",
-                body: "Locate publicly listed company contacts, generate editable drafts, and send with explicit approval and opt-out safeguards.",
-              },
-            ].map((item) => (
-              <div
-                key={item.step}
-                className="card-elevated rounded-2xl p-6"
-              >
-                <span className="font-mono text-xs font-semibold text-sky-400">
-                  {item.step}
-                </span>
-                <h3 className="mt-3 text-base font-bold text-white">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-slate-400">
-                  {item.body}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 7, 8 & 9. PROJECT DISCOVERY, PRODUCT-TO-PROJECT MATCHING DEMO & SCORING */}
-      <section
-        id="matching"
-        className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"
-      >
-        <div className="grid gap-10 lg:grid-cols-12 lg:items-start">
-          <div className="lg:col-span-6">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
-              Core Differentiator · Product-to-Project Matching
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
-              Applications and customer segments stay separate—so matches make
-              sense
-            </h2>
-            <p className="mt-4 text-sm leading-7 text-slate-300">
-              Most B2B tools lump keywords into one bucket. BuildLead AI models{" "}
-              <strong className="text-white">Applications</strong> (where your
-              product is used) separately from{" "}
-              <strong className="text-white">Customer Segments</strong> (who
-              buys or specifies it). Every opportunity is scored deterministically
-              using your configured catalog—never invented fields.
-            </p>
-
-            {/* Illustrative matching demonstration */}
-            <div className="card-elevated mt-6 rounded-2xl p-5">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold uppercase tracking-wider text-sky-300">
-                  Matching Demonstration
-                </p>
-                <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[10px] font-medium text-slate-300">
-                  Illustrative Example
-                </span>
-              </div>
-              <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-2">
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <dt className="text-slate-400">Discovered Project</dt>
-                  <dd className="mt-1 font-semibold text-white">
-                    Commercial Hotel Development
-                  </dd>
-                </div>
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <dt className="text-slate-400">Matched Product</dt>
-                  <dd className="mt-1 font-semibold text-white">
-                    Porcelain Tiles
-                  </dd>
-                </div>
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <dt className="text-slate-400">Application Match</dt>
-                  <dd className="mt-1 font-semibold text-sky-300">
-                    Commercial Flooring
-                  </dd>
-                </div>
-                <div className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3">
-                  <dt className="text-slate-400">Customer Segment Match</dt>
-                  <dd className="mt-1 font-semibold text-emerald-300">
-                    Hotels
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-3 text-xs leading-5 text-slate-400">
-                <strong className="text-slate-200">Why it is relevant:</strong>{" "}
-                The project falls under your configured{" "}
-                <em>Hotels</em> segment and requires interior surfaces matching
-                your <em>Commercial Flooring</em> application, while preserving
-                the original public article URL for manual verification.
+      {/* 6. PRICING PREVIEW */}
+      <section className="border-t border-slate-200 bg-white py-16">
+        <div className="mx-auto max-w-6xl px-5 sm:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+                Simple, server-enforced plans
+              </h2>
+              <p className="mt-1 text-sm text-slate-600">
+                {stripeActive
+                  ? "Transparent quotas for single-brand and multi-business B2B teams."
+                  : "Planned beta pricing — sign in and explore Starter limits today without entering a card."}
               </p>
             </div>
+            <Link href="/pricing" className="btn-secondary px-4 py-2 text-sm">
+              Compare All Plans →
+            </Link>
           </div>
 
-          {/* 9. OPPORTUNITY SCORING + LEAD INTELLIGENCE */}
-          <div className="space-y-6 lg:col-span-6">
-            <div className="card-elevated rounded-2xl p-6">
-              <h3 className="text-base font-bold text-white">
-                Transparent Opportunity Scoring
-              </h3>
-              <p className="mt-1.5 text-xs leading-6 text-slate-400">
-                Scores evaluate location, project type, product applications,
-                configured customer segments, and keywords—showing both matched
-                reasons and missing unknowns.
-              </p>
-              <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                {[
-                  {
-                    range: "80 – 100",
-                    label: "Excellent Match",
-                    tone: "text-emerald-300 bg-emerald-500/15",
-                  },
-                  {
-                    range: "60 – 79",
-                    label: "Strong Match",
-                    tone: "text-sky-300 bg-sky-500/15",
-                  },
-                  {
-                    range: "40 – 59",
-                    label: "Possible Match",
-                    tone: "text-amber-300 bg-amber-500/15",
-                  },
-                  {
-                    range: "0 – 39",
-                    label: "Low Relevance",
-                    tone: "text-slate-300 bg-white/[0.06]",
-                  },
-                ].map((tier) => (
-                  <div
-                    key={tier.range}
-                    className="rounded-xl border border-white/[0.07] bg-white/[0.02] p-3"
-                  >
-                    <span
-                      className={`inline-block rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold ${tier.tone}`}
-                    >
-                      {tier.range}
+          <div className="mt-8 grid gap-5 md:grid-cols-3">
+            {(["FREE", "PRO", "ENTERPRISE"] as const).map((tierKey) => {
+              const plan = PLAN_LIMITS[tierKey];
+              return (
+                <div key={tierKey} className="surface-card p-6">
+                  <h3 className="text-base font-semibold text-slate-900">
+                    {plan.displayName}
+                  </h3>
+                  <p className="mt-3 text-3xl font-bold text-slate-900">
+                    ${plan.monthlyPriceUsd.toFixed(2)}
+                    <span className="text-sm font-normal text-slate-500">
+                      /mo {!stripeActive && "(planned)"}
                     </span>
-                    <p className="mt-1.5 font-semibold text-white">
-                      {tier.label}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            <div className="card-elevated rounded-2xl p-6">
-              <h3 className="text-base font-bold text-white">
-                Honest Contact Discovery &amp; Outreach Safeguards
-              </h3>
-              <ul className="mt-3 space-y-2.5 text-xs leading-6 text-slate-300">
-                <li>
-                  <strong className="text-white">No fabricated contacts:</strong>{" "}
-                  Stakeholder names, roles, emails, and phones are sourced only
-                  from public company pages and search results, with source URLs
-                  attached.
-                </li>
-                <li>
-                  <strong className="text-white">
-                    Clear verification levels:
-                  </strong>{" "}
-                  We distinguish syntax/domain MX checks from publicly sourced
-                  addresses and provider-confirmed deliveries.
-                </li>
-                <li>
-                  <strong className="text-white">
-                    Built-in opt-out &amp; suppression:
-                  </strong>{" "}
-                  Every sent email includes a one-click unsubscribe link and{" "}
-                  <code className="rounded bg-white/[0.08] px-1">
-                    List-Unsubscribe
-                  </code>{" "}
-                  headers. Bounces, complaints, and unsubscribes are permanently
-                  suppressed.
-                </li>
-              </ul>
-            </div>
+                  </p>
+                  <ul className="mt-4 space-y-1.5 text-xs text-slate-600">
+                    <li>
+                      • Up to {plan.maxBusinesses}{" "}
+                      {plan.maxBusinesses === 1 ? "business" : "businesses"}
+                    </li>
+                    <li>• Up to {plan.maxProductsPerBusiness} products / business</li>
+                    <li>• {plan.monthlyDiscoveryRuns} discovery runs / month</li>
+                    <li>• Up to {plan.dailyEmailLimit} outreach emails / day</li>
+                  </ul>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* 10 & 11. FEATURE AVAILABILITY TRANSPARENCY */}
-      <section
-        id="availability"
-        className="border-y border-white/[0.06] bg-white/[0.015] py-20"
-      >
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
-              Product Transparency
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
-              What works today vs. optional integrations
-            </h2>
-            <p className="mt-3 text-sm text-slate-400">
-              We separate core capabilities live in production today from
-              provider-dependent features that require your own external API
-              credentials.
-            </p>
-          </div>
-
-          <div className="mt-10 grid gap-6 lg:grid-cols-3">
-            <div className="card-elevated rounded-2xl p-6">
-              <span className="inline-block rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-300">
-                Available Now
-              </span>
-              <h3 className="mt-4 text-base font-bold text-white">
-                Core Platform &amp; Email Workflows
-              </h3>
-              <ul className="mt-3 space-y-2 text-xs leading-6 text-slate-300">
-                <li>✓ Google OAuth &amp; Email OTP sign-in</li>
-                <li>✓ Multi-business &amp; product catalog management</li>
-                <li>✓ Separate product Applications &amp; Customer Segments</li>
-                <li>✓ Live web project discovery with source caching</li>
-                <li>✓ Explainable product-to-project relevance scoring</li>
-                <li>✓ AI lead enrichment &amp; public contact lookup</li>
-                <li>✓ Editable AI email drafts, approval &amp; Resend delivery</li>
-                <li>✓ One-click unsubscribe &amp; bounce suppression</li>
-              </ul>
-            </div>
-
-            <div className="card-elevated rounded-2xl p-6">
-              <span className="inline-block rounded-full bg-sky-500/15 px-3 py-1 text-[11px] font-semibold text-sky-300">
-                Optional / Provider-Configured
-              </span>
-              <h3 className="mt-4 text-base font-bold text-white">
-                Connected Channel Integrations
-              </h3>
-              <ul className="mt-3 space-y-2 text-xs leading-6 text-slate-300">
-                <li>
-                  • <strong>Custom Domain Email Sending:</strong> Send natively
-                  from your @company.com after Resend DNS verification
-                </li>
-                <li>
-                  • <strong>WhatsApp Outreach:</strong> 1-click{" "}
-                  <code className="rounded bg-white/[0.08] px-1">wa.me</code>{" "}
-                  works now; automated cloud delivery activates when{" "}
-                  {whatsappStatus.configured
-                    ? "connected (active)"
-                    : "Meta Cloud API or Twilio WhatsApp keys are configured"}
-                </li>
-                <li>
-                  • <strong>SMS / WhatsApp Phone OTP:</strong> Activates when
-                  Fast2SMS, Twilio, MSG91, or WhatsApp Cloud API is configured
-                </li>
-                <li>
-                  • <strong>Scheduled Recurring Runs:</strong> Runs via Vercel
-                  Cron when <code className="rounded bg-white/[0.08] px-1">CRON_SECRET</code> is enabled
-                </li>
-              </ul>
-            </div>
-
-            <div className="card-elevated rounded-2xl p-6">
-              <span className="inline-block rounded-full bg-white/[0.08] px-3 py-1 text-[11px] font-semibold text-slate-300">
-                Planned
-              </span>
-              <h3 className="mt-4 text-base font-bold text-white">
-                On the Roadmap
-              </h3>
-              <ul className="mt-3 space-y-2 text-xs leading-6 text-slate-300">
-                <li>• CRM integrations (HubSpot, Zoho, Salesforce)</li>
-                <li>• Team seats &amp; role-based workspace sharing</li>
-                <li>• Approved WhatsApp Business template manager</li>
-                <li>• Native tender portal &amp; RERA regional connectors</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 12. PRICING */}
-      <section
-        id="pricing"
-        className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"
-      >
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
-            Transparent Plans
-          </p>
-          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
-            Clear server-enforced limits as you grow
-          </h2>
-          <p className="mt-3 text-sm text-slate-400 sm:text-base">
-            Every tier enforces business slots, monthly discovery runs, and
-            daily email sending quotas on the server.
-          </p>
-          {!stripeActive && (
-            <p className="mt-3 inline-block rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
-              Online card checkout is currently in setup — you can sign in and
-              use your workspace right away without entering a credit card.
-            </p>
-          )}
-        </div>
-
-        <div className="mt-12 grid gap-6 lg:grid-cols-3">
+      {/* 7. SHORT FAQ & FOOTER */}
+      <section className="mx-auto max-w-4xl px-5 py-16 sm:px-8">
+        <h2 className="text-2xl font-bold tracking-tight text-slate-900">
+          Frequently asked questions
+        </h2>
+        <div className="mt-6 space-y-3">
           {[
             {
-              key: "FREE" as const,
-              title: "Starter",
-              badge: "1 Business · 20/Day",
-              highlighted: false,
+              q: "Where do project opportunities come from?",
+              a: "BuildLead AI searches public web project announcements, capex news, and tender pages using your products, applications, and customer segments, keeping the original source URL on every record.",
             },
             {
-              key: "PRO" as const,
-              title: "Growth Pro",
-              badge: "Most Popular · 50/Day",
-              highlighted: true,
+              q: "Does automatic discovery email prospects without my approval?",
+              a: "No. Background discovery and contact research save opportunities, matches, and editable drafts while notifying you. Live prospect sending requires explicit approval and respects suppression lists.",
             },
             {
-              key: "ENTERPRISE" as const,
-              title: "Multi-Business Scale",
-              badge: "4 Businesses · 100/Day",
-              highlighted: false,
+              q: "Can I use BuildLead AI on my Android phone?",
+              a: "Yes. BuildLead AI is an installable Android PWA and also provides a signed Android APK package on the /download page.",
             },
-          ].map((card) => {
-            const plan = PLAN_LIMITS[card.key];
-            return (
-              <div
-                key={card.key}
-                className={`card-elevated flex flex-col rounded-2xl p-7 ${
-                  card.highlighted ? "ring-1 ring-sky-400/50" : ""
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-lg font-bold text-white">{card.title}</h3>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      card.highlighted
-                        ? "bg-sky-500/20 text-sky-300"
-                        : "bg-white/[0.06] text-slate-300"
-                    }`}
-                  >
-                    {card.badge}
-                  </span>
-                </div>
-
-                <div className="mt-5 flex items-baseline gap-1">
-                  <span className="text-4xl font-bold tracking-tight text-white">
-                    ${plan.monthlyPriceUsd.toFixed(2)}
-                  </span>
-                  <span className="text-sm text-slate-400">/month</span>
-                </div>
-
-                <ul className="mt-6 flex-1 space-y-2.5 text-sm text-slate-300">
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-emerald-400">✓</span>
-                    Up to {plan.maxBusinesses}{" "}
-                    {plan.maxBusinesses === 1 ? "business" : "businesses"}
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-emerald-400">✓</span>
-                    Up to {plan.maxProductsPerBusiness} products per business
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-emerald-400">✓</span>
-                    {plan.monthlyDiscoveryRuns} project discovery runs / month
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-emerald-400">✓</span>
-                    Up to {plan.dailyEmailLimit} outreach emails / day
-                  </li>
-                  <li className="flex items-center gap-2.5">
-                    <span className="text-emerald-400">✓</span>
-                    Explainable matching, source links &amp; suppression safety
-                  </li>
-                </ul>
-
-                <Link
-                  href={isSignedIn ? "/dashboard" : "/login"}
-                  className={`mt-7 block rounded-xl px-4 py-3 text-center text-sm font-semibold transition ${
-                    card.highlighted
-                      ? "btn-primary-pro text-white"
-                      : "border border-white/[0.14] bg-white/[0.05] text-white hover:bg-white/[0.1]"
-                  }`}
-                >
-                  {isSignedIn
-                    ? "View Plan in Dashboard →"
-                    : stripeActive
-                      ? `Get Started with ${card.title} →`
-                      : "Create Workspace →"}
-                </Link>
-              </div>
-            );
-          })}
+          ].map((faq) => (
+            <details key={faq.q} className="surface-card p-5">
+              <summary className="cursor-pointer list-none text-sm font-semibold text-slate-900">
+                {faq.q}
+              </summary>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{faq.a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
-      {/* 13. FAQ */}
-      <section
-        id="faq"
-        className="border-t border-white/[0.06] bg-white/[0.015] py-20"
-      >
-        <div className="mx-auto max-w-4xl px-5 sm:px-8">
-          <div className="text-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
-              FAQ
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white">
-              Frequently asked questions
-            </h2>
-          </div>
-
-          <div className="mt-10 space-y-4">
-            {[
-              {
-                q: "Where do discovered projects come from?",
-                a: "BuildLead AI searches publicly available web articles, capex announcements, and tender notices based on your products, target regions, and buyer segments. Every discovered opportunity retains its source URL so you can verify details before reaching out.",
-              },
-              {
-                q: "Why are Product Applications and Customer Segments separate?",
-                a: "Applications describe where or how a product is used (e.g., Commercial Flooring, Facades), while Customer Segments describe who buys or specifies it (e.g., Hotels, Hospitals, Real Estate Developers). Keeping them separate lets the matching engine produce transparent, accurate relevance explanations.",
-              },
-              {
-                q: "Will BuildLead AI send emails without my permission?",
-                a: "No. Drafts can be reviewed and edited before sending, and live sending requires explicit approval. Automatic sending is strictly opt-in, enforces daily quotas, and honors permanent bounce, complaint, and unsubscribe suppression lists.",
-              },
-              {
-                q: "Are contact email addresses fabricated or guessed?",
-                a: "Never. BuildLead AI only saves stakeholder contacts discovered from publicly available business pages and clearly distinguishes publicly sourced addresses, domain MX checks, and confirmed deliveries.",
-              },
-              {
-                q: "How does WhatsApp outreach work?",
-                a: "1-click WhatsApp links (wa.me) work immediately for contacts with mobile numbers. Fully automated server-side WhatsApp sending requires connecting your own Meta WhatsApp Business Cloud API or Twilio WhatsApp credentials and explicit sender permission.",
-              },
-            ].map((item) => (
-              <details
-                key={item.q}
-                className="card-elevated group rounded-2xl p-5"
-              >
-                <summary className="cursor-pointer list-none text-sm font-semibold text-white">
-                  {item.q}
-                </summary>
-                <p className="mt-3 text-sm leading-6 text-slate-400">
-                  {item.a}
-                </p>
-              </details>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 14. FOOTER */}
-      <footer className="border-t border-white/[0.06] bg-[#04070f]/85 py-10">
-        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 text-xs text-slate-500 sm:flex-row sm:px-8">
-          <p className="font-medium text-slate-400">
-            BuildLead AI — B2B Project Intelligence &amp; Product-to-Project
-            Matching
+      <footer className="border-t border-slate-200 bg-white py-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-5 text-xs text-slate-500 sm:flex-row sm:px-8">
+          <p className="font-medium text-slate-700">
+            BuildLead AI — B2B Project Intelligence
           </p>
-          <div className="flex flex-wrap items-center gap-6">
-            <a href="#how-it-works" className="transition hover:text-slate-200">
-              How it works
-            </a>
-            <a href="#matching" className="transition hover:text-slate-200">
-              Matching
-            </a>
-            <Link href="/pricing" className="transition hover:text-slate-200">
-              Pricing
-            </Link>
-            <Link href="/contact" className="transition hover:text-slate-200">
-              Contact
-            </Link>
-            <Link href="/privacy" className="transition hover:text-slate-200">
-              Privacy Policy
-            </Link>
-            <Link href="/terms" className="transition hover:text-slate-200">
-              Terms of Service
-            </Link>
-            <Link href="/login" className="transition hover:text-slate-200">
-              Sign in
-            </Link>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/pricing" className="hover:text-slate-900">Pricing</Link>
+            <Link href="/contact" className="hover:text-slate-900">Contact</Link>
+            <Link href="/download" className="hover:text-slate-900">Android App</Link>
+            <Link href="/privacy" className="hover:text-slate-900">Privacy</Link>
+            <Link href="/terms" className="hover:text-slate-900">Terms</Link>
+            <Link href="/login" className="hover:text-slate-900">Sign In</Link>
           </div>
         </div>
       </footer>

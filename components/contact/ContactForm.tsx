@@ -60,7 +60,7 @@ export default function ContactForm({
         <div>
           <label
             htmlFor="contact-name"
-            className="block text-xs font-semibold text-slate-300"
+            className="block text-xs font-semibold text-slate-700"
           >
             Your Name *
           </label>
@@ -72,13 +72,13 @@ export default function ContactForm({
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="e.g. Rajesh Sharma"
-            className="input-dark mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
+            className="field-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
           />
         </div>
         <div>
           <label
             htmlFor="contact-email"
-            className="block text-xs font-semibold text-slate-300"
+            className="block text-xs font-semibold text-slate-700"
           >
             Official Business Email *
           </label>
@@ -89,7 +89,7 @@ export default function ContactForm({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="name@company.com"
-            className="input-dark mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
+            className="field-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
           />
         </div>
       </div>
@@ -98,7 +98,7 @@ export default function ContactForm({
         <div>
           <label
             htmlFor="contact-company"
-            className="block text-xs font-semibold text-slate-300"
+            className="block text-xs font-semibold text-slate-700"
           >
             Company / Brand Name
           </label>
@@ -109,13 +109,13 @@ export default function ContactForm({
             value={company}
             onChange={(e) => setCompany(e.target.value)}
             placeholder="e.g. Apex Building Materials"
-            className="input-dark mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
+            className="field-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
           />
         </div>
         <div>
           <label
             htmlFor="contact-topic"
-            className="block text-xs font-semibold text-slate-300"
+            className="block text-xs font-semibold text-slate-700"
           >
             Topic
           </label>
@@ -123,7 +123,7 @@ export default function ContactForm({
             id="contact-topic"
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
-            className="input-dark mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
+            className="field-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
           >
             <option value="plan-access">Request Plan Access / Sales</option>
             <option value="support">Technical Support</option>
@@ -136,7 +136,7 @@ export default function ContactForm({
       <div>
         <label
           htmlFor="contact-message"
-          className="block text-xs font-semibold text-slate-300"
+          className="block text-xs font-semibold text-slate-700"
         >
           How can we help? *
         </label>
@@ -149,12 +149,12 @@ export default function ContactForm({
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Tell us about your products, target regions, or support question..."
-          className="input-dark mt-1.5 w-full rounded-xl px-3.5 py-2.5 text-sm"
+          className="field-input mt-1.5 w-full px-3.5 py-2.5 text-sm"
         />
       </div>
 
       {success && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-medium text-emerald-200">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-800">
           {success}
         </div>
       )}
@@ -162,7 +162,7 @@ export default function ContactForm({
       {error && (
         <div
           role="alert"
-          className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-medium text-red-200"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700"
         >
           {error}
         </div>
@@ -171,9 +171,9 @@ export default function ContactForm({
       <button
         type="submit"
         disabled={submitting}
-        className="btn-primary-pro w-full rounded-xl px-5 py-3 text-sm font-semibold text-white disabled:opacity-50 sm:w-auto"
+        className="btn-primary w-full px-5 py-2.5 text-sm disabled:opacity-50 sm:w-auto"
       >
-        {submitting ? "Sending..." : "Send Message →"}
+        {submitting ? "Sending..." : "Send Message"}
       </button>
     </form>
   );
