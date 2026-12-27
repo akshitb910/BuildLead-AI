@@ -56,6 +56,10 @@ export type BusinessBlueprint = {
   autopilotFrequency: AutopilotFrequency;
   worldwideDiscovery: boolean;
   whatsappAutoEnabled: boolean;
+  whatsappAuthorized: boolean;
+  whatsappSenderNumber: string;
+  whatsappConsentAt: string;
+  whatsappFollowUpEnabled: boolean;
   whatsappDefaultCountryCode: string;
   minAutopilotScore: number;
   maxProjectsPerRun: number;
@@ -90,6 +94,10 @@ export const DEFAULT_BUSINESS_BLUEPRINT: BusinessBlueprint = {
   autopilotFrequency: "EVERY_6_HOURS",
   worldwideDiscovery: true,
   whatsappAutoEnabled: true,
+  whatsappAuthorized: false,
+  whatsappSenderNumber: "",
+  whatsappConsentAt: "",
+  whatsappFollowUpEnabled: true,
   whatsappDefaultCountryCode: "91",
   minAutopilotScore: 45,
   maxProjectsPerRun: 14,
@@ -189,6 +197,16 @@ export function normalizeBlueprint(
       typeof raw.whatsappAutoEnabled === "boolean"
         ? raw.whatsappAutoEnabled
         : DEFAULT_BUSINESS_BLUEPRINT.whatsappAutoEnabled,
+    whatsappAuthorized:
+      typeof raw.whatsappAuthorized === "boolean"
+        ? raw.whatsappAuthorized
+        : false,
+    whatsappSenderNumber: cleanText(raw.whatsappSenderNumber, 32),
+    whatsappConsentAt: cleanText(raw.whatsappConsentAt, 64),
+    whatsappFollowUpEnabled:
+      typeof raw.whatsappFollowUpEnabled === "boolean"
+        ? raw.whatsappFollowUpEnabled
+        : DEFAULT_BUSINESS_BLUEPRINT.whatsappFollowUpEnabled,
     whatsappDefaultCountryCode: countryDigits || "91",
     minAutopilotScore: clampInt(raw.minAutopilotScore, 45, 0, 95),
     maxProjectsPerRun: clampInt(raw.maxProjectsPerRun, 14, 3, 25),

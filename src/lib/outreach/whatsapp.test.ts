@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   buildWhatsAppClickToChatUrl,
+  composeWhatsAppFollowUpMessage,
   composeWhatsAppOutreachMessage,
+  isWhatsAppOptOutText,
   normalizeWhatsAppNumber,
 } from "./whatsapp";
 
@@ -14,7 +16,7 @@ describe("WhatsApp outreach engine", () => {
     expect(normalizeWhatsAppNumber("12345", "91")).toBeNull();
   });
 
-  it("composes concise personalized WhatsApp messages without robotic desk greetings", () => {
+  it("composes concise personalized WhatsApp messages with ethical opt-out footer", () => {
     const msg = composeWhatsAppOutreachMessage({
       recipientName: "Procurement Desk",
       organizationName: "Prestige Group",
@@ -29,6 +31,25 @@ describe("WhatsApp outreach engine", () => {
     expect(msg).toContain("Elgres");
     expect(msg).toContain("Prestige Tech Park Phase 2");
     expect(msg).toContain("9354032954");
+    expect(msg).toContain("Reply STOP");
+  });
+
+  it("composes polite non-spammy follow-ups and detects STOP opt-outs accurately", () => {
+    const fu = composeWhatsAppFollowUpMessage({
+      recipientName: "Rajesh Sharma",
+      organizationName: "DLF",
+      projectName: "DLF Downtown Tower",
+      businessName: "Elgres",
+      senderName: "Akshit Bansal",
+      followUpNumber: 1,
+    });
+    expect(fu).toContain("Hi Rajesh,");
+    expect(fu).toContain("Reply STOP");
+
+    expect(isWhatsAppOptOutText("STOP")).toBe(true);
+    expect(isWhatsAppOptOutText("unsubscribe.")).toBe(true);
+    expect(isWhatsAppOptOutText("opt out")).toBe(true);
+    expect(isWhatsAppOptOutText("Please send pricing")).toBe(false);
   });
 
   it("builds valid wa.me click-to-chat deep links", () => {

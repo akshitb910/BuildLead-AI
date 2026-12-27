@@ -7,6 +7,7 @@ import { pool } from "@/src/lib/db/pool";
 import {
   buildWhatsAppClickToChatUrl,
   composeWhatsAppOutreachMessage,
+  getBusinessWhatsAppStats,
   getWhatsAppProviderStatus,
   sendWhatsAppOutreach,
 } from "@/src/lib/outreach/whatsapp";
@@ -23,22 +24,17 @@ export async function GET(_request: Request, { params }: RouteContext) {
   }
 
   const blueprint = parseBusinessBlueprint(access.business.description);
-
-  const countRes = await pool.query<{ sentCount: number }>(
-    `
-    SELECT COUNT(*)::int AS "sentCount"
-    FROM "auditLog"
-    WHERE "businessId" = $1
-      AND "action" = 'WHATSAPP_OUTREACH_SENT'
-    `,
-    [access.business.id]
-  );
+  const stats = await getBusinessWhatsAppStats(access.business.id);
 
   return NextResponse.json({
     whatsapp: getWhatsAppProviderStatus(),
     whatsappAutoEnabled: blueprint.whatsappAutoEnabled,
+    whatsappAuthorized: blueprint.whatsappAuthorized,
+    whatsappSenderNumber: blueprint.whatsappSenderNumber || null,
+    whatsappConsentAt: blueprint.whatsappConsentAt || null,
     defaultCountryCode: blueprint.whatsappDefaultCountryCode,
-    totalSent: countRes.rows[0]?.sentCount ?? 0,
+    totalSent: stats.sentCount,
+    stats,
   });
 }
 

@@ -22,9 +22,20 @@ type AutopilotStatusData = {
     frequency: AutopilotFrequency;
     worldwideDiscovery?: boolean;
     whatsappAutoEnabled?: boolean;
+    whatsappAuthorized?: boolean;
+    whatsappSenderNumber?: string;
+    whatsappConsentAt?: string | null;
+    whatsappFollowUpEnabled?: boolean;
     whatsappStatus?: WhatsAppStatus;
     deliveryConfigured: boolean;
   };
+  whatsappStats?: {
+    sentCount: number;
+    queuedCount: number;
+    repliedCount: number;
+    optedOutCount: number;
+  };
+  verifiedMobileNumber?: string | null;
   dailyQuota?: {
     used: number;
     limit: number;
@@ -52,6 +63,8 @@ type AutopilotStatusData = {
       emailsSent?: number;
       draftsSweptSent?: number;
       whatsappSent?: number;
+      whatsappQueued?: number;
+      whatsappFollowUpsSent?: number;
       followUpsSent?: number;
     } | null;
   }>;
@@ -66,6 +79,8 @@ type RunResult = {
   emailsSent: number;
   draftsSweptSent?: number;
   whatsappSent?: number;
+  whatsappQueued?: number;
+  whatsappFollowUpsSent?: number;
   followUpsSent?: number;
   actions: Array<{
     opportunityId: number;
@@ -73,6 +88,7 @@ type RunResult = {
     contactEmail: string | null;
     emailStatus: "SENT" | "DRAFT" | "SKIPPED";
     whatsappSent?: boolean;
+    whatsappQueued?: boolean;
     note: string;
   }>;
 };
@@ -101,6 +117,7 @@ export default function AutopilotControlPanel({
   const router = useRouter();
   const [activeId, setActiveId] = useState(businessId);
   const [status, setStatus] = useState<AutopilotStatusData | null>(null);
+  const [waNumberInput, setWaNumberInput] = useState("");
   const [running, setRunning] = useState(false);
   const [sendingDrafts, setSendingDrafts] = useState(false);
   const [toggling, setToggling] = useState(false);
@@ -120,6 +137,9 @@ export default function AutopilotControlPanel({
       if (!res.ok) return;
       const json = (await res.json()) as AutopilotStatusData;
       setStatus(json);
+      const initialNum =
+        json.autopilot?.whatsappSenderNumber || json.verifiedMobileNumber || "";
+      if (initialNum) setWaNumberInput(initialNum);
     } catch {
       // Non-fatal
     }
@@ -136,6 +156,9 @@ export default function AutopilotControlPanel({
         const json = (await res.json()) as AutopilotStatusData;
         if (!active) return;
         setStatus(json);
+        const initialNum =
+          json.autopilot?.whatsappSenderNumber || json.verifiedMobileNumber || "";
+        if (initialNum) setWaNumberInput(initialNum);
 
         // Automatic background recurring cycle when schedule is due and auto-send is active
         const nextRunAt = json.schedule?.nextRunAt
@@ -475,6 +498,105 @@ export default function AutopilotControlPanel({
               </span>
             )}
           </div>
+        </div>
+      )}
+
+      {/* EXPLICIT ETHICAL WHATSAPP AUTO-SEND PERMISSION BAR */}
+      {ap && (
+        <div
+          className={`mt-4 rounded-xl border px-4 py-3.5 text-xs ${
+            ap.whatsappAuthorized
+              ? "border-emerald-500/25 bg-emerald-500/[0.07]"
+              : "border-white/[0.1] bg-white/[0.03]"
+          }`}
+        >
+          {ap.whatsappAuthorized ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="font-semibold text-emerald-200">
+                  ✓ WhatsApp Auto-Send Authorized ({ap.whatsappSenderNumber || status?.verifiedMobileNumber})
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-300">
+                  Sends polite B2B WhatsApp pitches + Day 3 &amp; Day 10 follow-ups with
+                  &ldquo;Reply STOP to opt out&rdquo; protection.{" "}
+                  {status?.whatsappStats && (
+                    <strong className="text-emerald-300">
+                      {status.whatsappStats.sentCount} sent ·{" "}
+                      {status.whatsappStats.queuedCount} queued ·{" "}
+                      {status.whatsappStats.repliedCount} replied
+                    </strong>
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={toggling}
+                onClick={() =>
+                  patchSettings(
+                    { whatsappAuthorized: false, whatsappAutoEnabled: false },
+                    "Paused automatic WhatsApp sending."
+                  )
+                }
+                className="shrink-0 rounded-lg border border-white/[0.14] bg-white/[0.04] px-3 py-1.5 text-[11px] font-semibold text-slate-200 transition hover:bg-white/[0.08]"
+              >
+                Pause WhatsApp
+              </button>
+            </div>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold text-white">
+                  Permission to Auto-Send Ethical WhatsApp Messages
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400">
+                  Authorize BuildLead AI to automatically send polite WhatsApp outreach from
+                  your number with opt-out protection, daily caps, and instant pause on reply.
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="tel"
+                  value={waNumberInput}
+                  onChange={(e) => setWaNumberInput(e.target.value)}
+                  placeholder="+91 98765 43210"
+                  aria-label="WhatsApp sender mobile number"
+                  className="input-dark w-44 rounded-lg px-3 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  disabled={toggling || !waNumberInput.trim()}
+                  onClick={() => {
+                    const ok = window.confirm(
+                      `Grant permission to send automatic ethical WhatsApp messages for ${activeName} from ${waNumberInput.trim()}?\n\n• Every message includes "Reply STOP anytime to opt out"\n• Respects your daily plan limit (${status?.dailyQuota?.limit ?? 20}/day)\n• Automatically stops the moment a buyer replies or opts out`
+                    );
+                    if (!ok) return;
+                    void patchSettings(
+                      {
+                        whatsappAuthorized: true,
+                        whatsappAutoEnabled: true,
+                        whatsappSenderNumber: waNumberInput.trim(),
+                        confirmed: true,
+                      },
+                      `WhatsApp Auto-Send authorized for ${waNumberInput.trim()}! Messages will now send/queue automatically every cycle.`
+                    );
+                  }}
+                  className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+                >
+                  Grant Permission &amp; Enable ✓
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* HANDS-FREE REASSURANCE STRIP */}
+      {isFullAutoSend && ap?.whatsappAuthorized && (
+        <div className="mt-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.05] px-4 py-2.5 text-[11px] text-emerald-200/90">
+          <strong>100% Hands-Free Mode Active:</strong> You don&apos;t need to
+          open BuildLead AI again. Worldwide discovery, verified email &amp;
+          WhatsApp outreach, STOP opt-out protection, and daily inbox summaries
+          all run automatically.
         </div>
       )}
 

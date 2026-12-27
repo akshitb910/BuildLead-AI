@@ -18,14 +18,16 @@ import {
 } from "@/src/lib/intelligence/find-contacts";
 import { generateOutreachEmailDraft } from "@/src/lib/outreach/generate-email";
 import { runDailyFollowUpSequence } from "@/src/lib/outreach/follow-up-sequence";
+import { sendViaResendWithFallback } from "@/src/lib/outreach/resend-from";
 import {
   isEmailDeliveryConfigured,
   sendApprovedEmailDraft,
 } from "@/src/lib/outreach/send-email";
 import {
   composeWhatsAppOutreachMessage,
+  dispatchEthicalWhatsAppForLead,
   isWhatsAppCloudConfigured,
-  sendWhatsAppOutreach,
+  sweepWhatsAppAutopilotForBusiness,
 } from "@/src/lib/outreach/whatsapp";
 import { getBusinessUsageSummary } from "@/src/lib/quotas/usage";
 
@@ -38,6 +40,7 @@ export type AutopilotLeadAction = {
   emailId: number | null;
   emailStatus: "SENT" | "DRAFT" | "SKIPPED";
   whatsappSent?: boolean;
+  whatsappQueued?: boolean;
   note: string;
 };
 
@@ -56,6 +59,8 @@ export type AutopilotRunSummary = {
   emailsSent: number;
   draftsSweptSent: number;
   whatsappSent: number;
+  whatsappQueued: number;
+  whatsappFollowUpsSent: number;
   followUpsDrafted: number;
   followUpsSent: number;
   deliveryConfigured: boolean;
@@ -289,6 +294,13 @@ export async function runAutopilotForBusiness(params: {
     let emailsSent = 0;
     let draftsSweptSent = 0;
     let whatsappSent = 0;
+    let whatsappQueued = 0;
+    let whatsappFollowUpsSent = 0;
+    const whatsappPermitted =
+      blueprint.whatsappAutoEnabled &&
+      (blueprint.whatsappAuthorized || blueprint.autoSendAuthorized);
+    const whatsappFromNumber =
+      blueprint.whatsappSenderNumber || senderMobile || null;
     const actions: AutopilotLeadAction[] = [];
 
     const cycleStartedAt = Date.now();
@@ -312,6 +324,7 @@ export async function runAutopilotForBusiness(params: {
         ? "DRAFT"
         : "SKIPPED";
       let leadWhatsappSent = false;
+      let leadWhatsappQueued = false;
       const notes: string[] = [];
 
       // 3a. AI Lead Intelligence enrichment if not enriched with AI yet
@@ -441,61 +454,43 @@ export async function runAutopilotForBusiness(params: {
         );
       }
 
-      // 3e. Automatic WhatsApp Outreach when Cloud API is configured & lead has a mobile number
-      if (
-        whatsappConfigured &&
-        blueprint.whatsappAutoEnabled &&
-        blueprint.autoSendAuthorized &&
-        recipientPhone
-      ) {
+      // 3e. Ethical Automatic WhatsApp Outreach (requires explicit customer permission,
+      //     respects STOP opt-outs & daily plan limit, sends live or queues for Cloud delivery)
+      if (whatsappPermitted && recipientPhone) {
         try {
-          const alreadyWa = await pool.query<{ exists: boolean }>(
-            `
-            SELECT EXISTS (
-              SELECT 1 FROM "auditLog"
-              WHERE "businessId" = $1
-                AND "entityType" = 'Opportunity'
-                AND "entityId" = $2
-                AND "action" = 'WHATSAPP_OUTREACH_SENT'
-            ) AS exists
-            `,
-            [business.id, candidate.opportunityId]
-          );
-          if (!alreadyWa.rows[0]?.exists) {
-            const waMessage = composeWhatsAppOutreachMessage({
-              recipientName,
-              organizationName: candidate.organizationName,
-              projectName: candidate.projectName,
-              businessName: business.name,
-              businessIndustry: business.industry,
-              usp: blueprint.usp || null,
-              salesOffer: blueprint.salesOffer || null,
-              senderName: blueprint.senderName || params.userName || business.name,
-              senderEmail: params.userEmail,
-              senderMobile,
-            });
-            const waRes = await sendWhatsAppOutreach({
-              phone: recipientPhone,
-              message: waMessage,
-              defaultCountryCode: blueprint.whatsappDefaultCountryCode,
-            });
-            if (waRes.ok) {
-              leadWhatsappSent = true;
-              whatsappSent += 1;
-              notes.push(`WhatsApp sent to +${waRes.toDigits}`);
-              await recordAuditLog({
-                userId: params.userId,
-                businessId: business.id,
-                action: "WHATSAPP_OUTREACH_SENT",
-                entityType: "Opportunity",
-                entityId: candidate.opportunityId,
-                metadata: {
-                  provider: waRes.provider,
-                  toDigits: waRes.toDigits,
-                  messageId: waRes.messageId ?? null,
-                },
-              });
-            }
+          const waMessage = composeWhatsAppOutreachMessage({
+            recipientName,
+            organizationName: candidate.organizationName,
+            projectName: candidate.projectName,
+            businessName: business.name,
+            businessIndustry: business.industry,
+            usp: blueprint.usp || null,
+            salesOffer: blueprint.salesOffer || null,
+            senderName: blueprint.senderName || params.userName || business.name,
+            senderEmail: params.userEmail,
+            senderMobile: whatsappFromNumber,
+            includeOptOutFooter: true,
+          });
+          const waDispatch = await dispatchEthicalWhatsAppForLead({
+            businessId: business.id,
+            userId: params.userId,
+            opportunityId: candidate.opportunityId,
+            phone: recipientPhone,
+            fromNumber: whatsappFromNumber,
+            defaultCountryCode: blueprint.whatsappDefaultCountryCode,
+            message: waMessage,
+            authorized: true,
+            dailyLimit: usage.dailyEmailLimit,
+            followUpNumber: 0,
+          });
+          if (waDispatch.outcome === "SENT") {
+            leadWhatsappSent = true;
+            whatsappSent += 1;
+            notes.push(`WhatsApp sent to +${waDispatch.toDigits}`);
+          } else if (waDispatch.outcome === "QUEUED") {
+            leadWhatsappQueued = true;
+            whatsappQueued += 1;
+            notes.push(`WhatsApp queued for +${waDispatch.toDigits}`);
           }
         } catch (waErr) {
           console.warn("Autopilot WhatsApp warning:", waErr);
@@ -513,6 +508,7 @@ export async function runAutopilotForBusiness(params: {
         emailId,
         emailStatus,
         whatsappSent: leadWhatsappSent,
+        whatsappQueued: leadWhatsappQueued,
         note: notes.join(" · ") || "Processed",
       });
     }
@@ -583,6 +579,33 @@ export async function runAutopilotForBusiness(params: {
       }
     }
 
+    // 4b. Hands-Free Ethical WhatsApp Sweep & Polite Day 3 / Day 10 Follow-Ups
+    if (whatsappPermitted && Date.now() - cycleStartedAt < CYCLE_TIME_BUDGET_MS + 12_000) {
+      try {
+        const waSweep = await sweepWhatsAppAutopilotForBusiness({
+          businessId: business.id,
+          userId: params.userId,
+          businessName: business.name,
+          businessIndustry: business.industry,
+          usp: blueprint.usp || null,
+          salesOffer: blueprint.salesOffer || null,
+          senderName: blueprint.senderName || params.userName || business.name,
+          senderEmail: params.userEmail,
+          senderMobile: whatsappFromNumber,
+          fromNumber: whatsappFromNumber,
+          defaultCountryCode: blueprint.whatsappDefaultCountryCode,
+          authorized: true,
+          followUpEnabled: blueprint.whatsappFollowUpEnabled,
+          dailyLimit: usage.dailyEmailLimit,
+        });
+        whatsappSent += waSweep.sent;
+        whatsappQueued += waSweep.queued;
+        whatsappFollowUpsSent += waSweep.followUpsSent;
+      } catch (waSweepErr) {
+        console.warn("Autopilot WhatsApp sweep warning:", waSweepErr);
+      }
+    }
+
     // Update schedule lastRunAt/nextRunAt based on configured recurring interval
     // (6h / 12h / 24h / weekly). When autopilot still has leads + daily quota left
     // during a CRON run, keep it immediately due for seamless continuation.
@@ -635,6 +658,8 @@ export async function runAutopilotForBusiness(params: {
       emailsSent,
       draftsSweptSent,
       whatsappSent,
+      whatsappQueued,
+      whatsappFollowUpsSent,
       followUpsDrafted,
       followUpsSent,
       deliveryConfigured,
@@ -658,21 +683,80 @@ export async function runAutopilotForBusiness(params: {
       metadata: summaryPayload,
     });
 
+    const totalWaOut = whatsappSent + whatsappFollowUpsSent;
+    const totalEmailOut = emailsSent + followUpsSent;
+
     if (
       projectsDiscovered > 0 ||
       projectsUpdated > 0 ||
       emailsDrafted > 0 ||
-      emailsSent > 0 ||
-      whatsappSent > 0 ||
-      followUpsDrafted > 0 ||
-      followUpsSent > 0
+      totalEmailOut > 0 ||
+      totalWaOut > 0 ||
+      whatsappQueued > 0
     ) {
       await createNotification({
         userId: params.userId,
         type: "AUTOPILOT_REPORT",
-        title: `Global Autopilot: ${projectsDiscovered} new${projectsUpdated ? ` + ${projectsUpdated} updated` : ""} leads, ${emailsSent + followUpsSent} emails${whatsappSent ? ` + ${whatsappSent} WhatsApp` : ""} sent`,
-        message: `${business.name} cycle #${runId}: ${emailsSent} initial (${draftsSweptSent} drafts swept) + ${followUpsSent} follow-ups sent, ${contactsFound} new emails found${whatsappSent ? `, ${whatsappSent} WhatsApp messages sent` : ""}.`,
+        title: `Global Autopilot: ${projectsDiscovered} new${projectsUpdated ? ` + ${projectsUpdated} updated` : ""} leads, ${totalEmailOut} emails${totalWaOut ? ` + ${totalWaOut} WhatsApp` : ""} sent`,
+        message: `${business.name} cycle #${runId}: ${emailsSent} initial (${draftsSweptSent} drafts swept) + ${followUpsSent} follow-ups sent, ${contactsFound} new emails found${totalWaOut ? `, ${totalWaOut} WhatsApp sent` : ""}${whatsappQueued ? `, ${whatsappQueued} WhatsApp queued` : ""}.`,
       });
+    }
+
+    // 5. Hands-Free Owner Daily Digest (at most once per 24h during automated runs)
+    //    so customers stay informed straight in their inbox without ever opening the app.
+    if (
+      trigger === "CRON" &&
+      deliveryConfigured &&
+      (totalEmailOut > 0 || totalWaOut > 0 || projectsDiscovered > 0)
+    ) {
+      try {
+        const digestCheck = await pool.query<{ recent: boolean }>(
+          `
+          SELECT EXISTS (
+            SELECT 1 FROM "auditLog"
+            WHERE "businessId" = $1
+              AND "action" = 'OWNER_DAILY_DIGEST_SENT'
+              AND "createdAt" > NOW() - INTERVAL '20 hours'
+          ) AS recent
+          `,
+          [business.id]
+        );
+        if (!digestCheck.rows[0]?.recent) {
+          const recipientOwnerEmail =
+            contactProfile?.officialEmail || params.userEmail;
+          await sendViaResendWithFallback({
+            to: recipientOwnerEmail,
+            displayName: "BuildLead AI Autopilot",
+            subject: `Daily Autopilot Summary — ${business.name} (${totalEmailOut} emails${totalWaOut ? `, ${totalWaOut} WhatsApp` : ""} sent)`,
+            text: [
+              `Hi ${blueprint.senderName || params.userName || "there"},`,
+              "",
+              `Your BuildLead AI Autopilot ran automatically for ${business.name}. Here is your hands-free summary:`,
+              "",
+              `• New Projects Discovered: ${projectsDiscovered}`,
+              `• Existing Projects Updated: ${projectsUpdated}`,
+              `• Decision-Maker Emails Found: ${contactsFound}`,
+              `• Outreach Emails Sent Live: ${emailsSent} (plus ${followUpsSent} follow-ups)`,
+              `• WhatsApp Messages Sent Automatically: ${totalWaOut}${whatsappQueued ? ` (${whatsappQueued} queued)` : ""}`,
+              "",
+              "All buyer replies go directly to your inbox/WhatsApp and automatically pause further follow-ups.",
+              "You do not need to log in — your next global cycle is already scheduled.",
+              "",
+              "— BuildLead AI",
+            ].join("\n"),
+          });
+          await recordAuditLog({
+            userId: params.userId,
+            businessId: business.id,
+            action: "OWNER_DAILY_DIGEST_SENT",
+            entityType: "Business",
+            entityId: business.id,
+            metadata: { totalEmailOut, totalWaOut, projectsDiscovered },
+          });
+        }
+      } catch (digestErr) {
+        console.warn("Owner daily digest warning:", digestErr);
+      }
     }
 
     return {
@@ -690,6 +774,8 @@ export async function runAutopilotForBusiness(params: {
       emailsSent,
       draftsSweptSent,
       whatsappSent,
+      whatsappQueued,
+      whatsappFollowUpsSent,
       followUpsDrafted,
       followUpsSent,
       deliveryConfigured,

@@ -1,6 +1,10 @@
 import { NextResponse } from "next/server";
 import { recordAuditLog } from "@/src/lib/audit/log";
 import { requireOwnedBusiness } from "@/src/lib/auth/require-business";
+import {
+  getUserContactProfile,
+  normalizeMobileNumber,
+} from "@/src/lib/auth/verify-contact";
 import { runAutopilotForBusiness } from "@/src/lib/autopilot/run-autopilot";
 import {
   getAutopilotIntervalHours,
@@ -10,7 +14,10 @@ import {
 } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import { isEmailDeliveryConfigured } from "@/src/lib/outreach/send-email";
-import { getWhatsAppProviderStatus } from "@/src/lib/outreach/whatsapp";
+import {
+  getBusinessWhatsAppStats,
+  getWhatsAppProviderStatus,
+} from "@/src/lib/outreach/whatsapp";
 import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 
 export const maxDuration = 60;
@@ -28,58 +35,72 @@ export async function GET(_request: Request, { params }: RouteContext) {
 
   const blueprint = parseBusinessBlueprint(access.business.description);
 
-  const [lastRunRes, scheduleRes, dailyQuotaRes, missingEmailsRes, draftStatsRes] =
-    await Promise.all([
-      pool.query(
-        `
-        SELECT "id", "status", "startedAt", "completedAt", "error", "metadata"
-        FROM "agentRun"
-        WHERE "businessId" = $1 AND "type" = 'AUTOPILOT_CYCLE'
-        ORDER BY "startedAt" DESC
-        LIMIT 5
-        `,
-        [access.business.id]
-      ),
-      pool.query(
-        `
-        SELECT "enabled", "frequency", "minNotifyScore", "lastRunAt", "nextRunAt"
-        FROM "discoverySchedule"
-        WHERE "businessId" = $1
-        LIMIT 1
-        `,
-        [access.business.id]
-      ),
-      getUserDailyEmailQuota(access.user.id),
-      pool.query<{ count: string }>(
-        `
-        SELECT COUNT(*)::text AS count
-        FROM "opportunity" o
-        LEFT JOIN "contact" c ON c."id" = o."contactId"
-        WHERE o."businessId" = $1
-          AND o."status" IN ('DISCOVERED', 'QUALIFIED')
-          AND (c."email" IS NULL OR c."email" = '' OR lower(c."email") = 'recipient@example.com')
-        `,
-        [access.business.id]
-      ),
-      pool.query<{ readyCount: number; missingRecipientCount: number }>(
-        `
-        SELECT
-          COUNT(*) FILTER (
-            WHERE e."toEmail" <> 'recipient@example.com'
-              AND e."toEmail" LIKE '%@%.%'
-          )::int AS "readyCount",
-          COUNT(*) FILTER (
-            WHERE e."toEmail" = 'recipient@example.com'
-              OR e."toEmail" NOT LIKE '%@%.%'
-          )::int AS "missingRecipientCount"
-        FROM "email" e
-        INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
-        WHERE ea."businessId" = $1
-          AND e."status" IN ('DRAFT', 'FAILED')
-        `,
-        [access.business.id]
-      ),
-    ]);
+  const [
+    lastRunRes,
+    scheduleRes,
+    dailyQuotaRes,
+    missingEmailsRes,
+    draftStatsRes,
+    whatsappStats,
+    contactProfile,
+  ] = await Promise.all([
+    pool.query(
+      `
+      SELECT "id", "status", "startedAt", "completedAt", "error", "metadata"
+      FROM "agentRun"
+      WHERE "businessId" = $1 AND "type" = 'AUTOPILOT_CYCLE'
+      ORDER BY "startedAt" DESC
+      LIMIT 5
+      `,
+      [access.business.id]
+    ),
+    pool.query(
+      `
+      SELECT "enabled", "frequency", "minNotifyScore", "lastRunAt", "nextRunAt"
+      FROM "discoverySchedule"
+      WHERE "businessId" = $1
+      LIMIT 1
+      `,
+      [access.business.id]
+    ),
+    getUserDailyEmailQuota(access.user.id),
+    pool.query<{ count: string }>(
+      `
+      SELECT COUNT(*)::text AS count
+      FROM "opportunity" o
+      LEFT JOIN "contact" c ON c."id" = o."contactId"
+      WHERE o."businessId" = $1
+        AND o."status" IN ('DISCOVERED', 'QUALIFIED')
+        AND (c."email" IS NULL OR c."email" = '' OR lower(c."email") = 'recipient@example.com')
+      `,
+      [access.business.id]
+    ),
+    pool.query<{ readyCount: number; missingRecipientCount: number }>(
+      `
+      SELECT
+        COUNT(*) FILTER (
+          WHERE e."toEmail" <> 'recipient@example.com'
+            AND e."toEmail" LIKE '%@%.%'
+        )::int AS "readyCount",
+        COUNT(*) FILTER (
+          WHERE e."toEmail" = 'recipient@example.com'
+            OR e."toEmail" NOT LIKE '%@%.%'
+        )::int AS "missingRecipientCount"
+      FROM "email" e
+      INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+      WHERE ea."businessId" = $1
+        AND e."status" IN ('DRAFT', 'FAILED')
+      `,
+      [access.business.id]
+    ),
+    getBusinessWhatsAppStats(access.business.id).catch(() => ({
+      sentCount: 0,
+      queuedCount: 0,
+      repliedCount: 0,
+      optedOutCount: 0,
+    })),
+    getUserContactProfile(access.user.id).catch(() => null),
+  ]);
 
   const whatsappStatus = getWhatsAppProviderStatus();
 
@@ -93,12 +114,19 @@ export async function GET(_request: Request, { params }: RouteContext) {
       frequency: blueprint.autopilotFrequency,
       worldwideDiscovery: blueprint.worldwideDiscovery,
       whatsappAutoEnabled: blueprint.whatsappAutoEnabled,
+      whatsappAuthorized: blueprint.whatsappAuthorized,
+      whatsappSenderNumber:
+        blueprint.whatsappSenderNumber || contactProfile?.mobileNumber || "",
+      whatsappConsentAt: blueprint.whatsappConsentAt || null,
+      whatsappFollowUpEnabled: blueprint.whatsappFollowUpEnabled,
       whatsappStatus,
       minAutopilotScore: blueprint.minAutopilotScore,
       maxProjectsPerRun: blueprint.maxProjectsPerRun,
       maxEmailsPerRun: blueprint.maxEmailsPerRun,
       deliveryConfigured: isEmailDeliveryConfigured(),
     },
+    whatsappStats,
+    verifiedMobileNumber: contactProfile?.mobileNumber || null,
     plan: dailyQuotaRes.plan,
     planLimits: dailyQuotaRes.limits,
     dailyQuota: dailyQuotaRes.dailyEmailsSent,
@@ -148,6 +176,49 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       }
     }
 
+    // Turning whatsappAuthorized ON requires explicit confirmation + valid phone number
+    let normalizedWaSender = current.whatsappSenderNumber;
+    if (typeof body.whatsappSenderNumber === "string" && body.whatsappSenderNumber.trim()) {
+      const norm = normalizeMobileNumber(body.whatsappSenderNumber);
+      if (!norm) {
+        return NextResponse.json(
+          {
+            error:
+              "Please enter a valid WhatsApp mobile number (e.g., 9876543210 or +919876543210).",
+          },
+          { status: 400 }
+        );
+      }
+      normalizedWaSender = norm;
+    }
+
+    if (body.whatsappAuthorized === true && !current.whatsappAuthorized) {
+      if (body.confirmed !== true) {
+        return NextResponse.json(
+          {
+            error:
+              "Explicit permission is required before sending automatic WhatsApp messages from your number.",
+          },
+          { status: 400 }
+        );
+      }
+      if (!normalizedWaSender) {
+        const contactProfile = await getUserContactProfile(access.user.id).catch(
+          () => null
+        );
+        normalizedWaSender = contactProfile?.mobileNumber || "";
+      }
+      if (!normalizedWaSender) {
+        return NextResponse.json(
+          {
+            error:
+              "Please provide your WhatsApp mobile number to authorize automatic WhatsApp outreach.",
+          },
+          { status: 400 }
+        );
+      }
+    }
+
     const nextMode: "FULL_AUTOPILOT" | "DRAFT_AND_NOTIFY" =
       body.autoSendAuthorized === true
         ? "FULL_AUTOPILOT"
@@ -168,6 +239,11 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         ? (body.autopilotFrequency as AutopilotFrequency)
         : current.autopilotFrequency;
 
+    const nextWaAuthorized =
+      typeof body.whatsappAuthorized === "boolean"
+        ? body.whatsappAuthorized
+        : current.whatsappAuthorized;
+
     const updatedBlueprint = {
       ...current,
       ...(typeof body.autopilotEnabled === "boolean"
@@ -187,6 +263,22 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         : {}),
       ...(typeof body.whatsappAutoEnabled === "boolean"
         ? { whatsappAutoEnabled: body.whatsappAutoEnabled }
+        : {}),
+      ...(body.whatsappAuthorized === true
+        ? {
+            whatsappAutoEnabled: true,
+            whatsappAuthorized: true,
+            whatsappConsentAt: new Date().toISOString(),
+          }
+        : body.whatsappAuthorized === false
+          ? {
+              whatsappAuthorized: false,
+              whatsappAutoEnabled: false,
+            }
+          : {}),
+      whatsappSenderNumber: normalizedWaSender,
+      ...(typeof body.whatsappFollowUpEnabled === "boolean"
+        ? { whatsappFollowUpEnabled: body.whatsappFollowUpEnabled }
         : {}),
     };
 
@@ -226,7 +318,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
     await recordAuditLog({
       userId: access.user.id,
       businessId: access.business.id,
-      action: "AUTOPILOT_SETTINGS_UPDATED",
+      action:
+        body.whatsappAuthorized === true
+          ? "WHATSAPP_PERMISSION_GRANTED"
+          : "AUTOPILOT_SETTINGS_UPDATED",
       entityType: "Business",
       entityId: access.business.id,
       metadata: {
@@ -235,6 +330,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         autopilotFrequency: updatedBlueprint.autopilotFrequency,
         worldwideDiscovery: updatedBlueprint.worldwideDiscovery,
         whatsappAutoEnabled: updatedBlueprint.whatsappAutoEnabled,
+        whatsappAuthorized: nextWaAuthorized,
+        whatsappSenderNumber: updatedBlueprint.whatsappSenderNumber,
         autoSendAuthorized: updatedBlueprint.autoSendAuthorized,
         followUpEnabled: updatedBlueprint.followUpEnabled,
       },
@@ -250,6 +347,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         frequency: updatedBlueprint.autopilotFrequency,
         worldwideDiscovery: updatedBlueprint.worldwideDiscovery,
         whatsappAutoEnabled: updatedBlueprint.whatsappAutoEnabled,
+        whatsappAuthorized: updatedBlueprint.whatsappAuthorized,
+        whatsappSenderNumber: updatedBlueprint.whatsappSenderNumber,
+        whatsappConsentAt: updatedBlueprint.whatsappConsentAt || null,
+        whatsappFollowUpEnabled: updatedBlueprint.whatsappFollowUpEnabled,
         whatsappStatus: getWhatsAppProviderStatus(),
         minAutopilotScore: updatedBlueprint.minAutopilotScore,
         maxProjectsPerRun: updatedBlueprint.maxProjectsPerRun,

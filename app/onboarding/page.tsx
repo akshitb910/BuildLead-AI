@@ -37,11 +37,13 @@ function OnboardingContent() {
   // 4 Simple Core Fields (minimum friction)
   const [name, setName] = useState("");
   const [industry, setIndustry] = useState("");
-  const [location, setLocation] = useState("Pan-India");
+  const [location, setLocation] = useState("Worldwide & Pan-India");
   const [targetSummary, setTargetSummary] = useState("");
 
-  // Fully automatic ON by default
+  // Fully automatic Email + Explicit Ethical WhatsApp Permission
   const [autoSendOn, setAutoSendOn] = useState(true);
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [whatsappPermitted, setWhatsappPermitted] = useState(true);
 
   // Optional collapsed advanced details
   const [website, setWebsite] = useState("");
@@ -60,12 +62,20 @@ function OnboardingContent() {
         const query = requestedBusinessId
           ? `?businessId=${encodeURIComponent(requestedBusinessId)}`
           : "";
-        const res = await fetch(`/api/businesses${query}`, {
-          cache: "no-store",
-        });
+        const [res, verifyRes] = await Promise.all([
+          fetch(`/api/businesses${query}`, { cache: "no-store" }),
+          fetch("/api/account/verify", { cache: "no-store" }).catch(() => null),
+        ]);
         if (!res.ok || !active) return;
         const data = await res.json();
+        const verifyData =
+          verifyRes && verifyRes.ok ? await verifyRes.json().catch(() => null) : null;
         if (!active) return;
+
+        const verifiedPhone = verifyData?.profile?.mobileNumber || "";
+        if (verifiedPhone) {
+          setWhatsappNumber(verifiedPhone);
+        }
 
         if (data.planLimits) setPlanLimits(data.planLimits as PlanLimitsInfo);
         if (Array.isArray(data.businesses)) {
@@ -89,10 +99,10 @@ function OnboardingContent() {
           setExistingBusinessId(biz.id);
           setName(biz.name || "");
           setIndustry(biz.industry || "");
-          setLocation(biz.location || "Pan-India");
+          setLocation(biz.location || "Worldwide & Pan-India");
           setWebsite(biz.website || "");
 
-          const bp = biz.blueprint || {};
+          const bp = biz.blueprint || data.blueprint || {};
           setTargetSummary(
             bp.primaryGoal || bp.usp || bp.customOutreachDemands || ""
           );
@@ -103,16 +113,28 @@ function OnboardingContent() {
               ? bp.autoSendAuthorized !== false
               : false
           );
-
-          if (Array.isArray(biz.products) && biz.products[0]?.name) {
-            setProductName(biz.products[0].name);
+          if (bp.whatsappSenderNumber) {
+            setWhatsappNumber(bp.whatsappSenderNumber);
           }
-          if (biz.targetRule) {
-            if (Array.isArray(biz.targetRule.companyTypes) && biz.targetRule.companyTypes.length > 0) {
-              setTargetClients(biz.targetRule.companyTypes.join(", "));
+          if (typeof bp.whatsappAuthorized === "boolean") {
+            setWhatsappPermitted(bp.whatsappAuthorized);
+          }
+
+          const prods = Array.isArray(biz.products)
+            ? biz.products
+            : Array.isArray(data.products)
+              ? data.products
+              : [];
+          if (prods[0]?.name) {
+            setProductName(prods[0].name);
+          }
+          const tr = biz.targetRule || data.targetRule;
+          if (tr) {
+            if (Array.isArray(tr.companyTypes) && tr.companyTypes.length > 0) {
+              setTargetClients(tr.companyTypes.join(", "));
             }
-            if (Array.isArray(biz.targetRule.targetRoles) && biz.targetRule.targetRoles.length > 0) {
-              setTargetRoles(biz.targetRule.targetRoles.join(", "));
+            if (Array.isArray(tr.targetRoles) && tr.targetRoles.length > 0) {
+              setTargetRoles(tr.targetRoles.join(", "));
             }
           }
         }
@@ -136,6 +158,13 @@ function OnboardingContent() {
       return;
     }
 
+    if (whatsappPermitted && !whatsappNumber.trim()) {
+      setError(
+        "Please enter your WhatsApp mobile number (or uncheck automatic WhatsApp permission)."
+      );
+      return;
+    }
+
     setSaving(true);
     setError("");
 
@@ -144,7 +173,10 @@ function OnboardingContent() {
     const parsedRoles = parseCsvList(targetRoles);
 
     const effectiveUsp = usp.trim() || targetSummary.trim();
-    const effectiveGoal = targetSummary.trim() || `Win B2B clients for ${name.trim()} in ${location.trim()}`;
+    const effectiveGoal =
+      targetSummary.trim() ||
+      `Win B2B clients for ${name.trim()} in ${location.trim()}`;
+    const hasWaConsent = Boolean(whatsappPermitted && whatsappNumber.trim());
 
     const payload: Record<string, unknown> = {
       name: name.trim(),
@@ -159,7 +191,13 @@ function OnboardingContent() {
         autopilotEnabled: true,
         autopilotMode: autoSendOn ? "FULL_AUTOPILOT" : "DRAFT_AND_NOTIFY",
         autoSendAuthorized: autoSendOn,
-        autopilotFrequency: "DAILY",
+        autopilotFrequency: "EVERY_6_HOURS",
+        worldwideDiscovery: true,
+        whatsappAutoEnabled: hasWaConsent,
+        whatsappAuthorized: hasWaConsent,
+        whatsappSenderNumber: whatsappNumber.trim(),
+        whatsappConsentAt: hasWaConsent ? new Date().toISOString() : "",
+        whatsappFollowUpEnabled: hasWaConsent,
         minAutopilotScore: 40,
         maxProjectsPerRun: 15,
         maxEmailsPerRun: 20,
@@ -178,7 +216,10 @@ function OnboardingContent() {
           parsedRoles.length > 0
             ? parsedRoles
             : ["Head of Procurement", "Purchase Manager", "Director"],
-        keywords: [industry.trim(), ...(productName.trim() ? [productName.trim()] : [])],
+        keywords: [
+          industry.trim(),
+          ...(productName.trim() ? [productName.trim()] : []),
+        ],
       },
     };
 
@@ -190,7 +231,9 @@ function OnboardingContent() {
           description: effectiveUsp,
           applications: [industry.trim()],
           customerSegments:
-            parsedClients.length > 0 ? parsedClients : ["Commercial Buyers", "B2B Partners"],
+            parsedClients.length > 0
+              ? parsedClients
+              : ["Commercial Buyers", "B2B Partners"],
         },
       ];
     }
@@ -211,6 +254,18 @@ function OnboardingContent() {
         throw new Error(data.error || "Could not save business setup");
       }
 
+      // Immediately kick off the first hands-free worldwide discovery + email & WhatsApp
+      // cycle in the background so the customer never needs to click Run manually!
+      const savedId = existingBusinessId || data.business?.id;
+      if (savedId && autoSendOn) {
+        void fetch(`/api/businesses/${savedId}/autopilot`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ enableAutoSend: true, confirmed: true }),
+          keepalive: true,
+        }).catch(() => {});
+      }
+
       router.push("/dashboard");
       router.refresh();
     } catch (err) {
@@ -224,7 +279,7 @@ function OnboardingContent() {
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <Link href="/dashboard" className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-md">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-md">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -238,14 +293,14 @@ function OnboardingContent() {
                 />
               </svg>
             </span>
-            <span className="text-lg font-extrabold text-white">
-              BuildLead <span className="text-cyan-300">AI</span>
+            <span className="text-lg font-bold tracking-tight text-white">
+              BuildLead <span className="text-sky-400">AI</span>
             </span>
           </Link>
 
           <Link
             href="/dashboard"
-            className="rounded-xl border border-slate-700 bg-slate-900 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:text-white"
+            className="rounded-xl border border-white/[0.12] bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-slate-300 transition hover:bg-white/[0.08] hover:text-white"
           >
             ← Back to Home
           </Link>
@@ -340,24 +395,62 @@ function OnboardingContent() {
                 />
               </div>
 
-              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4">
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/[0.08] p-4">
                 <input
                   type="checkbox"
                   checked={autoSendOn}
                   onChange={(e) => setAutoSendOn(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-600 accent-emerald-500"
+                  className="mt-0.5 h-4 w-4 rounded border-slate-600 accent-sky-500"
                 />
-                <span className="text-xs leading-5 text-emerald-100">
+                <span className="text-xs leading-5 text-sky-100">
                   <strong className="block text-sm text-white">
-                    Fully Automatic Mode (Recommended)
+                    100% Hands-Free Automatic Mode (Set Once &amp; Never Open Again)
                   </strong>
-                  Automatically discover buyers, find verified decision-maker
-                  emails, send polished emails from your official identity, and
-                  follow up daily for 30 days until they reply.
+                  Automatically scans global projects every 6 hours, finds
+                  verified decision-maker emails, sends polished emails from
+                  your official identity, runs 30-day follow-ups until reply,
+                  and emails you a clean daily summary.
                 </span>
               </label>
 
-              <details className="rounded-2xl border border-slate-800 bg-slate-900/50 p-4">
+              <div className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/[0.08] p-4">
+                <label className="flex cursor-pointer items-start gap-3">
+                  <input
+                    type="checkbox"
+                    checked={whatsappPermitted}
+                    onChange={(e) => setWhatsappPermitted(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-600 accent-emerald-500"
+                  />
+                  <span className="text-xs leading-5 text-emerald-100">
+                    <strong className="block text-sm text-white">
+                      Permission to Auto-Send Ethical WhatsApp Messages
+                    </strong>
+                    I authorize BuildLead AI to automatically send polite,
+                    personalized B2B WhatsApp messages from my business number
+                    below. Every message includes &ldquo;Reply STOP anytime to
+                    opt out&rdquo;, respects daily limits, and stops immediately
+                    on any reply or opt-out.
+                  </span>
+                </label>
+
+                {whatsappPermitted && (
+                  <div className="pl-7">
+                    <label className="block text-[11px] font-semibold text-emerald-200">
+                      Your Official WhatsApp Number *
+                    </label>
+                    <input
+                      type="tel"
+                      required={whatsappPermitted}
+                      value={whatsappNumber}
+                      onChange={(e) => setWhatsappNumber(e.target.value)}
+                      placeholder="+91 98765 43210"
+                      className="input-dark mt-1 w-full rounded-xl px-3.5 py-2.5 text-sm"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <details className="rounded-2xl border border-white/[0.08] bg-white/[0.02] p-4">
                 <summary className="cursor-pointer text-xs font-semibold text-slate-400 hover:text-white">
                   Optional Advanced Details (Website, Key Product, Offer, Roles)
                 </summary>
@@ -436,13 +529,13 @@ function OnboardingContent() {
               <button
                 type="submit"
                 disabled={saving}
-                className="w-full rounded-xl bg-gradient-to-r from-emerald-500 via-blue-600 to-indigo-600 px-6 py-3.5 text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-50"
+                className="btn-primary-pro w-full rounded-xl px-6 py-3.5 text-sm font-semibold text-white disabled:opacity-50"
               >
                 {saving
-                  ? "Saving & Activating AI..."
+                  ? "Saving & Launching Hands-Free AI..."
                   : existingBusinessId
                     ? "Save & Return to Home →"
-                    : "Activate Fully Automatic AI Outreach →"}
+                    : "Activate 100% Automatic Email & WhatsApp AI →"}
               </button>
             </form>
           )}
