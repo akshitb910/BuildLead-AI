@@ -65,6 +65,12 @@ export const metadata: Metadata = {
     description:
       "Discover relevant commercial, hospitality, infrastructure, and real-estate projects, match your products by application and customer segment, and reach potential B2B buyers.",
   },
+  twitter: {
+    card: "summary_large_image",
+    title: "BuildLead AI — B2B Project Intelligence & Opportunity Matching",
+    description:
+      "Find projects that need your products, match opportunities by application & customer segment, and manage responsible B2B outreach.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

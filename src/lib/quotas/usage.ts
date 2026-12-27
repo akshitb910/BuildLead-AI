@@ -39,7 +39,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
   },
   ENTERPRISE: {
     tier: "ENTERPRISE",
-    displayName: "Scale Enterprise",
+    displayName: "Multi-Business Scale",
     dailyEmailLimit: 100,
     maxBusinesses: 4,
     monthlyDiscoveryRuns: 1000,

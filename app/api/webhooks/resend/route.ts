@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createNotification } from "@/src/lib/audit/log";
 import { pool } from "@/src/lib/db/pool";
+import { suppressEmailAddress } from "@/src/lib/outreach/suppression";
 import { verifyResendWebhookRequest } from "@/src/lib/security/validation";
 
 /**
@@ -8,7 +9,7 @@ import { verifyResendWebhookRequest } from "@/src/lib/security/validation";
  * - Fails closed when RESEND_WEBHOOK_SECRET is not configured.
  * - Verifies Svix HMAC-SHA256 signatures (or constant-time shared secret).
  * - Captures inbound replies (auto-stopping the 30-day follow-up sequence).
- * - Captures hard bounces & spam complaints (auto-suppressing future sends).
+ * - Captures hard bounces & spam complaints (auto-suppressing future sends permanently).
  */
 export async function POST(request: Request) {
   try {
@@ -71,11 +72,12 @@ export async function POST(request: Request) {
       const matchEmail = await pool.query<{
         id: number;
         opportunityId: number | null;
+        businessId: number;
         toEmail: string;
         userId: number;
       }>(
         `
-        SELECT e."id", e."opportunityId", e."toEmail", b."userId"
+        SELECT e."id", e."opportunityId", ea."businessId", e."toEmail", b."userId"
         FROM "email" e
         INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
         INNER JOIN "business" b ON b."id" = ea."businessId"
@@ -96,8 +98,18 @@ export async function POST(request: Request) {
           ]
         );
 
-        // Hard bounce or spam complaint: immediately halt follow-up sequence to protect domain reputation
+        // Hard bounce or spam complaint: permanently suppress address + halt follow-up sequence
         if (eventType.includes("bounced") || eventType.includes("complained")) {
+          const suppressionReason = eventType.includes("complained")
+            ? "SPAM_COMPLAINT"
+            : "HARD_BOUNCE";
+
+          await suppressEmailAddress({
+            businessId: matched.businessId,
+            email: matched.toEmail,
+            reason: suppressionReason,
+          });
+
           if (matched.opportunityId) {
             await pool.query(
               `UPDATE "opportunity" SET "status" = 'REJECTED' WHERE "id" = $1 AND "status" NOT IN ('WON', 'REPLIED')`,
@@ -108,7 +120,7 @@ export async function POST(request: Request) {
             userId: matched.userId,
             type: "EMAIL_BOUNCE",
             title: `Delivery suppressed: ${matched.toEmail}`,
-            message: `Event ${eventType.toUpperCase()} recorded. Follow-ups to ${matched.toEmail} were automatically stopped to protect deliverability.`,
+            message: `Event ${eventType.toUpperCase()} recorded. ${matched.toEmail} has been added to your permanent suppression list and follow-ups were stopped.`,
           });
         }
       }

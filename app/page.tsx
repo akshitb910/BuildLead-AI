@@ -10,8 +10,23 @@ export default async function HomePage() {
   const stripeActive = isStripeConfigured();
   const whatsappStatus = getWhatsAppProviderStatus();
 
+  const structuredData = {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    name: "BuildLead AI",
+    applicationCategory: "BusinessApplication",
+    operatingSystem: "Web, Android, iOS",
+    url: "https://buildlead.akshitb.com",
+    description:
+      "AI-powered B2B project intelligence and product-to-project matching platform for manufacturers and commercial suppliers.",
+  };
+
   return (
     <div className="relative min-h-screen text-slate-100">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
+      />
       {/* 1. NAVIGATION BAR */}
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050811]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
@@ -49,12 +64,15 @@ export default async function HomePage() {
             <a href="#availability" className="transition hover:text-white">
               Capabilities
             </a>
-            <a href="#pricing" className="transition hover:text-white">
+            <Link href="/pricing" className="transition hover:text-white">
               Pricing
-            </a>
+            </Link>
             <a href="#faq" className="transition hover:text-white">
               FAQ
             </a>
+            <Link href="/contact" className="transition hover:text-white">
+              Contact
+            </Link>
           </nav>
 
           <div className="flex items-center gap-3">
@@ -750,9 +768,12 @@ export default async function HomePage() {
             <a href="#matching" className="transition hover:text-slate-200">
               Matching
             </a>
-            <a href="#pricing" className="transition hover:text-slate-200">
+            <Link href="/pricing" className="transition hover:text-slate-200">
               Pricing
-            </a>
+            </Link>
+            <Link href="/contact" className="transition hover:text-slate-200">
+              Contact
+            </Link>
             <Link href="/privacy" className="transition hover:text-slate-200">
               Privacy Policy
             </Link>

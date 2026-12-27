@@ -71,7 +71,23 @@ export default function PrivacyPolicyPage() {
 
         <section>
           <h2 className="text-base font-bold text-white">
-            4. Data Isolation &amp; Security
+            4. AI Processing &amp; Third-Party Infrastructure Providers
+          </h2>
+          <p className="mt-2">
+            BuildLead AI uses vetted third-party service providers to operate
+            the platform: PostgreSQL database hosting (Neon), application
+            hosting (Vercel), authentication (Google OAuth / email OTP), live
+            web search and extraction (Firecrawl and public search fallbacks),
+            AI language processing for lead summaries, email drafts, and
+            Personal AI responses (Google Gemini or OpenAI when configured), and
+            transactional/outreach email delivery (Resend). We do not sell your
+            account or customer data to third-party data brokers.
+          </p>
+        </section>
+
+        <section>
+          <h2 className="text-base font-bold text-white">
+            5. Data Isolation &amp; Security
           </h2>
           <p className="mt-2">
             All business profiles, product catalogs, discovered opportunities,
@@ -83,17 +99,24 @@ export default function PrivacyPolicyPage() {
 
         <section>
           <h2 className="text-base font-bold text-white">
-            5. Data Retention &amp; Account Deletion
+            6. Data Retention, User Rights &amp; Account Deletion
           </h2>
           <p className="mt-2">
             We retain your workspace data while your account remains active. You
-            can request full deletion of your account and associated business
-            records at any time via{" "}
-            <code className="rounded bg-white/[0.08] px-1.5 py-0.5 text-xs">
-              DELETE /api/account
-            </code>{" "}
-            while signed in, or by contacting our support team. Suppression
-            records may be retained solely to honor opt-out requests.
+            can permanently delete your account and associated business records
+            at any time from{" "}
+            <Link href="/settings" className="text-sky-400 hover:underline">
+              Account Settings (/settings)
+            </Link>{" "}
+            while signed in, or by submitting a request through our{" "}
+            <Link href="/contact?topic=privacy" className="text-sky-400 hover:underline">
+              Contact &amp; Privacy page
+            </Link>
+            . Suppression records may be retained solely to honor opt-out
+            requests. Users are responsible for complying with applicable data
+            protection and commercial outreach laws in their operating
+            jurisdictions (including India&apos;s DPDP Act, GDPR, and CAN-SPAM
+            where applicable).
           </p>
         </section>
       </div>

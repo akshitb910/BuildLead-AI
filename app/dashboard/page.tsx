@@ -352,6 +352,12 @@ export default async function DashboardPage() {
                   >
                     Analytics
                   </Link>
+                  <Link
+                    href="/settings"
+                    className="block rounded-lg px-2.5 py-1.5 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
+                  >
+                    Settings &amp; Integrations
+                  </Link>
                 </div>
               </details>
             </>

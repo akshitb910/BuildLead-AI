@@ -9,6 +9,7 @@ const APP_ROUTE_PREFIXES = [
   "/assistant",
   "/businesses",
   "/onboarding",
+  "/settings",
 ];
 
 export default function MobileBottomNav() {
