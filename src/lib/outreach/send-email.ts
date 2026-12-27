@@ -2,6 +2,12 @@ import { recordAuditLog } from "@/src/lib/audit/log";
 import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import {
+  clearVerifiedResendDomainsCache,
+  getVerifiedResendDomainList,
+  parseEmailFromEnv,
+  sendViaResendWithFallback,
+} from "@/src/lib/outreach/resend-from";
 import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 import { isValidEmailAddress } from "@/src/lib/security/validation";
 
@@ -33,72 +39,16 @@ type ResendDomainRecord = {
   }>;
 };
 
-let verifiedDomainsCache: { domains: Set<string>; fetchedAt: number } | null =
-  null;
-
 export function isEmailDeliveryConfigured(): boolean {
-  return Boolean(
-    process.env.RESEND_API_KEY?.trim() && process.env.EMAIL_FROM?.trim()
-  );
+  return Boolean(process.env.RESEND_API_KEY?.trim());
 }
 
-/** Extracts bare email address from "Name <email@domain.com>" or "email@domain.com". */
+/** Extracts bare email address from "Name <email@domain.com>" or malformed env values. */
 export function extractBareEmailAddress(fromHeader: string): string {
-  const match = fromHeader.match(/<([^>]+)>/);
-  return (match ? match[1] : fromHeader).trim().toLowerCase();
-}
-
-function sanitizeDisplayName(name: string): string {
-  return name.replace(/["<>\\\r\n]/g, "").trim().slice(0, 70);
-}
-
-function formatFromHeader(displayName: string, email: string): string {
-  const cleanName = sanitizeDisplayName(displayName);
-  return cleanName ? `${cleanName} <${email}>` : email;
-}
-
-/**
- * Fetches verified sending domains from Resend (cached for 5 minutes).
- * Never throws — gracefully falls back to EMAIL_FROM's domain.
- */
-async function getVerifiedResendDomains(): Promise<Set<string>> {
-  const now = Date.now();
-  if (verifiedDomainsCache && now - verifiedDomainsCache.fetchedAt < 300_000) {
-    return verifiedDomainsCache.domains;
-  }
-
-  const domains = new Set<string>();
-  const systemFrom = process.env.EMAIL_FROM?.trim();
-  if (systemFrom) {
-    const bare = extractBareEmailAddress(systemFrom);
-    const sysDomain = bare.split("@")[1]?.toLowerCase();
-    if (sysDomain) domains.add(sysDomain);
-  }
-
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) {
-    return domains;
-  }
-
-  try {
-    const res = await fetch("https://api.resend.com/domains", {
-      headers: { Authorization: `Bearer ${apiKey}` },
-      cache: "no-store",
-    });
-    if (res.ok) {
-      const json = (await res.json()) as { data?: ResendDomainRecord[] };
-      for (const item of json.data ?? []) {
-        if (item.name && item.status?.toLowerCase() === "verified") {
-          domains.add(item.name.toLowerCase());
-        }
-      }
-    }
-  } catch {
-    // Non-fatal fallback to EMAIL_FROM domain
-  }
-
-  verifiedDomainsCache = { domains, fetchedAt: now };
-  return domains;
+  const parsed = parseEmailFromEnv(fromHeader);
+  if (parsed.email) return parsed.email;
+  if (parsed.bareDomain) return `noreply@${parsed.bareDomain}`;
+  return fromHeader.trim().toLowerCase();
 }
 
 export type SenderDomainStatus = {
@@ -114,9 +64,10 @@ export type SenderDomainStatus = {
 export async function getSenderDomainStatus(
   officialEmail: string | null
 ): Promise<SenderDomainStatus> {
-  const systemFrom = process.env.EMAIL_FROM?.trim()
-    ? extractBareEmailAddress(process.env.EMAIL_FROM.trim())
-    : null;
+  const envParsed = parseEmailFromEnv(process.env.EMAIL_FROM);
+  const systemFrom =
+    envParsed.email ||
+    (envParsed.bareDomain ? `noreply@${envParsed.bareDomain}` : null);
 
   if (!officialEmail || !isValidEmailAddress(officialEmail)) {
     return {
@@ -132,7 +83,7 @@ export async function getSenderDomainStatus(
   }
 
   const domain = officialEmail.trim().toLowerCase().split("@")[1] ?? null;
-  const verifiedDomains = await getVerifiedResendDomains();
+  const verifiedDomains = new Set(await getVerifiedResendDomainList());
   const domainVerified = Boolean(domain && verifiedDomains.has(domain));
   const isCustomDomain = Boolean(domain && !FREE_PROVIDER_DOMAINS.has(domain));
 
@@ -182,9 +133,19 @@ export async function registerSenderDomainInResend(domainRaw: string): Promise<{
     throw new Error("RESEND_API_KEY is not configured.");
   }
 
-  const domain = domainRaw.trim().toLowerCase().replace(/^https?:\/\//, "").split("/")[0];
-  if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain) || FREE_PROVIDER_DOMAINS.has(domain)) {
-    throw new Error("Please use a custom company domain (not Gmail/Yahoo) for native DNS verification.");
+  const domain = domainRaw
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, "")
+    .split("/")[0];
+  if (
+    !domain ||
+    !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain) ||
+    FREE_PROVIDER_DOMAINS.has(domain)
+  ) {
+    throw new Error(
+      "Please use a custom company domain (not Gmail/Yahoo) for native DNS verification."
+    );
   }
 
   // Check if domain already exists in Resend
@@ -198,7 +159,6 @@ export async function registerSenderDomainInResend(domainRaw: string): Promise<{
       (d) => d.name.toLowerCase() === domain
     );
     if (existing) {
-      // Trigger verification check + fetch DNS records
       await fetch(`https://api.resend.com/domains/${existing.id}/verify`, {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}` },
@@ -213,7 +173,7 @@ export async function registerSenderDomainInResend(domainRaw: string): Promise<{
       );
       if (detailRes.ok) {
         const detail = (await detailRes.json()) as ResendDomainRecord;
-        verifiedDomainsCache = null;
+        clearVerifiedResendDomainsCache();
         return {
           domain: detail.name,
           status: detail.status,
@@ -240,7 +200,7 @@ export async function registerSenderDomainInResend(domainRaw: string): Promise<{
   }
 
   const created = (await createRes.json()) as ResendDomainRecord;
-  verifiedDomainsCache = null;
+  clearVerifiedResendDomainsCache();
   return {
     domain: created.name,
     status: created.status,
@@ -268,7 +228,7 @@ export async function sendApprovedEmailDraft(params: {
 
   if (!isEmailDeliveryConfigured()) {
     throw new Error(
-      "Email delivery provider (RESEND_API_KEY and EMAIL_FROM) is not configured yet. Your draft is saved safely — add Resend credentials to send directly from BuildLead AI."
+      "Email delivery provider (RESEND_API_KEY) is not configured yet. Your draft is saved safely — add Resend credentials to send directly from BuildLead AI."
     );
   }
 
@@ -395,81 +355,27 @@ export async function sendApprovedEmailDraft(params: {
     blueprint.senderName?.trim() ||
     draft.businessName;
 
-  const systemFromRaw = process.env.EMAIL_FROM!.trim();
-  const systemFromBare = extractBareEmailAddress(systemFromRaw);
-  const fallbackFromHeader = formatFromHeader(displayName, systemFromBare);
-
-  const verifiedDomains = await getVerifiedResendDomains();
-  const officialDomain = officialEmail?.split("@")[1]?.toLowerCase() ?? null;
-  const canSendDirectlyAsOfficial = Boolean(
-    officialEmail && officialDomain && verifiedDomains.has(officialDomain)
-  );
-
-  let effectiveFrom = canSendDirectlyAsOfficial
-    ? formatFromHeader(displayName, officialEmail!)
-    : fallbackFromHeader;
-
   const envReplyTo = process.env.EMAIL_REPLY_TO?.trim();
   const replyToAddress =
     officialEmail ||
     (envReplyTo && isValidEmailAddress(envReplyTo) ? envReplyTo : null);
 
-  const sendViaResend = async (fromHeader: string) => {
-    const payload: Record<string, unknown> = {
-      from: fromHeader,
-      to: [normalizedTo],
-      subject: draft.subject.replace(/[\r\n]+/g, " ").trim(),
-      text: draft.body,
-    };
-    if (replyToAddress) {
-      payload.reply_to = replyToAddress;
-    }
-
-    return fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${process.env.RESEND_API_KEY!.trim()}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(payload),
-    });
-  };
-
-  let resendResponse: Response;
+  let delivery: { id: string | null; sentFrom: string; replyTo: string | null };
   try {
-    resendResponse = await sendViaResend(effectiveFrom);
-
-    // Self-healing fallback: if direct official domain was rejected by Resend (403),
-    // automatically retry using the verified system From + Reply-To: officialEmail
-    // so the message is delivered live immediately.
-    if (
-      !resendResponse.ok &&
-      resendResponse.status === 403 &&
-      effectiveFrom !== fallbackFromHeader
-    ) {
-      effectiveFrom = fallbackFromHeader;
-      verifiedDomainsCache = null;
-      resendResponse = await sendViaResend(effectiveFrom);
-    }
-  } catch (networkErr) {
+    delivery = await sendViaResendWithFallback({
+      to: normalizedTo,
+      subject: draft.subject,
+      text: draft.body,
+      replyTo: replyToAddress,
+      preferredFromEmail: officialEmail,
+      displayName,
+    });
+  } catch (err) {
     await revertToDraft();
-    throw new Error(
-      `Network error reaching email provider: ${
-        networkErr instanceof Error ? networkErr.message : "connection failed"
-      }`
-    );
+    throw err;
   }
 
-  if (!resendResponse.ok) {
-    await revertToDraft();
-    const errBody = await resendResponse.text().catch(() => "");
-    throw new Error(
-      `Email provider rejected the message (HTTP ${resendResponse.status}): ${errBody.slice(0, 200)}`
-    );
-  }
-
-  const resendData = (await resendResponse.json()) as { id?: string };
-  const messageId = resendData.id ?? null;
+  const messageId = delivery.id;
 
   await pool.query(
     `
@@ -490,8 +396,8 @@ export async function sendApprovedEmailDraft(params: {
       JSON.stringify({
         provider: "resend",
         messageId,
-        sentFrom: effectiveFrom,
-        replyTo: replyToAddress,
+        sentFrom: delivery.sentFrom,
+        replyTo: delivery.replyTo,
       }),
     ]
   );
@@ -522,8 +428,8 @@ export async function sendApprovedEmailDraft(params: {
     entityId: draft.id,
     metadata: {
       toEmail: normalizedTo,
-      sentFrom: effectiveFrom,
-      replyTo: replyToAddress,
+      sentFrom: delivery.sentFrom,
+      replyTo: delivery.replyTo,
       opportunityId: draft.opportunityId,
       messageId,
     },
@@ -533,7 +439,7 @@ export async function sendApprovedEmailDraft(params: {
     sent: true,
     messageId,
     status: "SENT",
-    sentFrom: effectiveFrom,
-    replyTo: replyToAddress,
+    sentFrom: delivery.sentFrom,
+    replyTo: delivery.replyTo,
   };
 }

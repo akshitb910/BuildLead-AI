@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { syncUser } from "@/src/lib/auth/sync-user";
 import { pool } from "@/src/lib/db/pool";
+import { sendViaResendWithFallback } from "@/src/lib/outreach/resend-from";
 import {
   isValidEmailAddress,
   timingSafeStringEqual,
@@ -131,34 +132,12 @@ async function sendEmailViaResend(params: {
   subject: string;
   text: string;
 }): Promise<void> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  const from = process.env.EMAIL_FROM?.trim();
-  if (!apiKey || !from) {
-    throw new Error(
-      "Email verification requires RESEND_API_KEY and EMAIL_FROM to be configured."
-    );
-  }
-
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({
-      from,
-      to: [params.to],
-      subject: params.subject,
-      text: params.text,
-    }),
+  await sendViaResendWithFallback({
+    to: params.to,
+    subject: params.subject,
+    text: params.text,
+    displayName: "BuildLead AI",
   });
-
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(
-      `Could not deliver verification email (HTTP ${res.status}): ${body.slice(0, 180)}`
-    );
-  }
 }
 
 async function sendSmsOtpIfConfigured(params: {
