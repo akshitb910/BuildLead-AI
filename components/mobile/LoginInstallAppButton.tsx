@@ -122,6 +122,14 @@ export default function LoginInstallAppButton() {
             Tap <strong className="text-white">Share</strong> →{" "}
             <strong className="text-white">Add to Home Screen</strong>.
           </p>
+          <p className="pt-1">
+            <a
+              href="/download"
+              className="font-semibold text-sky-400 hover:underline"
+            >
+              Or download the Android APK directly →
+            </a>
+          </p>
         </div>
       )}
     </div>

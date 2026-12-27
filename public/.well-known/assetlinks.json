@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.akshitb.buildleadai",
+      "sha256_cert_fingerprints": [
+        "F4:72:33:7A:EC:24:D1:AD:22:0A:D6:D5:94:03:04:58:D7:3E:F1:2E:C2:C2:14:9E:C5:17:1F:67:BA:46:FC:D1"
+      ]
+    }
+  }
+]

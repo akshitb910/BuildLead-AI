@@ -43,3 +43,11 @@ next-env.d.ts
 node_modules/
 dist/
 .env
+
+# Android build caches & private signing keystores (NEVER commit keystores)
+*.jks
+*.keystore
+android/.gradle/
+android/local.properties
+android/app/build/
+android/build/

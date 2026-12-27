@@ -2,14 +2,15 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "BuildLead AI — Autonomous B2B Lead & Outreach Engine",
-    short_name: "BuildLead AI",
+    id: "/",
+    name: "BuildLead AI",
+    short_name: "BuildLead",
     description:
-      "Discover active projects worldwide, match your products, chat with your Personal AI, and automate B2B email & WhatsApp outreach.",
-    start_url: "/dashboard",
+      "AI-powered B2B project intelligence, product-to-project matching, Personal AI assistant, and responsible sales outreach.",
+    start_url: "/dashboard?source=pwa",
     scope: "/",
     display: "standalone",
-    orientation: "portrait-primary",
+    orientation: "portrait",
     background_color: "#050811",
     theme_color: "#050811",
     categories: ["business", "productivity"],
@@ -27,7 +28,13 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icons/icon-512.png",
+        src: "/icons/icon-192-maskable.png",
+        sizes: "192x192",
+        type: "image/png",
+        purpose: "maskable",
+      },
+      {
+        src: "/icons/icon-512-maskable.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
@@ -35,17 +42,24 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       {
+        name: "Dashboard",
+        short_name: "Dashboard",
+        description: "Open your BuildLead AI workspace and Autopilot",
+        url: "/dashboard",
+        icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
+      },
+      {
         name: "Personal AI Chat",
         short_name: "Personal AI",
-        description: "Ask BuildLead Personal AI anything about your business",
+        description: "Chat with BuildLead Personal AI about your business",
         url: "/assistant",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
       {
-        name: "Dashboard",
-        short_name: "Home",
-        description: "Open your BuildLead AI workspace and Autopilot",
-        url: "/dashboard",
+        name: "Download Android App",
+        short_name: "Install",
+        description: "Install BuildLead AI on Android",
+        url: "/download",
         icons: [{ src: "/icons/icon-192.png", sizes: "192x192" }],
       },
     ],

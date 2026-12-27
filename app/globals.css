@@ -29,6 +29,7 @@ html {
   min-height: 100%;
   scroll-behavior: smooth;
   background: var(--background);
+  overflow-x: clip;
 }
 
 body {
@@ -38,6 +39,8 @@ body {
   font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  overflow-x: clip;
+  padding-top: env(safe-area-inset-top);
 }
 
 button,
