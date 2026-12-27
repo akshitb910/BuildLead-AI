@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import DynamicAmbientBackground from "@/components/ui/DynamicAmbientBackground";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -13,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "BuildLead AI — Autonomous B2B Lead Discovery & Outreach",
+  title: "BuildLead AI — Worldwide Autonomous B2B Project Discovery, Email & WhatsApp Outreach",
   description:
-    "Discover high-fit B2B opportunities, automatically find verified responsible decision-maker emails, and run 30-day autonomous outreach sequences with BuildLead AI.",
+    "Continuously discover new and updated B2B projects worldwide, automatically find verified decision-maker emails and phone numbers, and send personalized Email & WhatsApp outreach with 30-day follow-ups.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
@@ -24,7 +25,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="relative min-h-full flex flex-col">
+        <DynamicAmbientBackground />
+        {children}
+      </body>
     </html>
   );
 }

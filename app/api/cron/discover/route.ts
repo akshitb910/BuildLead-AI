@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { runAutopilotForBusiness } from "@/src/lib/autopilot/run-autopilot";
 import { pool } from "@/src/lib/db/pool";
-import { isFirecrawlConfigured } from "@/src/lib/firecrawl/client";
 import { timingSafeStringEqual } from "@/src/lib/security/validation";
 
 /**
@@ -22,13 +21,6 @@ export async function GET(request: Request) {
 
   if (!cronSecret || !timingSafeStringEqual(authHeader, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
-  if (!isFirecrawlConfigured()) {
-    return NextResponse.json({
-      skipped: true,
-      reason: "FIRECRAWL_API_KEY not configured",
-    });
   }
 
   try {
@@ -61,9 +53,12 @@ export async function GET(request: Request) {
     const summary: Array<{
       businessId: number;
       projectsDiscovered: number;
+      projectsUpdated: number;
       contactsFound: number;
       emailsDrafted: number;
       emailsSent: number;
+      draftsSweptSent: number;
+      whatsappSent: number;
       followUpsSent: number;
       error?: string;
     }> = [];
@@ -88,9 +83,12 @@ export async function GET(request: Request) {
         summary.push({
           businessId: job.businessId,
           projectsDiscovered: result.projectsDiscovered,
+          projectsUpdated: result.projectsUpdated,
           contactsFound: result.contactsFound,
           emailsDrafted: result.emailsDrafted,
           emailsSent: result.emailsSent,
+          draftsSweptSent: result.draftsSweptSent,
+          whatsappSent: result.whatsappSent,
           followUpsSent: result.followUpsSent,
         });
       } catch (err) {
@@ -98,9 +96,12 @@ export async function GET(request: Request) {
         summary.push({
           businessId: job.businessId,
           projectsDiscovered: 0,
+          projectsUpdated: 0,
           contactsFound: 0,
           emailsDrafted: 0,
           emailsSent: 0,
+          draftsSweptSent: 0,
+          whatsappSent: 0,
           followUpsSent: 0,
           error: "Autopilot run failed",
         });

@@ -418,7 +418,7 @@ export default function OpportunityDetailsPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#080d18] text-slate-100">
+      <div className="min-h-screen text-slate-100">
         <BusinessHeader businessId={businessId} title="Loading Opportunity..." />
         <p className="py-16 text-center text-sm text-slate-400">
           Loading lead intelligence &amp; outreach workspace...
@@ -429,7 +429,7 @@ export default function OpportunityDetailsPage() {
 
   if (!opportunity) {
     return (
-      <div className="min-h-screen bg-[#080d18] text-slate-100">
+      <div className="min-h-screen text-slate-100">
         <BusinessHeader businessId={businessId} title="Opportunity Not Found" />
         <main className="mx-auto max-w-4xl px-5 py-10">
           <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-300">
@@ -450,7 +450,7 @@ export default function OpportunityDetailsPage() {
   const intel = opportunity.extractedMetadata;
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-100">
+    <div className="min-h-screen text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title={opportunity.projectName}

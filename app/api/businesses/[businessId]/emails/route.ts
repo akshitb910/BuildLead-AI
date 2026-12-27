@@ -418,17 +418,17 @@ export async function POST(request: Request, { params }: RouteContext) {
         );
       }
 
-      const readyDrafts = await pool.query<{ id: number; toEmail: string }>(
+      const readyDrafts = await pool.query<{ id: number; toEmail: string; status: string }>(
         `
-        SELECT e."id", e."toEmail"
+        SELECT e."id", e."toEmail", e."status"
         FROM "email" e
         INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
         WHERE ea."businessId" = $1
-          AND e."status" = 'DRAFT'
+          AND e."status" IN ('DRAFT', 'FAILED')
           AND e."toEmail" <> 'recipient@example.com'
           AND e."toEmail" LIKE '%@%.%'
         ORDER BY e."createdAt" ASC
-        LIMIT 25
+        LIMIT 30
         `,
         [access.business.id]
       );
@@ -440,6 +440,12 @@ export async function POST(request: Request, { params }: RouteContext) {
 
       for (const draft of readyDrafts.rows) {
         try {
+          if (draft.status === "FAILED") {
+            await pool.query(
+              `UPDATE "email" SET "status" = 'DRAFT' WHERE "id" = $1 AND "status" = 'FAILED'`,
+              [draft.id]
+            );
+          }
           await sendApprovedEmailDraft({
             businessId: access.business.id,
             emailId: draft.id,
@@ -458,7 +464,7 @@ export async function POST(request: Request, { params }: RouteContext) {
       }
 
       // If requested (auto_find_and_send_drafts), also auto-discover recipient emails
-      // for drafts stuck with placeholder addresses and send them live immediately.
+      // for drafts/failed messages stuck without a verified address and send them live immediately.
       let missingAttempted = 0;
       if (body.action === "auto_find_and_send_drafts" && !quotaHit) {
         const missingDrafts = await pool.query<{
@@ -470,18 +476,18 @@ export async function POST(request: Request, { params }: RouteContext) {
           FROM "email" e
           INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
           WHERE ea."businessId" = $1
-            AND e."status" = 'DRAFT'
+            AND e."status" IN ('DRAFT', 'FAILED')
             AND e."opportunityId" IS NOT NULL
             AND (e."toEmail" = 'recipient@example.com' OR e."toEmail" NOT LIKE '%@%.%')
           ORDER BY e."createdAt" DESC
-          LIMIT 4
+          LIMIT 8
           `,
           [access.business.id]
         );
 
         const startedAt = Date.now();
         for (const draft of missingDrafts.rows) {
-          if (Date.now() - startedAt > 40_000) break;
+          if (Date.now() - startedAt > 42_000) break;
           missingAttempted += 1;
           try {
             const found = await findAndPersistStakeholderContacts({
@@ -494,7 +500,7 @@ export async function POST(request: Request, { params }: RouteContext) {
               continue;
             }
             await pool.query(
-              `UPDATE "email" SET "toEmail" = $1 WHERE "id" = $2 AND "status" = 'DRAFT'`,
+              `UPDATE "email" SET "toEmail" = $1, "status" = 'DRAFT' WHERE "id" = $2 AND "status" IN ('DRAFT', 'FAILED')`,
               [bestEmail, draft.id]
             );
             await sendApprovedEmailDraft({

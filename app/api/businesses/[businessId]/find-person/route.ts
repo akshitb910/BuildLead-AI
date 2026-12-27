@@ -15,6 +15,11 @@ import {
   isEmailDeliveryConfigured,
   sendApprovedEmailDraft,
 } from "@/src/lib/outreach/send-email";
+import {
+  buildWhatsAppClickToChatUrl,
+  composeWhatsAppOutreachMessage,
+  getWhatsAppProviderStatus,
+} from "@/src/lib/outreach/whatsapp";
 import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 import {
   isValidEmailAddress,
@@ -286,18 +291,44 @@ export async function GET(_request: Request, { params }: RouteContext) {
       ),
     ]);
 
+    const savedContacts = contactsRes.rows.map((row) => {
+      const whatsappUrl = row.phone
+        ? buildWhatsAppClickToChatUrl({
+            phone: row.phone,
+            defaultCountryCode: blueprint.whatsappDefaultCountryCode,
+            message: composeWhatsAppOutreachMessage({
+              recipientName: row.fullName,
+              organizationName: row.organizationName,
+              businessName: access.business.name,
+              businessIndustry: access.business.industry,
+              usp: blueprint.usp || null,
+              salesOffer: blueprint.salesOffer || null,
+              senderName: blueprint.senderName || access.user.name || access.business.name,
+              senderEmail: access.user.email,
+            }),
+          })
+        : null;
+      return {
+        ...row,
+        whatsappUrl,
+      };
+    });
+
     return NextResponse.json({
       plan: quota.plan,
       planLimits: quota.limits,
       dailyQuota: quota.dailyEmailsSent,
       deliveryConfigured: isEmailDeliveryConfigured(),
+      whatsappStatus: getWhatsAppProviderStatus(),
       autopilot: {
         enabled: blueprint.autopilotEnabled,
         mode: blueprint.autopilotMode,
         autoSendAuthorized: blueprint.autoSendAuthorized,
+        worldwideDiscovery: blueprint.worldwideDiscovery,
+        frequency: blueprint.autopilotFrequency,
       },
       missingEmailLeadsCount: Number(missingCountRes.rows[0]?.count ?? 0),
-      savedContacts: contactsRes.rows,
+      savedContacts,
     });
   } catch (error) {
     console.error("Failed to load saved decision-makers:", error);

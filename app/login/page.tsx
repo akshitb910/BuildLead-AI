@@ -22,7 +22,7 @@ export default async function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-[#080d18] px-5 py-10 text-slate-100">
+    <main className="flex min-h-screen flex-col items-center justify-center px-5 py-10 text-slate-100">
       <Link href="/" className="mb-7 flex items-center gap-2.5">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-lg shadow-blue-500/30">
           <svg

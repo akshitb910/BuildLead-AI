@@ -233,7 +233,7 @@ export default function TargetPreferencesForm() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-100">
+    <div className="min-h-screen text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Ideal Client Profile & Exact Requirements"

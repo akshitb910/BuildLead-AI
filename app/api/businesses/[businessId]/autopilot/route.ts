@@ -3,11 +3,14 @@ import { recordAuditLog } from "@/src/lib/audit/log";
 import { requireOwnedBusiness } from "@/src/lib/auth/require-business";
 import { runAutopilotForBusiness } from "@/src/lib/autopilot/run-autopilot";
 import {
+  getAutopilotIntervalHours,
   parseBusinessBlueprint,
   serializeBusinessBlueprint,
+  type AutopilotFrequency,
 } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import { isEmailDeliveryConfigured } from "@/src/lib/outreach/send-email";
+import { getWhatsAppProviderStatus } from "@/src/lib/outreach/whatsapp";
 import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 
 export const maxDuration = 60;
@@ -72,11 +75,13 @@ export async function GET(_request: Request, { params }: RouteContext) {
         FROM "email" e
         INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
         WHERE ea."businessId" = $1
-          AND e."status" = 'DRAFT'
+          AND e."status" IN ('DRAFT', 'FAILED')
         `,
         [access.business.id]
       ),
     ]);
+
+  const whatsappStatus = getWhatsAppProviderStatus();
 
   return NextResponse.json({
     autopilot: {
@@ -86,6 +91,9 @@ export async function GET(_request: Request, { params }: RouteContext) {
       followUpEnabled: blueprint.followUpEnabled,
       followUpDurationDays: blueprint.followUpDurationDays,
       frequency: blueprint.autopilotFrequency,
+      worldwideDiscovery: blueprint.worldwideDiscovery,
+      whatsappAutoEnabled: blueprint.whatsappAutoEnabled,
+      whatsappStatus,
       minAutopilotScore: blueprint.minAutopilotScore,
       maxProjectsPerRun: blueprint.maxProjectsPerRun,
       maxEmailsPerRun: blueprint.maxEmailsPerRun,
@@ -148,6 +156,18 @@ export async function PATCH(request: Request, { params }: RouteContext) {
           ? body.autopilotMode
           : current.autopilotMode;
 
+    const validFreqs: AutopilotFrequency[] = [
+      "EVERY_6_HOURS",
+      "EVERY_12_HOURS",
+      "DAILY",
+      "WEEKLY",
+    ];
+    const nextFreq: AutopilotFrequency =
+      typeof body.autopilotFrequency === "string" &&
+      validFreqs.includes(body.autopilotFrequency as AutopilotFrequency)
+        ? (body.autopilotFrequency as AutopilotFrequency)
+        : current.autopilotFrequency;
+
     const updatedBlueprint = {
       ...current,
       ...(typeof body.autopilotEnabled === "boolean"
@@ -155,11 +175,18 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         : {}),
       ...(body.autoSendAuthorized === true ? { autopilotEnabled: true } : {}),
       autopilotMode: nextMode,
+      autopilotFrequency: nextFreq,
       ...(typeof body.autoSendAuthorized === "boolean"
         ? { autoSendAuthorized: body.autoSendAuthorized }
         : {}),
       ...(typeof body.followUpEnabled === "boolean"
         ? { followUpEnabled: body.followUpEnabled }
+        : {}),
+      ...(typeof body.worldwideDiscovery === "boolean"
+        ? { worldwideDiscovery: body.worldwideDiscovery }
+        : {}),
+      ...(typeof body.whatsappAutoEnabled === "boolean"
+        ? { whatsappAutoEnabled: body.whatsappAutoEnabled }
         : {}),
     };
 
@@ -170,11 +197,10 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       [serialized, access.business.id, access.user.id]
     );
 
-    const nextRun = new Date();
-    nextRun.setUTCDate(
-      nextRun.getUTCDate() +
-        (updatedBlueprint.autopilotFrequency === "DAILY" ? 1 : 7)
+    const intervalHours = getAutopilotIntervalHours(
+      updatedBlueprint.autopilotFrequency
     );
+    const nextRun = new Date(Date.now() + intervalHours * 3600_000);
 
     await pool.query(
       `
@@ -184,7 +210,8 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       ON CONFLICT ("businessId")
       DO UPDATE SET
         "enabled" = EXCLUDED."enabled",
-        "nextRunAt" = CASE WHEN EXCLUDED."enabled" THEN COALESCE("discoverySchedule"."nextRunAt", EXCLUDED."nextRunAt") ELSE NULL END,
+        "frequency" = EXCLUDED."frequency",
+        "nextRunAt" = CASE WHEN EXCLUDED."enabled" THEN EXCLUDED."nextRunAt" ELSE NULL END,
         "updatedAt" = NOW()
       `,
       [
@@ -205,6 +232,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
       metadata: {
         autopilotEnabled: updatedBlueprint.autopilotEnabled,
         autopilotMode: updatedBlueprint.autopilotMode,
+        autopilotFrequency: updatedBlueprint.autopilotFrequency,
+        worldwideDiscovery: updatedBlueprint.worldwideDiscovery,
+        whatsappAutoEnabled: updatedBlueprint.whatsappAutoEnabled,
         autoSendAuthorized: updatedBlueprint.autoSendAuthorized,
         followUpEnabled: updatedBlueprint.followUpEnabled,
       },
@@ -218,6 +248,9 @@ export async function PATCH(request: Request, { params }: RouteContext) {
         followUpEnabled: updatedBlueprint.followUpEnabled,
         followUpDurationDays: updatedBlueprint.followUpDurationDays,
         frequency: updatedBlueprint.autopilotFrequency,
+        worldwideDiscovery: updatedBlueprint.worldwideDiscovery,
+        whatsappAutoEnabled: updatedBlueprint.whatsappAutoEnabled,
+        whatsappStatus: getWhatsAppProviderStatus(),
         minAutopilotScore: updatedBlueprint.minAutopilotScore,
         maxProjectsPerRun: updatedBlueprint.maxProjectsPerRun,
         maxEmailsPerRun: updatedBlueprint.maxEmailsPerRun,

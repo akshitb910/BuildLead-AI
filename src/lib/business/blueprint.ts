@@ -5,6 +5,26 @@ export type BrandVoice =
   | "executive"
   | "direct";
 
+export type AutopilotFrequency =
+  | "EVERY_6_HOURS"
+  | "EVERY_12_HOURS"
+  | "DAILY"
+  | "WEEKLY";
+
+export function getAutopilotIntervalHours(freq: AutopilotFrequency): number {
+  switch (freq) {
+    case "EVERY_6_HOURS":
+      return 6;
+    case "EVERY_12_HOURS":
+      return 12;
+    case "WEEKLY":
+      return 24 * 7;
+    case "DAILY":
+    default:
+      return 24;
+  }
+}
+
 export type BusinessBlueprint = {
   // 1. Identity & Positioning
   usp: string;
@@ -29,11 +49,14 @@ export type BusinessBlueprint = {
   senderName: string;
   senderTitle: string;
 
-  // 4. Hands-Free AI Autopilot & 30-Day Follow-Up Controls
+  // 4. Hands-Free Global AI Autopilot, WhatsApp & 30-Day Follow-Up Controls
   autopilotEnabled: boolean;
   autopilotMode: AutopilotMode;
   autoSendAuthorized: boolean;
-  autopilotFrequency: "DAILY" | "WEEKLY";
+  autopilotFrequency: AutopilotFrequency;
+  worldwideDiscovery: boolean;
+  whatsappAutoEnabled: boolean;
+  whatsappDefaultCountryCode: string;
   minAutopilotScore: number;
   maxProjectsPerRun: number;
   maxEmailsPerRun: number;
@@ -64,10 +87,13 @@ export const DEFAULT_BUSINESS_BLUEPRINT: BusinessBlueprint = {
   autopilotEnabled: true,
   autopilotMode: "FULL_AUTOPILOT",
   autoSendAuthorized: false,
-  autopilotFrequency: "DAILY",
+  autopilotFrequency: "EVERY_6_HOURS",
+  worldwideDiscovery: true,
+  whatsappAutoEnabled: true,
+  whatsappDefaultCountryCode: "91",
   minAutopilotScore: 45,
-  maxProjectsPerRun: 12,
-  maxEmailsPerRun: 15,
+  maxProjectsPerRun: 14,
+  maxEmailsPerRun: 20,
   followUpEnabled: true,
   followUpDurationDays: 30,
   followUpIntervalDays: 1,
@@ -114,9 +140,20 @@ export function normalizeBlueprint(
   const autopilotMode: AutopilotMode =
     modeRaw === "DRAFT_AND_NOTIFY" ? "DRAFT_AND_NOTIFY" : "FULL_AUTOPILOT";
 
-  const freqRaw = cleanText(raw.autopilotFrequency, 20).toUpperCase();
-  const autopilotFrequency: "DAILY" | "WEEKLY" =
-    freqRaw === "WEEKLY" ? "WEEKLY" : "DAILY";
+  const freqRaw = cleanText(raw.autopilotFrequency, 24).toUpperCase();
+  const autopilotFrequency: AutopilotFrequency =
+    freqRaw === "WEEKLY"
+      ? "WEEKLY"
+      : freqRaw === "DAILY"
+        ? "DAILY"
+        : freqRaw === "EVERY_12_HOURS"
+          ? "EVERY_12_HOURS"
+          : "EVERY_6_HOURS";
+
+  const countryDigits = cleanText(raw.whatsappDefaultCountryCode, 6).replace(
+    /\D/g,
+    ""
+  );
 
   return {
     usp: cleanText(raw.usp, 1000),
@@ -144,9 +181,18 @@ export function normalizeBlueprint(
     autoSendAuthorized:
       typeof raw.autoSendAuthorized === "boolean" ? raw.autoSendAuthorized : false,
     autopilotFrequency,
+    worldwideDiscovery:
+      typeof raw.worldwideDiscovery === "boolean"
+        ? raw.worldwideDiscovery
+        : DEFAULT_BUSINESS_BLUEPRINT.worldwideDiscovery,
+    whatsappAutoEnabled:
+      typeof raw.whatsappAutoEnabled === "boolean"
+        ? raw.whatsappAutoEnabled
+        : DEFAULT_BUSINESS_BLUEPRINT.whatsappAutoEnabled,
+    whatsappDefaultCountryCode: countryDigits || "91",
     minAutopilotScore: clampInt(raw.minAutopilotScore, 45, 0, 95),
-    maxProjectsPerRun: clampInt(raw.maxProjectsPerRun, 12, 3, 25),
-    maxEmailsPerRun: clampInt(raw.maxEmailsPerRun, 15, 1, 50),
+    maxProjectsPerRun: clampInt(raw.maxProjectsPerRun, 14, 3, 25),
+    maxEmailsPerRun: clampInt(raw.maxEmailsPerRun, 20, 1, 50),
     followUpEnabled:
       typeof raw.followUpEnabled === "boolean"
         ? raw.followUpEnabled

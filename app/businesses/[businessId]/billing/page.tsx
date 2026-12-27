@@ -126,7 +126,7 @@ function BillingContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-100">
+    <div className="min-h-screen text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Plans & Billing"
@@ -399,7 +399,7 @@ export default function BillingPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#080d18] py-12 text-center text-sm text-slate-400">
+        <div className="min-h-screen py-12 text-center text-sm text-slate-400">
           Loading billing...
         </div>
       }

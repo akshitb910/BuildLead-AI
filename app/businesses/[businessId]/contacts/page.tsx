@@ -37,6 +37,7 @@ type SavedContactRow = {
   role: string | null;
   email: string | null;
   phone: string | null;
+  whatsappUrl?: string | null;
   linkedinUrl: string | null;
   website: string | null;
   opportunityStatus: string;
@@ -54,6 +55,9 @@ export default function AutoSendPeoplePage() {
 
   const [runningAuto, setRunningAuto] = useState(false);
   const [sendingBrand, setSendingBrand] = useState<string | null>(null);
+  const [sendingWhatsappId, setSendingWhatsappId] = useState<number | null>(
+    null
+  );
   const [discoveringBrands, setDiscoveringBrands] = useState(false);
 
   const [dailyQuota, setDailyQuota] = useState<DailyQuota | null>(null);
@@ -224,7 +228,7 @@ export default function AutoSendPeoplePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-100">
+    <div className="min-h-screen text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Automatic Outreach"
@@ -425,8 +429,15 @@ export default function AutoSendPeoplePage() {
                       <td className="py-3 pr-4 font-medium text-slate-200">
                         {row.organizationName}
                       </td>
-                      <td className="py-3 pr-4 font-mono text-[11px] text-cyan-300">
-                        {row.email || "Pending lookup"}
+                      <td className="py-3 pr-4">
+                        <p className="font-mono text-[11px] text-sky-300">
+                          {row.email || "Constantly searching..."}
+                        </p>
+                        {row.phone && (
+                          <p className="mt-0.5 font-mono text-[10px] text-emerald-300/90">
+                            {row.phone}
+                          </p>
+                        )}
                       </td>
                       <td className="py-3 pr-4">
                         <span
@@ -446,12 +457,76 @@ export default function AutoSendPeoplePage() {
                         </span>
                       </td>
                       <td className="py-3 text-right">
-                        <Link
-                          href={`/businesses/${businessId}/opportunities/${row.opportunityId}`}
-                          className="font-semibold text-blue-400 hover:underline"
-                        >
-                          Open →
-                        </Link>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          {(row.phone || row.whatsappUrl) && (
+                            <button
+                              type="button"
+                              disabled={sendingWhatsappId === row.contactId}
+                              onClick={async () => {
+                                setSendingWhatsappId(row.contactId);
+                                setError("");
+                                setNotice("");
+                                try {
+                                  const res = await fetch(
+                                    `/api/businesses/${businessId}/whatsapp`,
+                                    {
+                                      method: "POST",
+                                      headers: {
+                                        "Content-Type": "application/json",
+                                      },
+                                      body: JSON.stringify({
+                                        opportunityId: row.opportunityId,
+                                        contactId: row.contactId,
+                                        phone: row.phone,
+                                        recipientName: row.fullName,
+                                        organizationName: row.organizationName,
+                                      }),
+                                    }
+                                  );
+                                  const data = await res.json().catch(() => ({}));
+                                  if (!res.ok) {
+                                    throw new Error(
+                                      data.error || "WhatsApp outreach failed"
+                                    );
+                                  }
+                                  if (data.sentAutomatically) {
+                                    setNotice(
+                                      `WhatsApp message sent automatically to ${row.fullName} (+${data.toDigits})!`
+                                    );
+                                  } else if (data.clickToChatUrl) {
+                                    window.open(
+                                      data.clickToChatUrl,
+                                      "_blank",
+                                      "noopener,noreferrer"
+                                    );
+                                    setNotice(
+                                      `Opened pre-filled WhatsApp message for ${row.fullName}.`
+                                    );
+                                  }
+                                } catch (waErr) {
+                                  setError(
+                                    waErr instanceof Error
+                                      ? waErr.message
+                                      : "WhatsApp failed"
+                                  );
+                                } finally {
+                                  setSendingWhatsappId(null);
+                                }
+                              }}
+                              className="rounded-lg border border-emerald-500/35 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300 transition hover:bg-emerald-500/25 disabled:opacity-50"
+                            >
+                              {sendingWhatsappId === row.contactId
+                                ? "Sending..."
+                                : "WhatsApp"}
+                            </button>
+                          )}
+                          <Link
+                            href={`/businesses/${businessId}/opportunities/${row.opportunityId}`}
+                            className="font-semibold text-sky-400 hover:underline"
+                          >
+                            Open →
+                          </Link>
+                        </div>
                       </td>
                     </tr>
                   ))}

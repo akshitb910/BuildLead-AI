@@ -4,6 +4,7 @@ import { isStripeConfigured } from "@/src/lib/billing/stripe";
 import { pool } from "@/src/lib/db/pool";
 import { isFirecrawlConfigured } from "@/src/lib/firecrawl/client";
 import { isEmailDeliveryConfigured } from "@/src/lib/outreach/send-email";
+import { getWhatsAppProviderStatus } from "@/src/lib/outreach/whatsapp";
 
 export async function GET() {
   const startedAt = Date.now();
@@ -54,6 +55,7 @@ export async function GET() {
         firecrawl: isFirecrawlConfigured(),
         aiProvider: getConfiguredAiProvider(),
         emailDelivery: isEmailDeliveryConfigured(),
+        whatsappOutreach: getWhatsAppProviderStatus().provider,
         stripeBilling: isStripeConfigured(),
       },
     },

@@ -3,27 +3,22 @@ import { PLAN_LIMITS } from "@/src/lib/quotas/usage";
 import Link from "next/link";
 
 export default async function HomePage() {
-  let isSignedIn = false;
-  try {
-    const session = await auth();
-    isSignedIn = Boolean(session?.user?.email);
-  } catch {
-    isSignedIn = false;
-  }
+  const session = await auth();
+  const isSignedIn = Boolean(session?.user?.email);
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-100">
-      {/* TOP NAV */}
-      <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#080d18]/80 backdrop-blur-xl">
+    <div className="relative min-h-screen text-slate-100">
+      {/* HEADER */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050811]/75 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link href="/" className="group flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-lg shadow-blue-500/30 transition group-hover:scale-105">
+          <Link href="/" className="group flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-lg shadow-blue-600/25 transition duration-300 group-hover:scale-105">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
                 className="h-5 w-5"
                 stroke="currentColor"
-                strokeWidth="2"
+                strokeWidth="2.1"
               >
                 <path
                   d="M3 21V9l9-6 9 6v12h-6v-7h-6v7H3Z"
@@ -31,20 +26,20 @@ export default async function HomePage() {
                 />
               </svg>
             </span>
-            <span className="text-lg font-extrabold tracking-tight text-white">
-              BuildLead{" "}
-              <span className="bg-gradient-to-r from-blue-400 to-cyan-300 bg-clip-text text-transparent">
-                AI
-              </span>
+            <span className="text-lg font-bold tracking-tight text-white">
+              BuildLead <span className="text-sky-400">AI</span>
             </span>
           </Link>
 
-          <nav className="hidden items-center gap-7 text-sm font-medium text-slate-400 md:flex">
+          <nav
+            aria-label="Primary navigation"
+            className="hidden items-center gap-8 text-sm font-medium text-slate-300 md:flex"
+          >
             <a href="#workflow" className="transition hover:text-white">
               How it works
             </a>
-            <a href="#features" className="transition hover:text-white">
-              Capabilities
+            <a href="#channels" className="transition hover:text-white">
+              Email &amp; WhatsApp
             </a>
             <a href="#pricing" className="transition hover:text-white">
               Pricing
@@ -55,7 +50,7 @@ export default async function HomePage() {
             {isSignedIn ? (
               <Link
                 href="/dashboard"
-                className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110"
+                className="btn-primary-pro rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
               >
                 Open Dashboard →
               </Link>
@@ -63,13 +58,13 @@ export default async function HomePage() {
               <>
                 <Link
                   href="/login"
-                  className="hidden rounded-xl px-4 py-2 text-sm font-semibold text-slate-300 transition hover:bg-slate-800/80 hover:text-white sm:inline-block"
+                  className="hidden rounded-xl px-4 py-2 text-sm font-medium text-slate-300 transition hover:bg-white/[0.06] hover:text-white sm:inline-block"
                 >
                   Sign in
                 </Link>
                 <Link
                   href="/login"
-                  className="rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/30 transition hover:brightness-110"
+                  className="btn-primary-pro rounded-xl px-5 py-2.5 text-sm font-semibold text-white"
                 >
                   Get Started →
                 </Link>
@@ -80,121 +75,137 @@ export default async function HomePage() {
       </header>
 
       {/* HERO */}
-      <section className="bg-grid-subtle relative overflow-hidden border-b border-slate-800/80">
-        <div
-          aria-hidden="true"
-          className="animate-pulse-glow pointer-events-none absolute -top-24 left-1/4 h-[420px] w-[520px] rounded-full bg-blue-600/20 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="animate-float-slow pointer-events-none absolute right-0 top-10 h-[360px] w-[460px] rounded-full bg-indigo-600/20 blur-3xl"
-        />
-
-        <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 py-16 sm:px-8 lg:grid-cols-12 lg:py-24">
-          <div className="lg:col-span-6">
-            <span className="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-3.5 py-1 text-xs font-semibold text-blue-300">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-cyan-400" />
-              Universal Multi-Industry B2B AI · 20 / 50 / 100 Emails Per Day
-            </span>
-
-            <h1 className="mt-6 text-4xl font-extrabold tracking-tight text-white sm:text-5xl lg:text-[54px] lg:leading-[1.08]">
-              Explain your business once.{" "}
-              <span className="bg-gradient-to-r from-blue-400 via-indigo-400 to-cyan-300 bg-clip-text text-transparent">
-                Our AI finds decision-makers &amp; sends emails daily.
-              </span>
-            </h1>
-
-            <p className="mt-5 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
-              Choose your daily sending scale — from 1 business (20 emails/day)
-              up to 4 businesses (100 emails/day). BuildLead AI discovers active
-              projects, finds the exact responsible leader on LinkedIn &amp;
-              company websites, writes custom pitches, and runs 30-day daily
-              follow-ups automatically until they reply.
+      <section className="relative border-b border-white/[0.06]">
+        <div className="mx-auto grid max-w-7xl items-center gap-14 px-5 py-20 sm:px-8 lg:grid-cols-12 lg:py-28">
+          <div className="animate-fade-up lg:col-span-6">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-400">
+              Worldwide Autonomous B2B Revenue Engine
             </p>
 
-            <div className="mt-8 flex flex-wrap items-center gap-3">
+            <h1 className="mt-4 text-4xl font-bold tracking-[-0.03em] text-white sm:text-5xl lg:text-[56px] lg:leading-[1.06]">
+              Discover active projects worldwide. Reach decision-makers automatically.
+            </h1>
+
+            <p className="mt-6 max-w-xl text-base leading-7 text-slate-300 sm:text-lg">
+              Set up your business once in 60 seconds. BuildLead AI continuously
+              scans global markets on a recurring schedule, tracks project
+              updates, hunts verified decision-maker emails and phone numbers,
+              and sends personalized Email &amp; WhatsApp outreach with 30-day
+              follow-ups until they reply.
+            </p>
+
+            <div className="mt-9 flex flex-wrap items-center gap-3.5">
               <Link
                 href={isSignedIn ? "/dashboard" : "/login"}
-                className="rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-cyan-600 px-6 py-3.5 text-sm font-semibold text-white shadow-xl shadow-blue-600/30 transition hover:brightness-110"
+                className="btn-primary-pro rounded-xl px-7 py-3.5 text-sm font-semibold text-white"
               >
                 {isSignedIn
-                  ? "Open Your AI Autopilot →"
-                  : "Activate Your AI Autopilot →"}
+                  ? "Open Your Workspace →"
+                  : "Launch Autonomous Outreach →"}
               </Link>
               <a
                 href="#pricing"
-                className="rounded-xl border border-slate-700 bg-slate-900/70 px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-800"
+                className="rounded-xl border border-white/[0.14] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-slate-200 transition hover:border-white/[0.24] hover:bg-white/[0.08]"
               >
-                View 20 / 50 / 100 Daily Plans
+                View Plans (From $9.99/mo)
               </a>
             </div>
 
-            <div className="mt-8 flex flex-wrap gap-5 text-xs font-semibold text-slate-400">
-              <span className="text-emerald-400">✓ 20 / 50 / 100 emails per day</span>
-              <span className="text-blue-400">✓ LinkedIn &amp; Web Person Finder</span>
-              <span className="text-violet-400">✓ 30-day auto follow-ups</span>
+            <div className="mt-10 grid grid-cols-3 gap-6 border-t border-white/[0.08] pt-6">
+              <div>
+                <p className="text-xl font-bold tracking-tight text-white">
+                  24/7
+                </p>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Rotating Global Radar
+                </p>
+              </div>
+              <div>
+                <p className="text-xl font-bold tracking-tight text-white">
+                  Zero Unsent
+                </p>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Auto-Retry &amp; Draft Sweep
+                </p>
+              </div>
+              <div>
+                <p className="text-xl font-bold tracking-tight text-white">
+                  Email + WA
+                </p>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  Dual-Channel Outreach
+                </p>
+              </div>
             </div>
           </div>
 
-          {/* LIVE GLASS PRODUCT PREVIEW CARD */}
-          <div className="lg:col-span-6">
-            <div className="card-elevated relative rounded-3xl p-5 sm:p-6">
-              <div className="flex items-center justify-between border-b border-slate-800 pb-4">
+          {/* LIVE SYSTEM OVERVIEW PANEL */}
+          <div className="animate-fade-up lg:col-span-6">
+            <div className="card-elevated rounded-3xl p-6 sm:p-7">
+              <div className="flex items-center justify-between border-b border-white/[0.08] pb-4">
                 <div>
-                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-cyan-400">
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                    Autopilot Cycle · Gemini-Verified Lead
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-sky-400">
+                    Continuous Global Cycle
                   </p>
-                  <h2 className="mt-1 text-lg font-bold text-white">
-                    Grand Horizon 280-Key Luxury Hotel
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Bengaluru · Hospitality / Hotel · Tendering · Est. ₹450 Cr
+                  <p className="mt-0.5 text-sm font-semibold text-white">
+                    Automated Discovery → Email &amp; WhatsApp Delivery
                   </p>
                 </div>
-                <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-2.5 text-center text-emerald-300">
-                  <p className="text-2xl font-extrabold leading-none">94%</p>
-                  <p className="mt-1 text-[10px] font-bold uppercase">Match</p>
-                </div>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold text-emerald-300">
+                  <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                  Live Engine
+                </span>
               </div>
 
-              <div className="mt-4 space-y-3">
-                <div className="rounded-xl border border-emerald-500/20 bg-slate-950/60 p-3.5 text-xs">
-                  <p className="font-bold text-slate-200">
-                    Why BuildLead AI matched this project
-                  </p>
-                  <ul className="mt-2 space-y-1.5 text-emerald-300">
-                    <li>✓ Product match: Porcelain Tiles (Application: Flooring)</li>
-                    <li>✓ Customer segment match: Hotels</li>
-                    <li>✓ Location matches target: Bengaluru</li>
-                    <li>✓ Active procurement stage: Tendering</li>
-                  </ul>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-3.5 text-xs">
-                    <p className="font-bold uppercase tracking-wider text-slate-400">
-                      Responsible Contact Found
+              <div className="mt-5 space-y-3">
+                {[
+                  {
+                    region: "India · UAE · Europe · US · APAC",
+                    title: "Rotating Worldwide Project Discovery",
+                    detail:
+                      "Every 6 hours, scans fresh tenders, expansions & phase updates so new leads flow in continuously.",
+                    tag: "Auto-Updated",
+                    tagClass: "bg-sky-500/15 text-sky-300",
+                  },
+                  {
+                    region: "4-Pass Verified Contact Waterfall",
+                    title: "Persistent Decision-Maker Email Finder",
+                    detail:
+                      "Extracts real LinkedIn & corporate emails with live DNS MX checks and automatically retries missing leads.",
+                    tag: "Zero Unsent",
+                    tagClass: "bg-blue-500/15 text-blue-300",
+                  },
+                  {
+                    region: "Official Sender Email + WhatsApp",
+                    title: "Clean 1-to-1 Outreach & 30-Day Follow-Ups",
+                    detail:
+                      "Polished HTML emails + WhatsApp outreach sent automatically and halted the moment a buyer replies.",
+                    tag: "Dual Channel",
+                    tagClass: "bg-emerald-500/15 text-emerald-300",
+                  },
+                ].map((item) => (
+                  <div
+                    key={item.title}
+                    className="rounded-2xl border border-white/[0.07] bg-white/[0.025] p-4 transition duration-200 hover:border-white/[0.15] hover:bg-white/[0.045]"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <p className="text-[11px] font-medium text-slate-400">
+                        {item.region}
+                      </p>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-semibold ${item.tagClass}`}
+                      >
+                        {item.tag}
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-sm font-semibold text-white">
+                      {item.title}
                     </p>
-                    <p className="mt-1.5 font-semibold text-white">
-                      Horizon Hospitality Developers
-                    </p>
-                    <p className="text-cyan-300">
-                      procurement@horizonhotels.in
+                    <p className="mt-1 text-xs leading-relaxed text-slate-400">
+                      {item.detail}
                     </p>
                   </div>
-                  <div className="rounded-xl border border-violet-500/30 bg-violet-500/10 p-3.5 text-xs">
-                    <p className="font-bold uppercase tracking-wider text-violet-300">
-                      Custom AI Email Dispatched
-                    </p>
-                    <p className="mt-1.5 font-semibold text-white">
-                      Porcelain Tiles supply for Grand Horizon
-                    </p>
-                    <p className="text-emerald-300">
-                      Customized to your brief &amp; offer · Sent on Autopilot
-                    </p>
-                  </div>
-                </div>
+                ))}
               </div>
             </div>
           </div>
@@ -202,234 +213,223 @@ export default async function HomePage() {
       </section>
 
       {/* WORKFLOW */}
-      <section id="workflow" className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+      <section
+        id="workflow"
+        className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"
+      >
         <div className="max-w-2xl">
-          <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
-            Set-and-Forget Revenue Workflow
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
+            Hands-Free Architecture
           </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
-            Configure your business blueprint once. Let AI run daily.
+          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
+            Minimal setup. Continuous global execution.
           </h2>
+          <p className="mt-3 text-sm leading-relaxed text-slate-400 sm:text-base">
+            No complex menus or manual spreadsheet hunting. Enter your business
+            once and let the recurring engine keep every opportunity moving from
+            discovery to live conversation.
+          </p>
         </div>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
           {[
             {
               step: "01",
-              title: "Complete Your Business Blueprint",
-              desc: "Works for any B2B industry: define your role-model benchmarks, products/services, customer segments, target cities, goals, and custom email demands.",
+              title: "4-Field Quick Setup",
+              body: "Enter your business name, industry, region, and who you want to reach. Full autopilot and 30-day follow-ups activate immediately.",
             },
             {
               step: "02",
-              title: "Automatic High-Volume Discovery",
-              desc: "Firecrawl v2 + Gemini continuously scan the web for real upcoming projects matching your criteria while filtering out market reports.",
+              title: "Worldwide Project Radar",
+              body: "Rotates across global markets every 6–24 hours to discover new projects and attach fresh updates to existing opportunities.",
             },
             {
               step: "03",
-              title: "LinkedIn & Web Person Finder",
-              desc: "Enter any brand and department — 3-pass AI lookup discovers the responsible decision-maker on LinkedIn plus verified public emails and phone numbers.",
+              title: "Constant Email & Phone Discovery",
+              body: "Automatically finds the responsible decision-maker's verified email and phone number, retrying un-emailed leads every cycle.",
             },
             {
               step: "04",
-              title: "30-Day Daily Follow-Up Autopilot",
-              desc: "Gemini writes tailored pitches and follows up every day for up to 30 days, automatically pausing the instant the recipient replies.",
+              title: "Zero-Unsent Email & WhatsApp",
+              body: "Sweeps all ready drafts, delivers polished 1-to-1 emails and WhatsApp messages, and runs daily follow-ups until reply.",
             },
           ].map((item) => (
-            <div key={item.step} className="card-elevated rounded-2xl p-6">
-              <span className="inline-block rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1 text-xs font-bold text-blue-300">
-                STEP {item.step}
+            <div
+              key={item.step}
+              className="card-elevated rounded-2xl p-6 transition hover:-translate-y-0.5"
+            >
+              <span className="font-mono text-xs font-semibold text-sky-400">
+                {item.step}
               </span>
-              <h3 className="mt-4 text-lg font-bold text-white">{item.title}</h3>
+              <h3 className="mt-3 text-base font-bold text-white">
+                {item.title}
+              </h3>
               <p className="mt-2 text-sm leading-6 text-slate-400">
-                {item.desc}
+                {item.body}
               </p>
             </div>
           ))}
         </div>
       </section>
 
-      {/* FEATURES */}
+      {/* MULTI-CHANNEL SECTION */}
       <section
-        id="features"
-        className="border-y border-slate-800/80 bg-[#0b1222]/80 py-20"
+        id="channels"
+        className="border-y border-white/[0.06] bg-white/[0.015] py-20"
       >
-        <div className="mx-auto max-w-7xl px-5 sm:px-8">
-          <div className="max-w-2xl">
-            <p className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-              Built for Every B2B Industry
+        <div className="mx-auto grid max-w-7xl gap-8 px-5 sm:px-8 lg:grid-cols-2">
+          <div className="card-elevated rounded-2xl p-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-400">
+              Verified Official Email
             </p>
-            <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
-              Everything your commercial sales team needs in one command center
-            </h2>
+            <h3 className="mt-2.5 text-xl font-bold text-white">
+              Executive-grade outreach that reads 100% human
+            </h3>
+            <p className="mt-3 text-sm leading-6 text-slate-300">
+              Every message passes through our pre-flight content verifier to
+              strip placeholders, robotic greetings, and spam triggers before
+              sending clean HTML + plain-text emails from your verified sender
+              identity—with every client reply routed directly to your inbox.
+            </p>
           </div>
 
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {[
-              {
-                title: "Deep Client & Segment Profiling",
-                body: "Capture exact client types, deal sizes, preferred stages, decision-maker roles, and separate product applications from customer segments.",
-              },
-              {
-                title: "Brand Decision-Maker Finder",
-                body: "Search LinkedIn profiles, official company pages, and public web sources to locate the exact responsible person, email ID, and phone number.",
-              },
-              {
-                title: "30-Day Daily Follow-Ups",
-                body: "Automatically sends fresh, non-repetitive daily follow-ups for up to 30 days and stops immediately when the buyer replies.",
-              },
-              {
-                title: "Outbox & Reply Analytics Board",
-                body: "Inspect complete copies of every sent email, delivery status, reply rate, follow-up progress (Day X/30), and inbound replies.",
-              },
-              {
-                title: "Multi-Business Scale Plans",
-                body: "Run 1 business (20 emails/day), 2 businesses (50 emails/day), or 4 businesses (100 emails/day) seamlessly from a single account.",
-              },
-              {
-                title: "Multi-Tenant Security & Audit Logs",
-                body: "Strict per-business data isolation, Google OAuth, daily email quota enforcement, and complete audit trails for every run.",
-              },
-            ].map((feat) => (
-              <div key={feat.title} className="card-elevated rounded-2xl p-6">
-                <h3 className="text-base font-bold text-white">{feat.title}</h3>
-                <p className="mt-2 text-sm leading-6 text-slate-400">
-                  {feat.body}
-                </p>
-              </div>
-            ))}
+          <div className="card-elevated rounded-2xl p-7">
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-400">
+              WhatsApp Business Outreach
+            </p>
+            <h3 className="mt-2.5 text-xl font-bold text-white">
+              Reach buyers faster on WhatsApp too
+            </h3>
+            <p className="mt-3 text-sm leading-6 text-slate-300">
+              Whenever a decision-maker&apos;s phone number is discovered,
+              BuildLead AI drafts a crisp, conversational WhatsApp pitch—ready
+              for instant 1-click WhatsApp sending today or full hands-free
+              delivery via Meta WhatsApp Cloud API or Twilio.
+            </p>
           </div>
         </div>
       </section>
 
       {/* PRICING */}
-      <section id="pricing" className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
-        <div className="text-center">
-          <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
-            Simple Daily-Volume SaaS Pricing
+      <section
+        id="pricing"
+        className="mx-auto max-w-7xl px-5 py-20 sm:px-8 lg:py-24"
+      >
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-sky-400">
+            Transparent Pricing
           </p>
-          <h2 className="mt-2 text-3xl font-extrabold tracking-tight text-white">
+          <h2 className="mt-3 text-3xl font-bold tracking-[-0.02em] text-white sm:text-4xl">
             Scale by daily emails &amp; businesses on your account
           </h2>
-          <p className="mx-auto mt-2 max-w-xl text-sm text-slate-400">
-            Every plan includes LinkedIn &amp; web decision-maker search, 30-day
-            daily follow-ups, full email analytics board, and hands-free AI
-            Autopilot.
+          <p className="mt-3 text-sm text-slate-400 sm:text-base">
+            Every plan includes worldwide recurring project discovery, constant
+            email finding, WhatsApp outreach, and 30-day automatic follow-ups.
           </p>
         </div>
 
         <div className="mt-12 grid gap-6 lg:grid-cols-3">
-          {(
-            [
-              {
-                tier: "FREE" as const,
-                badge: "20 Emails/Day · 1 Biz",
-                highlight: false,
-                cta: "Start Starter ($9.99/mo)",
-              },
-              {
-                tier: "PRO" as const,
-                badge: "Most Popular · 50/Day",
-                highlight: true,
-                cta: "Choose Growth Pro ($19.99/mo)",
-              },
-              {
-                tier: "ENTERPRISE" as const,
-                badge: "Max Scale · 100/Day",
-                highlight: false,
-                cta: "Choose Scale Enterprise ($39.99/mo)",
-              },
-            ] as const
-          ).map((card) => {
-            const limits = PLAN_LIMITS[card.tier];
+          {[
+            {
+              key: "FREE" as const,
+              badge: "Starter · 20/Day",
+              cta: "Choose Starter ($9.99/mo)",
+              highlighted: false,
+            },
+            {
+              key: "PRO" as const,
+              badge: "Most Popular · 50/Day",
+              cta: "Choose Growth Pro ($19.99/mo)",
+              highlighted: true,
+            },
+            {
+              key: "ENTERPRISE" as const,
+              badge: "Max Scale · 100/Day",
+              cta: "Choose Scale Enterprise ($39.99/mo)",
+              highlighted: false,
+            },
+          ].map((card) => {
+            const plan = PLAN_LIMITS[card.key];
             return (
               <div
-                key={card.tier}
+                key={card.key}
                 className={`card-elevated flex flex-col rounded-2xl p-7 ${
-                  card.highlight ? "ring-2 ring-blue-500/70" : ""
+                  card.highlighted
+                    ? "ring-1 ring-sky-400/50"
+                    : ""
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <h3 className="text-lg font-bold text-white">
-                    {limits.displayName}
+                    {plan.displayName}
                   </h3>
                   <span
-                    className={`rounded-full px-3 py-1 text-xs font-bold ${
-                      card.highlight
-                        ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white"
-                        : "bg-slate-800 text-slate-300"
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                      card.highlighted
+                        ? "bg-sky-500/20 text-sky-300"
+                        : "bg-white/[0.06] text-slate-300"
                     }`}
                   >
                     {card.badge}
                   </span>
                 </div>
 
-                <p className="mt-5 flex items-baseline gap-1">
-                  <span className="text-4xl font-extrabold text-white">
-                    ${limits.monthlyPriceUsd.toFixed(2)}
+                <div className="mt-5 flex items-baseline gap-1">
+                  <span className="text-4xl font-bold tracking-tight text-white">
+                    ${plan.monthlyPriceUsd.toFixed(2)}
                   </span>
-                  <span className="text-sm text-slate-400">/ month</span>
-                </p>
+                  <span className="text-sm text-slate-400">/month</span>
+                </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-center">
+                <div className="mt-5 grid grid-cols-2 gap-2.5 rounded-xl border border-white/[0.08] bg-white/[0.025] p-3.5 text-center">
                   <div>
-                    <p className="text-xl font-extrabold text-cyan-300">
-                      {limits.dailyEmailLimit}
+                    <p className="text-xl font-bold text-sky-300">
+                      {plan.dailyEmailLimit}
                     </p>
-                    <p className="text-[11px] font-semibold text-slate-400">
+                    <p className="text-[11px] font-medium text-slate-400">
                       Emails / Day
                     </p>
                   </div>
-                  <div className="border-l border-slate-800">
-                    <p className="text-xl font-extrabold text-emerald-300">
-                      {limits.maxBusinesses}
+                  <div className="border-l border-white/[0.08]">
+                    <p className="text-xl font-bold text-emerald-300">
+                      {plan.maxBusinesses}
                     </p>
-                    <p className="text-[11px] font-semibold text-slate-400">
-                      Business{limits.maxBusinesses === 1 ? "" : "es"}
+                    <p className="text-[11px] font-medium text-slate-400">
+                      {plan.maxBusinesses === 1 ? "Business" : "Businesses"}
                     </p>
                   </div>
                 </div>
 
-                <ul className="mt-6 flex-1 space-y-3 text-sm text-slate-300">
-                  <li>
-                    ✓{" "}
-                    <strong className="text-white">
-                      {limits.dailyEmailLimit} emails / day
-                    </strong>{" "}
-                    ({limits.monthlyAiEmails.toLocaleString()} / month)
+                <ul className="mt-6 flex-1 space-y-2.5 text-sm text-slate-300">
+                  <li className="flex items-center gap-2.5">
+                    <span className="text-emerald-400">✓</span>
+                    Up to {plan.dailyEmailLimit} automated emails/day
                   </li>
-                  <li>
-                    ✓{" "}
-                    <strong className="text-white">
-                      Up to {limits.maxBusinesses} business
-                      {limits.maxBusinesses === 1 ? "" : "es"}
-                    </strong>{" "}
-                    per subscription ID
+                  <li className="flex items-center gap-2.5">
+                    <span className="text-emerald-400">✓</span>
+                    Run up to {plan.maxBusinesses}{" "}
+                    {plan.maxBusinesses === 1 ? "business" : "businesses"} on
+                    one ID
                   </li>
-                  <li>
-                    ✓ LinkedIn &amp; web Brand Decision-Maker Finder
+                  <li className="flex items-center gap-2.5">
+                    <span className="text-emerald-400">✓</span>
+                    Worldwide recurring project &amp; update discovery
                   </li>
-                  <li>
-                    ✓ 30-day automatic daily follow-ups (stops on reply)
-                  </li>
-                  <li>
-                    ✓ <strong>{limits.monthlyDiscoveryRuns}</strong> automated
-                    discovery runs / mo
-                  </li>
-                  <li>
-                    ✓ <strong>{limits.monthlyAiEnrichments}</strong> Gemini lead
-                    enrichments / mo
+                  <li className="flex items-center gap-2.5">
+                    <span className="text-emerald-400">✓</span>
+                    Email + WhatsApp outreach &amp; 30-day follow-ups
                   </li>
                 </ul>
 
                 <Link
                   href={isSignedIn ? "/dashboard" : "/login"}
-                  className={`mt-8 block rounded-xl px-5 py-3 text-center text-sm font-semibold transition ${
-                    card.highlight
-                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 hover:brightness-110"
-                      : "border border-slate-700 bg-slate-900 text-slate-200 hover:bg-slate-800"
+                  className={`mt-7 block rounded-xl px-4 py-3 text-center text-sm font-semibold transition ${
+                    card.highlighted
+                      ? "btn-primary-pro text-white"
+                      : "border border-white/[0.14] bg-white/[0.05] text-white hover:bg-white/[0.1]"
                   }`}
                 >
-                  {isSignedIn ? "Manage Plan in Dashboard" : card.cta}
+                  {isSignedIn ? "Manage Plan in Dashboard →" : card.cta}
                 </Link>
               </div>
             );
@@ -438,21 +438,24 @@ export default async function HomePage() {
       </section>
 
       {/* FOOTER */}
-      <footer className="border-t border-slate-800/80 bg-[#060a13] py-10">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 text-xs text-slate-500 sm:px-8">
-          <p className="font-semibold text-slate-300">
-            BuildLead AI · B2B Project Intelligence &amp; Sales Outreach
+      <footer className="border-t border-white/[0.06] bg-[#04070f]/80 py-10">
+        <div className="mx-auto flex max-w-7xl flex-col items-center justify-between gap-4 px-5 text-xs text-slate-500 sm:flex-row sm:px-8">
+          <p className="font-medium text-slate-400">
+            BuildLead AI — Worldwide Autonomous B2B Project Discovery, Email &amp; WhatsApp Outreach
           </p>
-          <div className="flex items-center gap-5">
-            <Link href="/login" className="hover:text-white">
+          <div className="flex items-center gap-6">
+            <a href="#workflow" className="transition hover:text-slate-200">
+              How it works
+            </a>
+            <a href="#channels" className="transition hover:text-slate-200">
+              Email &amp; WhatsApp
+            </a>
+            <a href="#pricing" className="transition hover:text-slate-200">
+              Pricing
+            </a>
+            <Link href="/login" className="transition hover:text-slate-200">
               Sign in
             </Link>
-            <Link href="/dashboard" className="hover:text-white">
-              Dashboard
-            </Link>
-            <a href="/api/health" className="hover:text-white">
-              System Status
-            </a>
           </div>
         </div>
       </footer>

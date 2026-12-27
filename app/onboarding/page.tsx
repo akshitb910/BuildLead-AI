@@ -220,7 +220,7 @@ function OnboardingContent() {
   }
 
   return (
-    <main className="min-h-screen bg-[#080d18] px-5 py-10 text-slate-100">
+    <main className="min-h-screen px-5 py-10 text-slate-100">
       <div className="mx-auto max-w-2xl">
         <div className="mb-6 flex items-center justify-between">
           <Link href="/dashboard" className="flex items-center gap-2.5">
@@ -456,7 +456,7 @@ export default function OnboardingPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#080d18] py-16 text-center text-sm text-slate-400">
+        <div className="min-h-screen py-16 text-center text-sm text-slate-400">
           Loading setup...
         </div>
       }

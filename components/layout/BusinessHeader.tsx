@@ -108,12 +108,12 @@ export default function BusinessHeader({
   );
 
   return (
-    <div className="border-b border-slate-800/80 bg-[#0a101f]/90">
-      <div className="sticky top-0 z-30 border-b border-slate-800/80 bg-[#080d18]/90 backdrop-blur-xl">
+    <div className="border-b border-white/[0.08] bg-[#060b16]/65 backdrop-blur-xl">
+      <div className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#050811]/75 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-8">
           <div className="flex flex-wrap items-center gap-2.5">
             <Link href="/dashboard" className="group flex items-center gap-2">
-              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-md shadow-blue-500/25">
+              <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-md shadow-blue-500/25 transition duration-200 group-hover:scale-105">
                 <svg
                   viewBox="0 0 24 24"
                   fill="none"
@@ -127,9 +127,8 @@ export default function BusinessHeader({
                   />
                 </svg>
               </span>
-              <span className="text-base font-extrabold tracking-tight text-white">
-                BuildLead{" "}
-                <span className="text-cyan-300">AI</span>
+              <span className="text-base font-bold tracking-tight text-white">
+                BuildLead <span className="text-sky-400">AI</span>
               </span>
             </Link>
 
@@ -140,7 +139,7 @@ export default function BusinessHeader({
                   aria-label="Switch active business"
                   value={String(businessId)}
                   onChange={(e) => handleBusinessSwitch(e.target.value)}
-                  className="max-w-[180px] truncate rounded-xl border border-slate-700/80 bg-slate-900/90 px-2.5 py-1.5 text-xs font-semibold text-slate-100 outline-none focus:border-blue-500"
+                  className="max-w-[180px] truncate rounded-xl border border-white/[0.12] bg-slate-900/80 px-2.5 py-1.5 text-xs font-semibold text-slate-100 outline-none focus:border-sky-400"
                 >
                   {businesses.map((biz) => (
                     <option key={biz.id} value={String(biz.id)}>
@@ -157,7 +156,7 @@ export default function BusinessHeader({
 
           <nav
             aria-label="Business navigation"
-            className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-800 bg-slate-900/80 p-1"
+            className="flex flex-wrap items-center gap-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1"
           >
             {primaryTabs.map((tab) => {
               const active = tab.match(pathname);
@@ -167,8 +166,8 @@ export default function BusinessHeader({
                   href={tab.href}
                   className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition sm:text-sm ${
                     active
-                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm"
-                      : "text-slate-400 hover:bg-slate-800/80 hover:text-white"
+                      ? "bg-blue-600 text-white shadow-sm shadow-blue-600/30"
+                      : "text-slate-400 hover:bg-white/[0.06] hover:text-white"
                   }`}
                 >
                   {tab.label}

@@ -222,20 +222,11 @@ export default async function DashboardPage() {
   const primaryBusiness = businesses[0];
 
   return (
-    <main className="relative min-h-screen overflow-x-clip bg-[#080d18] text-slate-100 lg:flex">
-      {/* AMBIENT DYNAMIC GLOWS */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
-      >
-        <div className="animate-float-slow absolute -top-40 left-1/4 h-96 w-96 rounded-full bg-blue-600/15 blur-3xl" />
-        <div className="animate-pulse-glow absolute top-1/3 right-0 h-80 w-80 rounded-full bg-indigo-600/12 blur-3xl" />
-      </div>
-
+    <main className="relative min-h-screen overflow-x-clip text-slate-100 lg:flex">
       {/* EXECUTIVE DARK SIDEBAR */}
-      <aside className="relative z-10 flex flex-col border-b border-slate-800/80 bg-[#0b1222]/90 px-5 py-6 backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:w-68 lg:shrink-0 lg:border-b-0 lg:border-r">
+      <aside className="relative z-10 flex flex-col border-b border-white/[0.08] bg-[#070c18]/75 px-5 py-6 backdrop-blur-2xl lg:sticky lg:top-0 lg:h-screen lg:w-68 lg:shrink-0 lg:border-b-0 lg:border-r">
         <Link href="/dashboard" className="group flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 text-white shadow-lg shadow-blue-600/30 transition group-hover:scale-105">
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-lg shadow-blue-600/25 transition duration-200 group-hover:scale-105">
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -250,14 +241,11 @@ export default async function DashboardPage() {
             </svg>
           </span>
           <span>
-            <span className="block text-base font-extrabold tracking-tight text-white">
-              BuildLead{" "}
-              <span className="bg-gradient-to-r from-blue-400 via-cyan-300 to-indigo-400 bg-clip-text text-transparent">
-                AI
-              </span>
+            <span className="block text-base font-bold tracking-tight text-white">
+              BuildLead <span className="text-sky-400">AI</span>
             </span>
-            <span className="block text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">
-              Lead Intelligence
+            <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-400">
+              Global Lead Engine
             </span>
           </span>
         </Link>

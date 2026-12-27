@@ -2,7 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+
+type AutopilotFrequency = "EVERY_6_HOURS" | "EVERY_12_HOURS" | "DAILY" | "WEEKLY";
+
+type WhatsAppStatus = {
+  configured: boolean;
+  provider: "meta" | "twilio" | "click_to_chat";
+  label: string;
+};
 
 type AutopilotStatusData = {
   autopilot: {
@@ -11,7 +19,10 @@ type AutopilotStatusData = {
     autoSendAuthorized: boolean;
     followUpEnabled?: boolean;
     followUpDurationDays?: number;
-    frequency: "DAILY" | "WEEKLY";
+    frequency: AutopilotFrequency;
+    worldwideDiscovery?: boolean;
+    whatsappAutoEnabled?: boolean;
+    whatsappStatus?: WhatsAppStatus;
     deliveryConfigured: boolean;
   };
   dailyQuota?: {
@@ -23,15 +34,24 @@ type AutopilotStatusData = {
   missingEmailLeadsCount?: number;
   readyDraftsCount?: number;
   missingRecipientDraftsCount?: number;
+  schedule?: {
+    enabled: boolean;
+    frequency: string;
+    lastRunAt: string | null;
+    nextRunAt: string | null;
+  } | null;
   recentRuns: Array<{
     id: number;
     status: string;
     startedAt: string;
     metadata: {
       projectsDiscovered?: number;
+      projectsUpdated?: number;
       contactsFound?: number;
       emailsDrafted?: number;
       emailsSent?: number;
+      draftsSweptSent?: number;
+      whatsappSent?: number;
       followUpsSent?: number;
     } | null;
   }>;
@@ -40,15 +60,19 @@ type AutopilotStatusData = {
 type RunResult = {
   runId: number;
   projectsDiscovered: number;
+  projectsUpdated?: number;
   contactsFound: number;
   emailsDrafted: number;
   emailsSent: number;
+  draftsSweptSent?: number;
+  whatsappSent?: number;
   followUpsSent?: number;
   actions: Array<{
     opportunityId: number;
     projectName: string;
     contactEmail: string | null;
     emailStatus: "SENT" | "DRAFT" | "SKIPPED";
+    whatsappSent?: boolean;
     note: string;
   }>;
 };
@@ -56,6 +80,13 @@ type RunResult = {
 type BusinessOption = {
   id: number;
   name: string;
+};
+
+const FREQUENCY_LABELS: Record<AutopilotFrequency, string> = {
+  EVERY_6_HOURS: "Every 6 Hours",
+  EVERY_12_HOURS: "Every 12 Hours",
+  DAILY: "Every 24 Hours",
+  WEEKLY: "Weekly",
 };
 
 export default function AutopilotControlPanel({
@@ -76,6 +107,7 @@ export default function AutopilotControlPanel({
   const [result, setResult] = useState<RunResult | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const autoTriggeredRef = useRef<Set<number>>(new Set());
 
   const activeName =
     businesses?.find((b) => b.id === activeId)?.name ?? businessName;
@@ -102,7 +134,49 @@ export default function AutopilotControlPanel({
         });
         if (!res.ok) return;
         const json = (await res.json()) as AutopilotStatusData;
-        if (active) setStatus(json);
+        if (!active) return;
+        setStatus(json);
+
+        // Automatic background recurring cycle when schedule is due and auto-send is active
+        const nextRunAt = json.schedule?.nextRunAt
+          ? new Date(json.schedule.nextRunAt).getTime()
+          : null;
+        const isDue = nextRunAt !== null && nextRunAt <= Date.now();
+        const canAutoCycle =
+          json.autopilot.enabled &&
+          json.autopilot.autoSendAuthorized &&
+          json.autopilot.mode === "FULL_AUTOPILOT" &&
+          !json.dailyQuota?.exceeded;
+
+        if (isDue && canAutoCycle && !autoTriggeredRef.current.has(activeId)) {
+          autoTriggeredRef.current.add(activeId);
+          setNotice(
+            "Scheduled worldwide discovery & zero-unsent sweep is due — running automatically..."
+          );
+          setRunning(true);
+          try {
+            const runRes = await fetch(`/api/businesses/${activeId}/autopilot`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ enableAutoSend: true, confirmed: true }),
+            });
+            if (runRes.ok && active) {
+              const runData = (await runRes.json()) as RunResult;
+              setResult(runData);
+              setNotice(
+                `Auto-cycle complete: ${runData.projectsDiscovered} new${runData.projectsUpdated ? ` + ${runData.projectsUpdated} updated` : ""} projects, ${runData.emailsSent + (runData.followUpsSent ?? 0)} emails sent.`
+              );
+              const updated = await fetch(`/api/businesses/${activeId}/autopilot`, {
+                cache: "no-store",
+              });
+              if (updated.ok && active) {
+                setStatus((await updated.json()) as AutopilotStatusData);
+              }
+            }
+          } finally {
+            if (active) setRunning(false);
+          }
+        }
       } catch {
         // Ignore transient load error
       }
@@ -118,15 +192,10 @@ export default function AutopilotControlPanel({
   const totalUnsentDrafts =
     (status?.readyDraftsCount ?? 0) + (status?.missingRecipientDraftsCount ?? 0);
 
-  async function handleToggleAutoSend() {
-    if (!status) return;
-    if (!isFullAutoSend) {
-      const ok = window.confirm(
-        `Turn ON automatic live email sending for ${activeName}?\n\nBuildLead AI will find verified decision-maker emails and send outreach live from your official sender identity (up to ${status.dailyQuota?.limit ?? 20}/day) instead of holding emails as drafts.`
-      );
-      if (!ok) return;
-    }
-
+  async function patchSettings(
+    payload: Record<string, unknown>,
+    successMessage: string
+  ) {
     setToggling(true);
     setError("");
     setNotice("");
@@ -134,27 +203,14 @@ export default function AutopilotControlPanel({
       const res = await fetch(`/api/businesses/${activeId}/autopilot`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          isFullAutoSend
-            ? { autopilotMode: "DRAFT_AND_NOTIFY", autoSendAuthorized: false }
-            : {
-                autopilotEnabled: true,
-                autopilotMode: "FULL_AUTOPILOT",
-                autoSendAuthorized: true,
-                confirmed: true,
-              }
-        ),
+        body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Could not update mode");
+      if (!res.ok) throw new Error(data.error || "Could not update settings");
       setStatus((prev) =>
         prev ? { ...prev, autopilot: data.autopilot } : prev
       );
-      setNotice(
-        isFullAutoSend
-          ? "Paused automatic sending (emails will save as drafts)."
-          : "Automatic live sending is ON! Emails will now send straight to recipients."
-      );
+      setNotice(successMessage);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Update failed");
@@ -163,12 +219,32 @@ export default function AutopilotControlPanel({
     }
   }
 
+  async function handleToggleAutoSend() {
+    if (!status) return;
+    if (!isFullAutoSend) {
+      const ok = window.confirm(
+        `Turn ON continuous worldwide auto-sending for ${activeName}?\n\nBuildLead AI will keep discovering fresh projects, hunting missing decision-maker emails, sweeping all unsent drafts, and sending live up to ${status.dailyQuota?.limit ?? 20}/day.`
+      );
+      if (!ok) return;
+    }
+
+    await patchSettings(
+      isFullAutoSend
+        ? { autopilotMode: "DRAFT_AND_NOTIFY", autoSendAuthorized: false }
+        : {
+            autopilotEnabled: true,
+            autopilotMode: "FULL_AUTOPILOT",
+            autoSendAuthorized: true,
+            confirmed: true,
+          },
+      isFullAutoSend
+        ? "Paused automatic sending (emails will save as drafts)."
+        : "Automatic live sending is ON! Global discovery and zero-unsent sweep are active."
+    );
+  }
+
   async function handleSendAllDrafts() {
     if (sendingDrafts || totalUnsentDrafts === 0) return;
-    const ok = window.confirm(
-      `Send your ${totalUnsentDrafts} unsent draft(s) live now?\n\nBuildLead AI will send all ready drafts immediately AND automatically find verified decision-maker emails for any drafts missing an address, then send them live from your official sender email.`
-    );
-    if (!ok) return;
 
     setSendingDrafts(true);
     setError("");
@@ -187,7 +263,7 @@ export default function AutopilotControlPanel({
       setNotice(
         data.sentCount > 0
           ? `Sent ${data.sentCount} email${data.sentCount === 1 ? "" : "s"} live${data.enrichedAndSent ? ` (${data.enrichedAndSent} auto-found & sent)` : ""}! View them in Sent Emails.`
-          : `Checked ${data.attempted} draft(s). ${data.errors?.[0] || "No new public recipient emails were found for remaining drafts yet."}`
+          : `Checked ${data.attempted} unsent email(s). ${data.errors?.[0] || "AI will keep searching for remaining missing addresses on the next cycle."}`
       );
       await refreshStatus(activeId);
       router.refresh();
@@ -202,7 +278,7 @@ export default function AutopilotControlPanel({
     if (running) return;
     if (!isFullAutoSend) {
       const ok = window.confirm(
-        `Start Automatic AI Outreach for ${activeName}?\n\nThis will enable live auto-sending, find verified decision-maker emails automatically, write customized emails, and SEND them live from your official sender identity (up to ${status?.dailyQuota?.limit ?? 20}/day).`
+        `Start Worldwide Automatic AI Outreach for ${activeName}?\n\nThis enables live auto-sending, discovers new & updated projects worldwide, finds verified decision-maker emails & phone numbers, and sends live up to ${status?.dailyQuota?.limit ?? 20}/day.`
       );
       if (!ok) return;
     }
@@ -230,36 +306,49 @@ export default function AutopilotControlPanel({
   }
 
   return (
-    <section className="card-elevated relative overflow-hidden rounded-2xl border-blue-500/30 p-5 sm:p-6">
-      <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-emerald-400 via-blue-500 to-indigo-500" />
-
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <section className="card-elevated relative overflow-hidden rounded-2xl p-5 sm:p-6">
+      <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                 isFullAutoSend
-                  ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
-                  : "border-amber-500/35 bg-amber-500/15 text-amber-200"
+                  ? "bg-emerald-500/15 text-emerald-300"
+                  : "bg-amber-500/15 text-amber-200"
               }`}
             >
               <span
-                className={`h-2 w-2 rounded-full ${
-                  isFullAutoSend ? "animate-pulse bg-emerald-400" : "bg-amber-400"
+                className={`h-1.5 w-1.5 rounded-full ${
+                  isFullAutoSend ? "bg-emerald-400" : "bg-amber-400"
                 }`}
               />
-              {isFullAutoSend ? "Auto-Send ON" : "Draft Mode (Paused)"}
+              {isFullAutoSend ? "Auto-Send Active" : "Draft Mode"}
             </span>
+
             {status?.dailyQuota && (
-              <span className="rounded-full border border-slate-700 bg-slate-800/80 px-2.5 py-0.5 text-[11px] font-semibold text-slate-200">
+              <span className="rounded-full bg-white/[0.06] px-2.5 py-0.5 text-[11px] font-medium text-slate-200">
                 Today: {status.dailyQuota.used}/{status.dailyQuota.limit} sent
+              </span>
+            )}
+
+            {ap?.whatsappStatus && (
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                  ap.whatsappStatus.configured
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-sky-500/15 text-sky-300"
+                }`}
+              >
+                {ap.whatsappStatus.configured
+                  ? "WhatsApp Auto-Send ON"
+                  : "WhatsApp 1-Click Ready"}
               </span>
             )}
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-3">
-            <h2 className="text-xl font-extrabold text-white">
-              Automatic Outreach — {activeName}
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <h2 className="text-xl font-bold tracking-tight text-white">
+              Worldwide Autopilot — {activeName}
             </h2>
             {businesses && businesses.length > 1 && (
               <select
@@ -271,7 +360,7 @@ export default function AutopilotControlPanel({
                   setNotice("");
                   setError("");
                 }}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1 text-xs font-semibold text-slate-200"
+                className="rounded-lg border border-white/[0.12] bg-slate-900/90 px-2.5 py-1 text-xs font-semibold text-slate-200"
               >
                 {businesses.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -281,9 +370,10 @@ export default function AutopilotControlPanel({
               </select>
             )}
           </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Finds decision-makers &amp; verified emails automatically, sends
-            from your official email, and follows up daily until they reply.
+          <p className="mt-1 text-xs leading-relaxed text-slate-400">
+            Continuously scans worldwide projects on schedule, refreshes project
+            updates, constantly retries missing decision-maker emails, and sweeps
+            unsent drafts so no eligible email sits waiting.
           </p>
         </div>
 
@@ -293,9 +383,9 @@ export default function AutopilotControlPanel({
               type="button"
               onClick={handleToggleAutoSend}
               disabled={toggling}
-              className={`rounded-xl border px-4 py-2.5 text-xs font-bold transition disabled:opacity-50 ${
+              className={`rounded-xl border px-4 py-2.5 text-xs font-semibold transition disabled:opacity-50 ${
                 isFullAutoSend
-                  ? "border-slate-700 bg-slate-800/90 text-slate-200 hover:bg-slate-700"
+                  ? "border-white/[0.14] bg-white/[0.04] text-slate-200 hover:bg-white/[0.08]"
                   : "border-emerald-500/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25"
               }`}
             >
@@ -310,27 +400,96 @@ export default function AutopilotControlPanel({
             type="button"
             onClick={handleRunAndSend}
             disabled={running || sendingDrafts}
-            className="rounded-xl bg-gradient-to-r from-emerald-500 via-blue-600 to-indigo-600 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-600/25 transition hover:brightness-110 disabled:opacity-50"
+            className="btn-primary-pro rounded-xl px-5 py-2.5 text-xs font-semibold text-white disabled:opacity-50"
           >
             {running
-              ? "Finding Emails & Sending Live..."
-              : "Find Decision-Makers & Send Now →"}
+              ? "Scanning World & Sending..."
+              : "Scan Global Leads & Send Now →"}
           </button>
         </div>
       </div>
 
-      {/* CLEAR EXISTING DRAFTS BAR */}
+      {/* RECURRING GLOBAL CONTROLS BAR */}
+      {ap && (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.025] px-4 py-3 text-xs">
+          <div className="flex flex-wrap items-center gap-4">
+            <label className="flex cursor-pointer items-center gap-2 text-slate-200">
+              <input
+                type="checkbox"
+                checked={ap.worldwideDiscovery !== false}
+                disabled={toggling}
+                onChange={(e) =>
+                  patchSettings(
+                    { worldwideDiscovery: e.target.checked },
+                    e.target.checked
+                      ? "Worldwide Project Radar enabled — rotating across global markets every cycle."
+                      : "Switched to local region discovery only."
+                  )
+                }
+                className="h-4 w-4 accent-sky-500"
+              />
+              <span className="font-semibold">Worldwide Radar</span>
+            </label>
+
+            <div className="flex items-center gap-2">
+              <span className="text-slate-400">Repeat cycle:</span>
+              <select
+                aria-label="Recurring discovery interval"
+                value={ap.frequency || "EVERY_6_HOURS"}
+                disabled={toggling}
+                onChange={(e) =>
+                  patchSettings(
+                    { autopilotFrequency: e.target.value },
+                    `Recurring discovery updated to ${FREQUENCY_LABELS[e.target.value as AutopilotFrequency] || e.target.value}.`
+                  )
+                }
+                className="rounded-lg border border-white/[0.12] bg-slate-900/90 px-2.5 py-1 text-xs font-semibold text-white outline-none focus:border-sky-400"
+              >
+                <option value="EVERY_6_HOURS">Every 6 Hours</option>
+                <option value="EVERY_12_HOURS">Every 12 Hours</option>
+                <option value="DAILY">Every 24 Hours</option>
+                <option value="WEEKLY">Weekly</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-400">
+            {(status?.missingEmailLeadsCount ?? 0) > 0 && (
+              <span className="text-sky-300">
+                {status?.missingEmailLeadsCount} lead
+                {status?.missingEmailLeadsCount === 1 ? "" : "s"} in active
+                email-retry queue
+              </span>
+            )}
+            {status?.schedule?.nextRunAt && (
+              <span>
+                Next auto-run:{" "}
+                <strong className="text-slate-200">
+                  {new Date(status.schedule.nextRunAt).toLocaleString([], {
+                    month: "short",
+                    day: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })}
+                </strong>
+              </span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ZERO-UNSENT DRAFTS BAR */}
       {totalUnsentDrafts > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-4 py-3 text-xs">
-          <p className="text-cyan-100">
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/25 bg-sky-500/[0.08] px-4 py-3 text-xs">
+          <p className="text-sky-100">
             <strong>
-              {totalUnsentDrafts} unsent draft
+              {totalUnsentDrafts} unsent email
               {totalUnsentDrafts === 1 ? "" : "s"}
             </strong>{" "}
-            waiting in your outbox
+            in queue
             {status?.readyDraftsCount
-              ? ` (${status.readyDraftsCount} ready now)`
-              : " (AI will find missing emails & send them)"}
+              ? ` (${status.readyDraftsCount} ready to deliver right now)`
+              : " (AI will find missing emails & send live)"}
             .
           </p>
           <div className="flex items-center gap-2">
@@ -338,15 +497,15 @@ export default function AutopilotControlPanel({
               type="button"
               onClick={handleSendAllDrafts}
               disabled={sendingDrafts || running}
-              className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
             >
               {sendingDrafts
-                ? "Finding & Sending Drafts..."
-                : "Find Emails & Send Drafts Now"}
+                ? "Finding & Sending All..."
+                : "Find Emails & Send All Unsent"}
             </button>
             <Link
               href={`/businesses/${activeId}/emails`}
-              className="rounded-lg border border-cyan-500/35 px-3 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/15"
+              className="rounded-lg border border-white/[0.15] px-3 py-2 text-xs font-medium text-slate-200 transition hover:bg-white/[0.06]"
             >
               View Outbox
             </Link>
@@ -370,15 +529,17 @@ export default function AutopilotControlPanel({
       )}
 
       {result && (
-        <div className="mt-4 space-y-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+        <div className="mt-4 space-y-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.08] p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="font-bold text-emerald-300">
-              Run Complete · {result.emailsSent + (result.followUpsSent ?? 0)}{" "}
-              emails sent live
+            <span className="font-semibold text-emerald-300">
+              Cycle Complete · {result.projectsDiscovered} new
+              {result.projectsUpdated ? ` + ${result.projectsUpdated} updated` : ""}{" "}
+              projects · {result.emailsSent + (result.followUpsSent ?? 0)} emails
+              {result.whatsappSent ? ` + ${result.whatsappSent} WhatsApp` : ""} sent
             </span>
             <Link
               href={`/businesses/${activeId}/emails`}
-              className="font-semibold text-cyan-300 hover:underline"
+              className="font-semibold text-sky-300 hover:underline"
             >
               Open Sent Emails →
             </Link>
@@ -386,7 +547,7 @@ export default function AutopilotControlPanel({
           {result.actions.slice(0, 5).map((act) => (
             <div
               key={act.opportunityId}
-              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-800 bg-slate-900/80 px-3 py-2 text-xs"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/[0.08] bg-slate-950/60 px-3 py-2 text-xs"
             >
               <div className="min-w-0">
                 <p className="truncate font-semibold text-white">
@@ -394,15 +555,22 @@ export default function AutopilotControlPanel({
                 </p>
                 <p className="truncate text-[11px] text-slate-400">{act.note}</p>
               </div>
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                  act.emailStatus === "SENT"
-                    ? "bg-emerald-500/20 text-emerald-300"
-                    : "bg-amber-500/20 text-amber-300"
-                }`}
-              >
-                {act.emailStatus}
-              </span>
+              <div className="flex items-center gap-1.5">
+                {act.whatsappSent && (
+                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    WhatsApp ✓
+                  </span>
+                )}
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                    act.emailStatus === "SENT"
+                      ? "bg-emerald-500/20 text-emerald-300"
+                      : "bg-amber-500/20 text-amber-300"
+                  }`}
+                >
+                  {act.emailStatus}
+                </span>
+              </div>
             </div>
           ))}
         </div>

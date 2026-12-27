@@ -1,4 +1,5 @@
 import { generateAiText, getConfiguredAiProvider } from "@/src/lib/ai/provider";
+import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import {
   completeAgentRun,
@@ -32,6 +33,7 @@ export type DiscoveryRequestOptions = {
   targetUrl?: string;
   limit?: number;
   maxQueries?: number;
+  worldwideMode?: boolean;
 };
 
 export type DiscoveredOpportunityItem = {
@@ -45,6 +47,7 @@ export type DiscoveredOpportunityItem = {
   relevanceScore: number | null;
   sourceUrl: string;
   reused: boolean;
+  updated?: boolean;
 };
 
 export type DiscoveryRunResult = {
@@ -52,6 +55,7 @@ export type DiscoveryRunResult = {
   queriesUsed: string[];
   discoveredCount: number;
   reusedCount: number;
+  updatedCount: number;
   skippedDuplicateCount: number;
   filteredOutCount: number;
   cachedSourceCount: number;
@@ -81,7 +85,7 @@ async function persistParsedProject(
   sourceType: string
 ): Promise<
   | { outcome: "DUPLICATE" }
-  | { outcome: "CREATED" | "REUSED"; item: DiscoveredOpportunityItem }
+  | { outcome: "CREATED" | "REUSED" | "UPDATED"; item: DiscoveredOpportunityItem }
 > {
   const client = await pool.connect();
 
@@ -127,10 +131,18 @@ async function persistParsedProject(
         return { outcome: "DUPLICATE" };
       }
     } else {
-      // 2. Name + Location duplicate check within the business
-      const nameDup = await client.query<{ id: number }>(
+      // 2. Name + Location check within the business — if found via a NEW source URL,
+      //    refresh the project with the latest stage, budget, timeline & news source!
+      const nameDup = await client.query<{
+        opportunityId: number;
+        projectId: number;
+        relevanceScore: number | null;
+      }>(
         `
-        SELECT o."id"
+        SELECT
+          o."id" AS "opportunityId",
+          p."id" AS "projectId",
+          o."relevanceScore"
         FROM "opportunity" o
         INNER JOIN "project" p ON p."id" = o."projectId"
         WHERE o."businessId" = $1
@@ -142,8 +154,74 @@ async function persistParsedProject(
       );
 
       if (nameDup.rows[0]) {
-        await client.query("ROLLBACK");
-        return { outcome: "DUPLICATE" };
+        const existing = nameDup.rows[0];
+        await client.query(
+          `
+          UPDATE "project"
+          SET
+            "description" = COALESCE(NULLIF($2, ''), "description"),
+            "stage" = COALESCE(NULLIF($3, ''), "stage"),
+            "estimatedBudget" = COALESCE(NULLIF($4, ''), "estimatedBudget"),
+            "timeline" = COALESCE(NULLIF($5, ''), "timeline"),
+            "extractedMetadata" = COALESCE("extractedMetadata", '{}'::jsonb) || $6::jsonb
+          WHERE "id" = $1
+          `,
+          [
+            existing.projectId,
+            parsed.description,
+            parsed.stage,
+            parsed.estimatedBudget,
+            parsed.timeline,
+            JSON.stringify({
+              lastRefreshedAt: new Date().toISOString(),
+              latestSourceUrl: parsed.sourceUrl,
+              latestSourceTitle: parsed.sourceTitle,
+            }),
+          ]
+        );
+
+        await client.query(
+          `
+          INSERT INTO "projectSource" (
+            "projectId",
+            "url",
+            "title",
+            "sourceType",
+            "excerpt",
+            "metadata"
+          )
+          VALUES ($1, $2, $3, $4, $5, $6::jsonb)
+          `,
+          [
+            existing.projectId,
+            parsed.sourceUrl,
+            parsed.sourceTitle,
+            sourceType,
+            parsed.excerpt,
+            JSON.stringify({
+              updateRefresh: true,
+              confidenceScore: parsed.confidenceScore,
+            }),
+          ]
+        );
+
+        await client.query("COMMIT");
+        return {
+          outcome: "UPDATED",
+          item: {
+            opportunityId: existing.opportunityId,
+            projectId: existing.projectId,
+            projectName: parsed.name,
+            location: parsed.location,
+            projectType: parsed.projectType,
+            stage: parsed.stage,
+            estimatedBudget: parsed.estimatedBudget,
+            relevanceScore: existing.relevanceScore,
+            sourceUrl: parsed.sourceUrl,
+            reused: false,
+            updated: true,
+          },
+        };
       }
 
       // 3. Create new Project with Phase 3 intelligence columns
@@ -333,7 +411,7 @@ export async function runProjectDiscovery(
     );
   }
 
-  const [businessRes, productsRes, rulesRes] = await Promise.all([
+  const [businessRes, productsRes, rulesRes, runCountRes] = await Promise.all([
     pool.query<BusinessRow>(
       `SELECT "id", "name", "industry", "location", "description" FROM "business" WHERE "id" = $1 LIMIT 1`,
       [options.businessId]
@@ -355,12 +433,27 @@ export async function runProjectDiscovery(
       `,
       [options.businessId]
     ),
+    pool.query<{ count: string }>(
+      `
+      SELECT COUNT(*)::text AS count
+      FROM "agentRun"
+      WHERE "businessId" = $1 AND "type" = 'PROJECT_DISCOVERY'
+      `,
+      [options.businessId]
+    ),
   ]);
 
   const business = businessRes.rows[0];
   if (!business) {
     throw new Error("Business not found");
   }
+
+  const blueprint = parseBusinessBlueprint(business.description);
+  const rotationIndex = Number(runCountRes.rows[0]?.count ?? 0);
+  const worldwideMode =
+    typeof options.worldwideMode === "boolean"
+      ? options.worldwideMode
+      : blueprint.worldwideDiscovery;
 
   const products = productsRes.rows;
   const rules: DiscoveryRuleRow = rulesRes.rows[0] ?? {
@@ -377,7 +470,11 @@ export async function runProjectDiscovery(
         products,
         rules,
         options.customQuery,
-        options.maxQueries ?? 3
+        {
+          maxQueries: options.maxQueries ?? 4,
+          worldwideMode,
+          rotationIndex,
+        }
       );
 
   const runId = await startAgentRun({
@@ -386,6 +483,8 @@ export async function runProjectDiscovery(
     type: "PROJECT_DISCOVERY",
     metadata: {
       queriesUsed,
+      worldwideMode,
+      rotationIndex,
       targetUrl: options.targetUrl ?? null,
     },
   });
@@ -493,6 +592,7 @@ export async function runProjectDiscovery(
 
     let discoveredCount = 0;
     let reusedCount = 0;
+    let updatedCount = 0;
     let skippedDuplicateCount = 0;
     let filteredOutCount = 0;
     const opportunities: DiscoveredOpportunityItem[] = [];
@@ -613,6 +713,9 @@ Return strictly JSON:
 
       if (persisted.outcome === "DUPLICATE") {
         skippedDuplicateCount += 1;
+      } else if (persisted.outcome === "UPDATED") {
+        updatedCount += 1;
+        opportunities.push(persisted.item);
       } else if (persisted.outcome === "REUSED") {
         reusedCount += 1;
         opportunities.push(persisted.item);
@@ -629,6 +732,7 @@ Return strictly JSON:
         queriesUsed,
         discoveredCount,
         reusedCount,
+        updatedCount,
         skippedDuplicateCount,
         filteredOutCount,
         cachedSourceCount,
@@ -644,18 +748,19 @@ Return strictly JSON:
       metadata: {
         discoveredCount,
         reusedCount,
+        updatedCount,
         skippedDuplicateCount,
         filteredOutCount,
         cachedSourceCount,
       },
     });
 
-    if (discoveredCount + reusedCount > 0) {
+    if (discoveredCount + reusedCount + updatedCount > 0) {
       await createNotification({
         userId: options.userId,
         type: "DISCOVERY_COMPLETE",
-        title: `Discovered ${discoveredCount + reusedCount} new project opportunities`,
-        message: `Discovery run #${runId} for ${business.name} found ${discoveredCount} new and ${reusedCount} reused projects (${filteredOutCount} non-project pages filtered).`,
+        title: `Discovered ${discoveredCount + reusedCount} new & ${updatedCount} updated project opportunities`,
+        message: `Discovery run #${runId} for ${business.name} found ${discoveredCount} new, ${updatedCount} updated, and ${reusedCount} reused projects (${filteredOutCount} non-project pages filtered).`,
       });
     }
 
@@ -664,6 +769,7 @@ Return strictly JSON:
       queriesUsed,
       discoveredCount,
       reusedCount,
+      updatedCount,
       skippedDuplicateCount,
       filteredOutCount,
       cachedSourceCount,

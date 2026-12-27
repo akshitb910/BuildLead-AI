@@ -350,7 +350,7 @@ export default function EmailsAnalyticsBoardPage() {
   }, [data]);
 
   return (
-    <div className="min-h-screen bg-[#080d18] text-slate-100">
+    <div className="min-h-screen text-slate-100">
       <BusinessHeader
         businessId={businessId}
         title="Sent Emails & Replies"
