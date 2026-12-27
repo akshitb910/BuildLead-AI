@@ -410,7 +410,7 @@ export default function AutoSendPeoplePage() {
                   <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-500">
                     <th className="py-2.5 pr-4">Person</th>
                     <th className="py-2.5 pr-4">Company</th>
-                    <th className="py-2.5 pr-4">Verified Email</th>
+                    <th className="py-2.5 pr-4">Business Email (Public / MX)</th>
                     <th className="py-2.5 pr-4">Status</th>
                     <th className="py-2.5 text-right">Details</th>
                   </tr>

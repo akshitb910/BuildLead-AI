@@ -13,10 +13,36 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const APP_URL = (
+  process.env.NEXT_PUBLIC_APP_URL || "https://buildlead.akshitb.com"
+).replace(/\/$/, "");
+
 export const metadata: Metadata = {
-  title: "BuildLead AI — Worldwide Autonomous B2B Project Discovery, Email & WhatsApp Outreach",
+  metadataBase: new URL(APP_URL),
+  title: {
+    default: "BuildLead AI — B2B Project Intelligence & Product-to-Project Matching",
+    template: "%s | BuildLead AI",
+  },
   description:
-    "Continuously discover new and updated B2B projects worldwide, automatically find verified decision-maker emails and phone numbers, and send personalized Email & WhatsApp outreach with 30-day follow-ups.",
+    "BuildLead AI helps manufacturers and B2B suppliers discover relevant projects, match their products with real opportunities, and reach potential customers with transparent outreach safeguards.",
+  keywords: [
+    "AI project discovery for manufacturers",
+    "construction project leads",
+    "B2B project intelligence",
+    "product-to-project matching",
+    "building materials lead generation",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: APP_URL,
+    siteName: "BuildLead AI",
+    title: "BuildLead AI — Find Projects That Need Your Products",
+    description:
+      "Discover relevant commercial, hospitality, infrastructure, and real-estate projects, match your products by application and customer segment, and reach potential B2B buyers.",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

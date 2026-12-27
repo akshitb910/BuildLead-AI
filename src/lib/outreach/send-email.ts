@@ -12,6 +12,10 @@ import {
   parseEmailFromEnv,
   sendViaResendWithFallback,
 } from "@/src/lib/outreach/resend-from";
+import {
+  buildUnsubscribeUrl,
+  isEmailSuppressed,
+} from "@/src/lib/outreach/suppression";
 import { getUserDailyEmailQuota } from "@/src/lib/quotas/usage";
 import { isValidEmailAddress } from "@/src/lib/security/validation";
 
@@ -318,7 +322,19 @@ export async function sendApprovedEmailDraft(params: {
 
   const normalizedTo = draft.toEmail.trim().toLowerCase();
 
-  // Suppression guard: never send again to an address that previously bounced or complained
+  // Suppression guard 1: per-business permanent opt-out / unsubscribe list
+  const optOutCheck = await isEmailSuppressed(
+    params.businessId,
+    normalizedTo
+  ).catch(() => ({ suppressed: false, reason: null }));
+  if (optOutCheck.suppressed) {
+    await revertToDraft();
+    throw new Error(
+      `Sending suppressed: ${normalizedTo} is on your suppression list (${optOutCheck.reason || "UNSUBSCRIBED"}).`
+    );
+  }
+
+  // Suppression guard 2: never send again to an address that previously bounced or complained
   const suppressedRes = await pool.query<{ eventType: string }>(
     `
     SELECT ev."eventType"
@@ -372,16 +388,31 @@ export async function sendApprovedEmailDraft(params: {
     businessName: draft.businessName,
   });
 
+  const unsubscribeUrl = buildUnsubscribeUrl({
+    businessId: params.businessId,
+    email: normalizedTo,
+  });
+  const apiUnsubscribeUrl = unsubscribeUrl.replace(
+    "/unsubscribe?",
+    "/api/unsubscribe?"
+  );
+  const textWithFooter = `${polished.body}\n\n---\nIf this isn't relevant, opt out anytime: ${unsubscribeUrl}`;
+  const htmlWithFooter = `${convertPlainEmailToCleanHtml(polished.body)}<p style="margin:20px 0 0 0;padding-top:12px;border-top:1px solid #e5e7eb;font-size:11px;color:#6b7280;">If this isn&apos;t relevant, <a href="${unsubscribeUrl}" style="color:#6b7280;text-decoration:underline;">unsubscribe here</a>.</p>`;
+
   let delivery: { id: string | null; sentFrom: string; replyTo: string | null };
   try {
     delivery = await sendViaResendWithFallback({
       to: normalizedTo,
       subject: polished.subject,
-      text: polished.body,
-      html: convertPlainEmailToCleanHtml(polished.body),
+      text: textWithFooter,
+      html: htmlWithFooter,
       replyTo: replyToAddress,
       preferredFromEmail: officialEmail,
       displayName,
+      headers: {
+        "List-Unsubscribe": `<${apiUnsubscribeUrl}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
     });
   } catch (err) {
     await revertToDraft();

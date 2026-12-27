@@ -1,7 +1,14 @@
 import { auth, signIn } from "@/auth";
 import OtpLoginForm from "@/components/auth/OtpLoginForm";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+
+export const metadata: Metadata = {
+  title: "Sign In",
+  description:
+    "Sign in to BuildLead AI with Google or your official business email to discover projects and match your products.",
+};
 
 export default async function LoginPage() {
   try {
@@ -24,13 +31,14 @@ export default async function LoginPage() {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-5 py-10 text-slate-100">
       <Link href="/" className="mb-7 flex items-center gap-2.5">
-        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 via-indigo-500 to-cyan-500 text-white shadow-lg shadow-blue-500/30">
+        <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-lg shadow-blue-500/25">
           <svg
             viewBox="0 0 24 24"
             fill="none"
             className="h-5 w-5"
             stroke="currentColor"
             strokeWidth="2"
+            aria-hidden="true"
           >
             <path
               d="M3 21V9l9-6 9 6v12h-6v-7h-6v7H3Z"
@@ -38,33 +46,22 @@ export default async function LoginPage() {
             />
           </svg>
         </span>
-        <span className="text-xl font-extrabold tracking-tight text-white">
-          BuildLead <span className="text-cyan-300">AI</span>
+        <span className="text-xl font-bold tracking-tight text-white">
+          BuildLead <span className="text-sky-400">AI</span>
         </span>
       </Link>
 
       <div className="card-elevated w-full max-w-md rounded-3xl p-7 sm:p-9">
-        <h1 className="text-2xl font-extrabold tracking-tight text-white">
-          Sign in &amp; verify your sender ID
+        <h1 className="text-2xl font-bold tracking-tight text-white">
+          Sign in to BuildLead AI
         </h1>
         <p className="mt-1.5 text-sm text-slate-400">
-          Enter your official email ID and mobile number. We verify them with a
-          6-digit code and send outreach automatically on your behalf.
+          Access your business workspace, product catalog, and matched project
+          opportunities.
         </p>
 
-        <div className="mt-6">
-          <OtpLoginForm />
-        </div>
-
-        <div className="my-5 flex items-center gap-3">
-          <div className="h-px flex-1 bg-slate-800" />
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-            or
-          </span>
-          <div className="h-px flex-1 bg-slate-800" />
-        </div>
-
         <form
+          className="mt-6"
           action={async () => {
             "use server";
             await signIn("google", {
@@ -74,7 +71,7 @@ export default async function LoginPage() {
         >
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-3 rounded-xl border border-slate-700 bg-slate-900/90 px-5 py-3 text-sm font-semibold text-white transition hover:bg-slate-800"
+            className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/[0.14] bg-white/[0.06] px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.12]"
           >
             <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -97,6 +94,28 @@ export default async function LoginPage() {
             Continue with Google
           </button>
         </form>
+
+        <div className="my-5 flex items-center gap-3">
+          <div className="h-px flex-1 bg-white/[0.08]" />
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            or sign in with email code
+          </span>
+          <div className="h-px flex-1 bg-white/[0.08]" />
+        </div>
+
+        <OtpLoginForm />
+
+        <p className="mt-5 text-center text-[11px] leading-5 text-slate-500">
+          By signing in, you agree to our{" "}
+          <Link href="/terms" className="text-slate-300 hover:underline">
+            Terms of Service
+          </Link>{" "}
+          and{" "}
+          <Link href="/privacy" className="text-slate-300 hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
 
       <Link

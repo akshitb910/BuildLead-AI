@@ -213,6 +213,7 @@ export async function sendViaResendWithFallback(params: {
   replyTo?: string | null;
   preferredFromEmail?: string | null;
   displayName?: string | null;
+  headers?: Record<string, string>;
 }): Promise<{
   id: string | null;
   sentFrom: string;
@@ -256,6 +257,9 @@ export async function sendViaResendWithFallback(params: {
     }
     if (cleanReplyTo) {
       payload.reply_to = cleanReplyTo;
+    }
+    if (params.headers && Object.keys(params.headers).length > 0) {
+      payload.headers = params.headers;
     }
 
     let res: Response;
