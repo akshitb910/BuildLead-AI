@@ -317,16 +317,6 @@ export default async function DashboardPage() {
                 <span>Plans &amp; Limits</span>
               </Link>
 
-              <Link
-                href="/mobile-app"
-                className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-300 transition hover:bg-slate-800/70 hover:text-white"
-              >
-                <span>Mobile App</span>
-                <span className="ml-auto rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold text-slate-300">
-                  iOS / Android
-                </span>
-              </Link>
-
               <details className="mt-2 rounded-xl border border-slate-800/80 bg-slate-900/40 px-2 py-1.5">
                 <summary className="cursor-pointer px-1.5 py-1 text-xs font-semibold text-slate-400 hover:text-slate-200">
                   More Tools

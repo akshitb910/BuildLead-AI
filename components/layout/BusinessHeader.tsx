@@ -106,7 +106,6 @@ export default function BusinessHeader({
     { label: "Client ICP", href: `${base}/targets` },
     { label: "Campaigns", href: `${base}/campaigns` },
     { label: "Analytics", href: `${base}/analytics` },
-    { label: "Mobile App", href: "/mobile-app" },
   ];
 
   const moreActive = moreLinks.some(

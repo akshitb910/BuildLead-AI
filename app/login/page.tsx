@@ -1,5 +1,6 @@
 import { auth, signIn } from "@/auth";
 import OtpLoginForm from "@/components/auth/OtpLoginForm";
+import LoginInstallAppButton from "@/components/mobile/LoginInstallAppButton";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
@@ -117,6 +118,8 @@ export default async function LoginPage() {
           .
         </p>
       </div>
+
+      <LoginInstallAppButton />
 
       <Link
         href="/"

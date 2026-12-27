@@ -64,12 +64,6 @@ export default async function AssistantPage({
             >
               Dashboard
             </Link>
-            <Link
-              href="/mobile-app"
-              className="hidden rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-sky-300 transition hover:bg-sky-500/20 sm:inline-block"
-            >
-              Mobile App
-            </Link>
           </nav>
         </div>
       </header>

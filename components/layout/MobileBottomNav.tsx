@@ -9,7 +9,6 @@ const APP_ROUTE_PREFIXES = [
   "/assistant",
   "/businesses",
   "/onboarding",
-  "/mobile-app",
 ];
 
 export default function MobileBottomNav() {
@@ -95,13 +94,14 @@ export default function MobileBottomNav() {
       ),
     },
     {
-      label: "App",
-      href: "/mobile-app",
-      active: pathname === "/mobile-app",
+      label: "Leads",
+      href: activeBusinessId ? `/businesses/${activeBusinessId}/opportunities` : "/dashboard",
+      active: pathname.includes("/opportunities"),
       icon: (
         <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.9">
-          <rect x="6.5" y="2.5" width="11" height="19" rx="2.5" />
-          <path d="M11 18h2" strokeLinecap="round" />
+          <circle cx="12" cy="12" r="8.5" />
+          <circle cx="12" cy="12" r="4" />
+          <circle cx="12" cy="12" r="1.2" fill="currentColor" />
         </svg>
       ),
     },

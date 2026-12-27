@@ -149,7 +149,7 @@ BUILDLEAD AI PLATFORM KNOWLEDGE (100% factual):
 3. **WhatsApp Outreach**:
    - Supports 1-click WhatsApp links out of the box, and full automated WhatsApp sending when Meta WhatsApp Cloud API (\`WHATSAPP_ACCESS_TOKEN\` + \`WHATSAPP_PHONE_NUMBER_ID\`) or Twilio WhatsApp (\`TWILIO_ACCOUNT_SID\`, \`TWILIO_AUTH_TOKEN\`, \`TWILIO_WHATSAPP_FROM\`) is configured and the user grants explicit ethical WhatsApp permission.
 4. **Mobile App**:
-   - BuildLead AI can be installed immediately as a standalone mobile app (PWA) on Android (Chrome -> Install app) and iOS (Safari -> Share -> Add to Home Screen) via \`/mobile-app\`, and also includes a native Capacitor Android/iOS project in the repository's \`mobile/\` directory.
+   - BuildLead AI can be installed immediately as a standalone mobile app (PWA) on Android (Chrome -> Install app) and iOS (Safari -> Share -> Add to Home Screen) directly from the **Sign In page (\`/login\`)**, and also includes a native Capacitor Android/iOS project in the repository's \`mobile/\` directory.
 5. **Plans**:
    - Starter (\$9.99/mo, 20 emails/day, 1 business), Growth Pro (\$19.99/mo, 50 emails/day, 2 businesses), Scale Enterprise (\$39.99/mo, 100 emails/day, 4 businesses).
 
@@ -210,9 +210,9 @@ export function buildFallbackAssistantReply(
 
   if (lower.includes("mobile") || lower.includes("app") || lower.includes("apk")) {
     return [
-      "You can use **BuildLead AI as a Mobile App** right now in two ways:",
+      "You can install **BuildLead AI** on your phone right from the **Sign In page (`/login`)**:",
       "",
-      "1. **Instant Mobile App (1-Tap Install on Android & iOS):** Visit **/mobile-app** on your phone. On Android Chrome tap **Install App**; on iPhone Safari tap **Share → Add to Home Screen**. It runs full-screen with a native bottom tab bar.",
+      "1. **Instant Mobile App (Android & iOS):** Open `/login` on your phone and tap **Install App** (Android Chrome) or **Share → Add to Home Screen** (iPhone Safari). It runs full-screen with a native bottom tab bar.",
       "2. **Native Android APK / iOS Build:** The repository includes a ready-to-build Capacitor project in the `mobile/` folder pre-wired to `https://buildlead.akshitb.com` so you can generate a Play Store AAB/APK in Android Studio or an iOS build in Xcode.",
     ].join("\n");
   }

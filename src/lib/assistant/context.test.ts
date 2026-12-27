@@ -107,7 +107,7 @@ describe("Personal AI context & fallback", () => {
       "How do I install the mobile app?",
       mockSnapshot
     );
-    expect(reply).toContain("/mobile-app");
+    expect(reply).toContain("/login");
     expect(reply).toContain("Capacitor");
   });
 });
