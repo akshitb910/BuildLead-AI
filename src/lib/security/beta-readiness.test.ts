@@ -103,7 +103,7 @@ describe("BuildLead AI beta readiness & security invariants", () => {
     it("matches advertised planned beta pricing and server-enforced allowances", () => {
       expect(PLAN_LIMITS.FREE).toMatchObject({
         displayName: "Starter",
-        monthlyPriceUsd: 9.99,
+        monthlyPriceUsd: 29.99,
         maxBusinesses: 1,
         monthlyDiscoveryRuns: 60,
         dailyEmailLimit: 20,
@@ -113,7 +113,7 @@ describe("BuildLead AI beta readiness & security invariants", () => {
 
       expect(PLAN_LIMITS.PRO).toMatchObject({
         displayName: "Growth Pro",
-        monthlyPriceUsd: 19.99,
+        monthlyPriceUsd: 49.99,
         maxBusinesses: 2,
         monthlyDiscoveryRuns: 250,
         dailyEmailLimit: 50,
@@ -123,7 +123,7 @@ describe("BuildLead AI beta readiness & security invariants", () => {
 
       expect(PLAN_LIMITS.ENTERPRISE).toMatchObject({
         displayName: "Multi-Business Scale",
-        monthlyPriceUsd: 39.99,
+        monthlyPriceUsd: 79.99,
         maxBusinesses: 4,
         monthlyDiscoveryRuns: 1000,
         dailyEmailLimit: 100,

@@ -363,8 +363,8 @@ function BillingContent() {
                     {tier === "FREE" ? (
                       <div className="mt-6 rounded-xl border border-slate-800 bg-slate-900/70 py-2.5 text-center text-xs font-semibold text-slate-400">
                         {isCurrent
-                          ? "Active Starter Plan ($9.99/mo)"
-                          : "Starter Plan ($9.99/mo)"}
+                          ? `Active Starter Plan ($${plan.monthlyPriceUsd.toFixed(2)}/mo)`
+                          : `Starter Plan ($${plan.monthlyPriceUsd.toFixed(2)}/mo)`}
                       </div>
                     ) : (
                       <button

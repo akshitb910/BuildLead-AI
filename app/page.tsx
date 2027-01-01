@@ -86,7 +86,7 @@ const FAQS = [
   },
   {
     q: "Is billing active right now?",
-    a: "BuildLead AI is currently in Free Beta. Displayed plan tiers ($9.99, $19.99, $39.99/mo) are planned pricing with server-enforced quotas—no payment card is collected yet.",
+    a: `BuildLead AI is currently in Free Beta. Displayed plan tiers ($${PLAN_LIMITS.FREE.monthlyPriceUsd.toFixed(2)}, $${PLAN_LIMITS.PRO.monthlyPriceUsd.toFixed(2)}, $${PLAN_LIMITS.ENTERPRISE.monthlyPriceUsd.toFixed(2)}/mo) are planned pricing with server-enforced quotas—no payment card is collected yet.`,
   },
 ];
 

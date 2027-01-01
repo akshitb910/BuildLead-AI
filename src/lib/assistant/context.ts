@@ -151,7 +151,7 @@ BUILDLEAD AI PLATFORM KNOWLEDGE (100% factual):
 4. **Mobile App**:
    - BuildLead AI can be installed immediately as a standalone mobile app (PWA) on Android (Chrome -> Install app) and iOS (Safari -> Share -> Add to Home Screen) directly from the **Sign In page (\`/login\`)**, and also includes a native Capacitor Android/iOS project in the repository's \`mobile/\` directory.
 5. **Plans**:
-   - Starter (\$9.99/mo, 20 emails/day, 1 business), Growth Pro (\$19.99/mo, 50 emails/day, 2 businesses), Scale Enterprise (\$39.99/mo, 100 emails/day, 4 businesses).
+   - Starter (\$29.99/mo, 20 emails/day, 1 business), Growth Pro (\$49.99/mo, 50 emails/day, 2 businesses), Scale Enterprise (\$79.99/mo, 100 emails/day, 4 businesses).
 
 STRICT RULES:
 - Answer ANY question the user asks about their business, sales strategy, pricing, cold email/WhatsApp copy, B2B lead generation, OR how to configure/troubleshoot BuildLead AI.

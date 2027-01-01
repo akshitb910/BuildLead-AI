@@ -29,21 +29,21 @@ describe("SaaS quota calculations", () => {
     expect(over.percentUsed).toBe(100);
   });
 
-  it("defines 20/50/100 emails/day, 1/2/4 businesses, and $9.99/$19.99/$39.99 pricing", () => {
+  it("defines 20/50/100 emails/day, 1/2/4 businesses, and $29.99/$49.99/$79.99 pricing", () => {
     expect(PLAN_LIMITS.FREE.displayName).toBe("Starter");
     expect(PLAN_LIMITS.FREE.dailyEmailLimit).toBe(20);
     expect(PLAN_LIMITS.FREE.maxBusinesses).toBe(1);
-    expect(PLAN_LIMITS.FREE.monthlyPriceUsd).toBe(9.99);
+    expect(PLAN_LIMITS.FREE.monthlyPriceUsd).toBe(29.99);
 
     expect(PLAN_LIMITS.PRO.displayName).toBe("Growth Pro");
     expect(PLAN_LIMITS.PRO.dailyEmailLimit).toBe(50);
     expect(PLAN_LIMITS.PRO.maxBusinesses).toBe(2);
-    expect(PLAN_LIMITS.PRO.monthlyPriceUsd).toBe(19.99);
+    expect(PLAN_LIMITS.PRO.monthlyPriceUsd).toBe(49.99);
 
     expect(PLAN_LIMITS.ENTERPRISE.displayName).toBe("Multi-Business Scale");
     expect(PLAN_LIMITS.ENTERPRISE.dailyEmailLimit).toBe(100);
     expect(PLAN_LIMITS.ENTERPRISE.maxBusinesses).toBe(4);
-    expect(PLAN_LIMITS.ENTERPRISE.monthlyPriceUsd).toBe(39.99);
+    expect(PLAN_LIMITS.ENTERPRISE.monthlyPriceUsd).toBe(79.99);
   });
 
   it("grants max Multi-Business Scale plan to owner account email", () => {

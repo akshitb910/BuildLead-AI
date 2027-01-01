@@ -24,7 +24,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 200,
     monthlyAiEmails: 600,
     maxProductsPerBusiness: 25,
-    monthlyPriceUsd: 9.99,
+    monthlyPriceUsd: 29.99,
   },
   PRO: {
     tier: "PRO",
@@ -35,7 +35,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 750,
     monthlyAiEmails: 1500,
     maxProductsPerBusiness: 150,
-    monthlyPriceUsd: 19.99,
+    monthlyPriceUsd: 49.99,
   },
   ENTERPRISE: {
     tier: "ENTERPRISE",
@@ -46,7 +46,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
     monthlyAiEnrichments: 2500,
     monthlyAiEmails: 3000,
     maxProductsPerBusiness: 500,
-    monthlyPriceUsd: 39.99,
+    monthlyPriceUsd: 79.99,
   },
 };
 
