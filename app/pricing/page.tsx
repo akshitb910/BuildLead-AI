@@ -1,7 +1,8 @@
 import { auth } from "@/auth";
 import PublicFooter from "@/components/layout/PublicFooter";
 import PublicHeader from "@/components/layout/PublicHeader";
-import { PLAN_LIMITS } from "@/src/lib/quotas/usage";
+import { isRazorpayConfigured } from "@/src/lib/billing/razorpay";
+import { PLAN_LIMITS, TRIAL_DURATION_DAYS } from "@/src/lib/quotas/usage";
 import { Check, Info } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -9,7 +10,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "Compare BuildLead AI plans (Starter, Growth Pro, Multi-Business Scale) with transparent server-enforced quotas and honest Free Beta status.",
+    "Compare BuildLead AI plans (Starter $29.99, Growth Pro $49.99, Multi-Business Scale $79.99) with a 3-day free preview and server-enforced quotas.",
   alternates: { canonical: "/pricing" },
 };
 
@@ -18,13 +19,13 @@ const TIERS = [
     key: "FREE" as const,
     name: PLAN_LIMITS.FREE.displayName,
     price: `$${PLAN_LIMITS.FREE.monthlyPriceUsd.toFixed(2)}`,
-    badge: "Planned Tier",
+    badge: "Solo Brand",
     description:
-      "For single-brand manufacturers validating project discovery and product-to-project matching.",
+      "For single-brand manufacturers running daily project discovery, product matching, and outreach.",
     features: [
       `${PLAN_LIMITS.FREE.maxBusinesses} business profile`,
       `${PLAN_LIMITS.FREE.monthlyDiscoveryRuns} discovery runs / month`,
-      `${PLAN_LIMITS.FREE.dailyEmailLimit} approved emails / day`,
+      `${PLAN_LIMITS.FREE.dailyEmailLimit} outreach emails / day`,
       `${PLAN_LIMITS.FREE.monthlyAiEmails} AI email drafts / month`,
       `${PLAN_LIMITS.FREE.monthlyAiEnrichments} AI enrichments / month`,
       "Public contact research with source URLs",
@@ -41,10 +42,10 @@ const TIERS = [
     features: [
       `Up to ${PLAN_LIMITS.PRO.maxBusinesses} business profiles`,
       `${PLAN_LIMITS.PRO.monthlyDiscoveryRuns} discovery runs / month`,
-      `${PLAN_LIMITS.PRO.dailyEmailLimit} approved emails / day`,
+      `${PLAN_LIMITS.PRO.dailyEmailLimit} outreach emails / day`,
       `${PLAN_LIMITS.PRO.monthlyAiEmails} AI email drafts / month`,
       `${PLAN_LIMITS.PRO.monthlyAiEnrichments} AI enrichments / month`,
-      "Scheduled background discovery & daily summaries",
+      "Scheduled background discovery & 30-day follow-ups",
     ],
   },
   {
@@ -57,7 +58,7 @@ const TIERS = [
     features: [
       `Up to ${PLAN_LIMITS.ENTERPRISE.maxBusinesses} business profiles`,
       `${PLAN_LIMITS.ENTERPRISE.monthlyDiscoveryRuns} discovery runs / month`,
-      `${PLAN_LIMITS.ENTERPRISE.dailyEmailLimit} approved emails / day`,
+      `${PLAN_LIMITS.ENTERPRISE.dailyEmailLimit} outreach emails / day`,
       `${PLAN_LIMITS.ENTERPRISE.monthlyAiEmails} AI email drafts / month`,
       `${PLAN_LIMITS.ENTERPRISE.monthlyAiEnrichments} AI enrichments / month`,
       "Priority background queue & full CSV exports",
@@ -68,6 +69,7 @@ const TIERS = [
 export default async function PricingPage() {
   const session = await auth();
   const isSignedIn = Boolean(session?.user?.email);
+  const razorpayLive = isRazorpayConfigured();
 
   return (
     <div className="flex min-h-screen flex-col bg-[#080B14] text-[#F1F5F9]">
@@ -76,26 +78,41 @@ export default async function PricingPage() {
       <main className="animate-page-in mx-auto w-full max-w-6xl flex-1 px-5 py-14 sm:px-8 sm:py-20">
         <div className="mx-auto max-w-2xl text-center">
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#5B8CFF]/35 bg-[#5B8CFF]/10 px-3 py-1 text-xs font-medium text-[#93C5FD]">
-            Free Beta · Planned Pricing
+            {razorpayLive
+              ? `${TRIAL_DURATION_DAYS}-Day Free Preview · UPI, Cards & International USD`
+              : `${TRIAL_DURATION_DAYS}-Day Free Preview · Checkout Activating Soon`}
           </span>
           <h1 className="mt-4 text-3xl font-semibold tracking-tight text-[#F1F5F9] sm:text-4xl">
             Transparent plans aligned with server quotas
           </h1>
           <p className="mt-3 text-sm leading-6 text-[#A1AEC2] sm:text-base">
-            Every allowance below matches the exact server-side limits enforced
-            in BuildLead AI. Online checkout is not enabled during beta—start
-            free or contact us for higher volume.
+            Every new account includes a {TRIAL_DURATION_DAYS}-day free preview
+            before subscribing. All plans include a 24-hour full refund window
+            from purchase.
           </p>
         </div>
 
         <div className="mt-8 flex items-start gap-3 rounded-xl border border-[#38BDF8]/25 bg-[#0D1220] p-4 text-xs leading-5 text-[#A1AEC2]">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-[#38BDF8]" />
-          <p>
-            <strong className="text-[#F1F5F9]">Beta Billing Notice:</strong>{" "}
-            Stripe checkout is currently disabled (`stripeBilling: false`). No
-            credit card is collected, and no user is billed automatically. Paid
-            subscriptions will require explicit opt-in when billing launches.
-          </p>
+          {razorpayLive ? (
+            <p>
+              <strong className="text-[#F1F5F9]">
+                Razorpay Subscriptions Active:
+              </strong>{" "}
+              Start with a {TRIAL_DURATION_DAYS}-day free preview (no card
+              required upfront). Subscribe anytime inside Plans &amp; Billing
+              via UPI, Indian debit/credit cards, or international USD cards.
+              24-hour refund window applies to all new subscriptions.
+            </p>
+          ) : (
+            <p>
+              <strong className="text-[#F1F5F9]">Beta Billing Notice:</strong>{" "}
+              Online Razorpay checkout is being finalized. Start your{" "}
+              {TRIAL_DURATION_DAYS}-day preview free with no payment card
+              collected yet—paid plans will require explicit checkout once
+              activated.
+            </p>
+          )}
         </div>
 
         <div className="mt-10 grid gap-6 md:grid-cols-3">
@@ -147,13 +164,15 @@ export default async function PricingPage() {
                     tier.featured ? "btn-primary" : "btn-secondary"
                   }`}
                 >
-                  {isSignedIn ? "Open Workspace" : "Start Free Beta"}
+                  {isSignedIn
+                    ? "Open Plans & Billing"
+                    : `Start ${TRIAL_DURATION_DAYS}-Day Free Preview`}
                 </Link>
                 <Link
                   href="/contact"
                   className="text-center text-[11px] font-medium text-[#A1AEC2] transition-colors hover:text-[#F1F5F9]"
                 >
-                  Request Early Access / Sales →
+                  Questions or custom volume? Contact Sales →
                 </Link>
               </div>
             </div>

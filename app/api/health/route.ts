@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { getConfiguredAiProvider } from "@/src/lib/ai/provider";
+import { isRazorpayConfigured } from "@/src/lib/billing/razorpay";
 import { isStripeConfigured } from "@/src/lib/billing/stripe";
 import { pool } from "@/src/lib/db/pool";
 import { isFirecrawlConfigured } from "@/src/lib/firecrawl/client";
@@ -60,6 +61,7 @@ export async function GET() {
         cronConfigured: isCronSecretConfigured(),
         smsMessageOtp: getMessageOtpGatewayStatus().provider,
         whatsappOutreach: getWhatsAppProviderStatus().provider,
+        razorpayBilling: isRazorpayConfigured(),
         stripeBilling: isStripeConfigured(),
       },
     },

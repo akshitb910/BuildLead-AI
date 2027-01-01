@@ -85,8 +85,8 @@ const FAQS = [
     a: "When you enable Automation on a business, BuildLead AI runs a durable PostgreSQL job queue triggered on a server schedule—discovering projects, matching products, and researching public contacts in the background.",
   },
   {
-    q: "Is billing active right now?",
-    a: `BuildLead AI is currently in Free Beta. Displayed plan tiers ($${PLAN_LIMITS.FREE.monthlyPriceUsd.toFixed(2)}, $${PLAN_LIMITS.PRO.monthlyPriceUsd.toFixed(2)}, $${PLAN_LIMITS.ENTERPRISE.monthlyPriceUsd.toFixed(2)}/mo) are planned pricing with server-enforced quotas—no payment card is collected yet.`,
+    q: "How do trials, billing, and refunds work?",
+    a: `Every new account starts with a 3-day free preview—no card required upfront. After preview, choose Starter ($${PLAN_LIMITS.FREE.monthlyPriceUsd.toFixed(2)}/mo), Growth Pro ($${PLAN_LIMITS.PRO.monthlyPriceUsd.toFixed(2)}/mo), or Multi-Business Scale ($${PLAN_LIMITS.ENTERPRISE.monthlyPriceUsd.toFixed(2)}/mo) via UPI, Indian cards, or international USD cards, backed by a 24-hour full refund window.`,
   },
 ];
 

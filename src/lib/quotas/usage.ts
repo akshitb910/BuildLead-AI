@@ -1,6 +1,142 @@
+import {
+  ensureRazorpayBillingColumns,
+  isRazorpayConfigured,
+} from "@/src/lib/billing/razorpay";
+import { isStripeConfigured } from "@/src/lib/billing/stripe";
 import { pool } from "@/src/lib/db/pool";
 
 export type PlanTier = "FREE" | "PRO" | "ENTERPRISE";
+
+export const TRIAL_DURATION_DAYS = 3;
+
+export type TrialAccessStatus = {
+  accessAllowed: boolean;
+  status:
+    | "ACTIVE"
+    | "TRIALING"
+    | "TRIAL_EXPIRED"
+    | "PAST_DUE"
+    | "CANCELED"
+    | "FREE_BETA";
+  isTrialing: boolean;
+  trialExpired: boolean;
+  trialEndsAt: string | null;
+  trialDaysRemaining: number;
+  trialHoursRemaining: number;
+  blockReason: string | null;
+};
+
+export function isAnyBillingConfigured(): boolean {
+  return isRazorpayConfigured() || isStripeConfigured();
+}
+
+export function computeTrialAccessStatus(params: {
+  userCreatedAt: string | Date | null | undefined;
+  subscriptionStatus: string | null | undefined;
+  hasExternalSubscription: boolean;
+  isOwner: boolean;
+  billingConfigured: boolean;
+  now?: Date;
+}): TrialAccessStatus {
+  if (params.isOwner) {
+    return {
+      accessAllowed: true,
+      status: "ACTIVE",
+      isTrialing: false,
+      trialExpired: false,
+      trialEndsAt: null,
+      trialDaysRemaining: 0,
+      trialHoursRemaining: 0,
+      blockReason: null,
+    };
+  }
+
+  const normalizedSubStatus = (params.subscriptionStatus || "")
+    .trim()
+    .toUpperCase();
+
+  if (
+    params.hasExternalSubscription &&
+    (normalizedSubStatus === "ACTIVE" || normalizedSubStatus === "TRIALING")
+  ) {
+    return {
+      accessAllowed: true,
+      status: normalizedSubStatus === "TRIALING" ? "TRIALING" : "ACTIVE",
+      isTrialing: normalizedSubStatus === "TRIALING",
+      trialExpired: false,
+      trialEndsAt: null,
+      trialDaysRemaining: 0,
+      trialHoursRemaining: 0,
+      blockReason: null,
+    };
+  }
+
+  if (
+    params.billingConfigured &&
+    params.hasExternalSubscription &&
+    (normalizedSubStatus === "PAST_DUE" || normalizedSubStatus === "CANCELED")
+  ) {
+    return {
+      accessAllowed: false,
+      status: normalizedSubStatus === "PAST_DUE" ? "PAST_DUE" : "CANCELED",
+      isTrialing: false,
+      trialExpired: true,
+      trialEndsAt: null,
+      trialDaysRemaining: 0,
+      trialHoursRemaining: 0,
+      blockReason:
+        normalizedSubStatus === "PAST_DUE"
+          ? "Your subscription payment is past due. Update your subscription on Plans & Billing to continue."
+          : "Your subscription is canceled. Subscribe to Starter ($29.99/mo), Growth Pro ($49.99/mo), or Multi-Business Scale ($79.99/mo) on Plans & Billing to continue.",
+    };
+  }
+
+  const nowMs = (params.now ?? new Date()).getTime();
+  const createdMs = params.userCreatedAt
+    ? new Date(params.userCreatedAt).getTime()
+    : nowMs;
+  const safeCreatedMs = Number.isFinite(createdMs) ? createdMs : nowMs;
+  const trialEndMs = safeCreatedMs + TRIAL_DURATION_DAYS * 24 * 60 * 60 * 1000;
+  const remainingMs = trialEndMs - nowMs;
+
+  if (remainingMs > 0) {
+    return {
+      accessAllowed: true,
+      status: "TRIALING",
+      isTrialing: true,
+      trialExpired: false,
+      trialEndsAt: new Date(trialEndMs).toISOString(),
+      trialDaysRemaining: Math.max(1, Math.ceil(remainingMs / (24 * 60 * 60 * 1000))),
+      trialHoursRemaining: Math.max(1, Math.ceil(remainingMs / (60 * 60 * 1000))),
+      blockReason: null,
+    };
+  }
+
+  if (!params.billingConfigured) {
+    return {
+      accessAllowed: true,
+      status: "FREE_BETA",
+      isTrialing: false,
+      trialExpired: false,
+      trialEndsAt: new Date(trialEndMs).toISOString(),
+      trialDaysRemaining: 0,
+      trialHoursRemaining: 0,
+      blockReason: null,
+    };
+  }
+
+  return {
+    accessAllowed: false,
+    status: "TRIAL_EXPIRED",
+    isTrialing: false,
+    trialExpired: true,
+    trialEndsAt: new Date(trialEndMs).toISOString(),
+    trialDaysRemaining: 0,
+    trialHoursRemaining: 0,
+    blockReason:
+      "Your 3-day free preview has ended. Choose Starter ($29.99/mo), Growth Pro ($49.99/mo), or Multi-Business Scale ($79.99/mo) on Plans & Billing to continue.",
+  };
+}
 
 export type PlanLimits = {
   tier: PlanTier;
@@ -85,6 +221,12 @@ export type BusinessUsageSummary = {
   plan: PlanTier;
   planDisplayName: string;
   subscriptionStatus: string;
+  accessAllowed: boolean;
+  isTrialing: boolean;
+  trialExpired: boolean;
+  trialEndsAt: string | null;
+  trialDaysRemaining: number;
+  blockReason: string | null;
   periodStart: string;
   dailyEmailLimit: number;
   maxBusinesses: number;
@@ -131,44 +273,80 @@ export async function getUserEffectivePlan(userId: number): Promise<{
   plan: PlanTier;
   limits: PlanLimits;
   businessCount: number;
+  trialAccess: TrialAccessStatus;
 }> {
   let highestPlan: PlanTier = resolveDefaultPlanTier();
   let businessCount = 0;
+  let trialAccess = computeTrialAccessStatus({
+    userCreatedAt: new Date(),
+    subscriptionStatus: null,
+    hasExternalSubscription: false,
+    isOwner: false,
+    billingConfigured: isAnyBillingConfigured(),
+  });
 
   try {
+    await ensureRazorpayBillingColumns();
     const [userRes, bizCountRes, subsRes] = await Promise.all([
-      pool.query<{ email: string }>(
-        `SELECT "email" FROM "user" WHERE "id" = $1 LIMIT 1`,
+      pool.query<{ email: string; createdAt: string | null }>(
+        `SELECT "email", "createdAt" FROM "user" WHERE "id" = $1 LIMIT 1`,
         [userId]
       ),
       pool.query<{ count: string }>(
         `SELECT COUNT(*)::text AS count FROM "business" WHERE "userId" = $1`,
         [userId]
       ),
-      pool.query<{ plan: string; status: string }>(
+      pool.query<{
+        plan: string;
+        status: string;
+        stripeSubscriptionId: string | null;
+        razorpaySubscriptionId: string | null;
+      }>(
         `
-        SELECT s."plan", s."status"
+        SELECT s."plan", s."status", s."stripeSubscriptionId", s."razorpaySubscriptionId"
         FROM "subscription" s
         INNER JOIN "business" b ON b."id" = s."businessId"
         WHERE b."userId" = $1
-          AND s."status" IN ('ACTIVE', 'TRIALING')
         `,
         [userId]
       ),
     ]);
 
     businessCount = Number(bizCountRes.rows[0]?.count ?? 0);
+    const owner = isEnterpriseOwnerEmail(userRes.rows[0]?.email);
 
-    if (isEnterpriseOwnerEmail(userRes.rows[0]?.email)) {
+    let hasActiveExternal = false;
+    let latestExternalStatus: string | null = null;
+    let anyExternal = false;
+
+    if (owner) {
       highestPlan = "ENTERPRISE";
     } else {
       for (const row of subsRes.rows) {
-        const normalized = normalizePlanTier(row.plan);
-        if (TIER_RANK[normalized] > TIER_RANK[highestPlan]) {
-          highestPlan = normalized;
+        const isExternal = Boolean(
+          row.razorpaySubscriptionId || row.stripeSubscriptionId
+        );
+        if (isExternal) {
+          anyExternal = true;
+          latestExternalStatus = row.status;
+        }
+        if (row.status === "ACTIVE" || row.status === "TRIALING") {
+          if (isExternal) hasActiveExternal = true;
+          const normalized = normalizePlanTier(row.plan);
+          if (TIER_RANK[normalized] > TIER_RANK[highestPlan]) {
+            highestPlan = normalized;
+          }
         }
       }
     }
+
+    trialAccess = computeTrialAccessStatus({
+      userCreatedAt: userRes.rows[0]?.createdAt ?? null,
+      subscriptionStatus: hasActiveExternal ? "ACTIVE" : latestExternalStatus,
+      hasExternalSubscription: anyExternal,
+      isOwner: owner,
+      billingConfigured: isAnyBillingConfigured(),
+    });
   } catch {
     // Graceful fallback if subscription table isn't ready
   }
@@ -177,33 +355,52 @@ export async function getUserEffectivePlan(userId: number): Promise<{
     plan: highestPlan,
     limits: PLAN_LIMITS[highestPlan],
     businessCount,
+    trialAccess,
   };
 }
 
 export async function getBusinessSubscription(businessId: number): Promise<{
   plan: PlanTier;
   status: string;
+  billingProvider: string | null;
   stripeCustomerId: string | null;
   stripeSubscriptionId: string | null;
+  razorpaySubscriptionId: string | null;
+  razorpayCustomerId: string | null;
   currentPeriodEnd: string | null;
+  accessAllowed: boolean;
+  isTrialing: boolean;
+  trialExpired: boolean;
+  trialEndsAt: string | null;
+  trialDaysRemaining: number;
+  blockReason: string | null;
 }> {
   try {
+    await ensureRazorpayBillingColumns();
     const res = await pool.query<{
       plan: string | null;
       status: string | null;
+      billingProvider: string | null;
       stripeCustomerId: string | null;
       stripeSubscriptionId: string | null;
+      razorpaySubscriptionId: string | null;
+      razorpayCustomerId: string | null;
       currentPeriodEnd: string | null;
       ownerEmail: string | null;
+      userCreatedAt: string | null;
     }>(
       `
       SELECT
         s."plan",
         s."status",
+        s."billingProvider",
         s."stripeCustomerId",
         s."stripeSubscriptionId",
+        s."razorpaySubscriptionId",
+        s."razorpayCustomerId",
         s."currentPeriodEnd",
-        u."email" AS "ownerEmail"
+        u."email" AS "ownerEmail",
+        u."createdAt" AS "userCreatedAt"
       FROM "business" b
       INNER JOIN "user" u ON u."id" = b."userId"
       LEFT JOIN "subscription" s ON s."businessId" = b."id"
@@ -215,29 +412,58 @@ export async function getBusinessSubscription(businessId: number): Promise<{
 
     const row = res.rows[0];
     if (row) {
-      if (isEnterpriseOwnerEmail(row.ownerEmail)) {
+      const owner = isEnterpriseOwnerEmail(row.ownerEmail);
+      const hasExternal = Boolean(
+        row.razorpaySubscriptionId || row.stripeSubscriptionId
+      );
+      const trial = computeTrialAccessStatus({
+        userCreatedAt: row.userCreatedAt,
+        subscriptionStatus: row.status,
+        hasExternalSubscription: hasExternal,
+        isOwner: owner,
+        billingConfigured: isAnyBillingConfigured(),
+      });
+
+      if (owner) {
         return {
           plan: "ENTERPRISE",
           status: "ACTIVE",
+          billingProvider: row.billingProvider,
           stripeCustomerId: row.stripeCustomerId,
           stripeSubscriptionId: row.stripeSubscriptionId,
+          razorpaySubscriptionId: row.razorpaySubscriptionId,
+          razorpayCustomerId: row.razorpayCustomerId,
           currentPeriodEnd: row.currentPeriodEnd,
+          accessAllowed: true,
+          isTrialing: false,
+          trialExpired: false,
+          trialEndsAt: null,
+          trialDaysRemaining: 0,
+          blockReason: null,
         };
       }
 
-      if (row.plan && row.status) {
-        const effectivePlan =
-          row.status === "ACTIVE" || row.status === "TRIALING"
-            ? normalizePlanTier(row.plan)
-            : "FREE";
-        return {
-          plan: effectivePlan,
-          status: row.status,
-          stripeCustomerId: row.stripeCustomerId,
-          stripeSubscriptionId: row.stripeSubscriptionId,
-          currentPeriodEnd: row.currentPeriodEnd,
-        };
-      }
+      const effectivePlan =
+        row.plan && (row.status === "ACTIVE" || row.status === "TRIALING")
+          ? normalizePlanTier(row.plan)
+          : resolveDefaultPlanTier();
+
+      return {
+        plan: effectivePlan,
+        status: trial.status,
+        billingProvider: row.billingProvider,
+        stripeCustomerId: row.stripeCustomerId,
+        stripeSubscriptionId: row.stripeSubscriptionId,
+        razorpaySubscriptionId: row.razorpaySubscriptionId,
+        razorpayCustomerId: row.razorpayCustomerId,
+        currentPeriodEnd: row.currentPeriodEnd,
+        accessAllowed: trial.accessAllowed,
+        isTrialing: trial.isTrialing,
+        trialExpired: trial.trialExpired,
+        trialEndsAt: trial.trialEndsAt,
+        trialDaysRemaining: trial.trialDaysRemaining,
+        blockReason: trial.blockReason,
+      };
     }
   } catch {
     // Gracefully fall back if subscription table hasn't been migrated yet
@@ -245,10 +471,19 @@ export async function getBusinessSubscription(businessId: number): Promise<{
 
   return {
     plan: resolveDefaultPlanTier(),
-    status: "ACTIVE",
+    status: "TRIALING",
+    billingProvider: null,
     stripeCustomerId: null,
     stripeSubscriptionId: null,
+    razorpaySubscriptionId: null,
+    razorpayCustomerId: null,
     currentPeriodEnd: null,
+    accessAllowed: true,
+    isTrialing: true,
+    trialExpired: false,
+    trialEndsAt: null,
+    trialDaysRemaining: TRIAL_DURATION_DAYS,
+    blockReason: null,
   };
 }
 
@@ -279,6 +514,11 @@ export async function getUserDailyEmailQuota(userId: number): Promise<{
   plan: PlanTier;
   limits: PlanLimits;
   dailyEmailsSent: QuotaMetric;
+  accessAllowed: boolean;
+  isTrialing: boolean;
+  trialExpired: boolean;
+  trialDaysRemaining: number;
+  blockReason: string | null;
 }> {
   const userPlan = await getUserEffectivePlan(userId);
   const now = new Date();
@@ -306,6 +546,11 @@ export async function getUserDailyEmailQuota(userId: number): Promise<{
       Number(sentTodayRes.rows[0]?.count ?? 0),
       userPlan.limits.dailyEmailLimit
     ),
+    accessAllowed: userPlan.trialAccess.accessAllowed,
+    isTrialing: userPlan.trialAccess.isTrialing,
+    trialExpired: userPlan.trialAccess.trialExpired,
+    trialDaysRemaining: userPlan.trialAccess.trialDaysRemaining,
+    blockReason: userPlan.trialAccess.blockReason,
   };
 }
 
@@ -322,6 +567,7 @@ export async function getBusinessUsageSummary(
   const effectivePlan =
     TIER_RANK[userPlan.plan] >= TIER_RANK[sub.plan] ? userPlan.plan : sub.plan;
   const limits = PLAN_LIMITS[effectivePlan];
+  const accessAllowed = sub.accessAllowed || userPlan.trialAccess.accessAllowed;
 
   const now = new Date();
   const periodStart = new Date(
@@ -375,6 +621,12 @@ export async function getBusinessUsageSummary(
     plan: effectivePlan,
     planDisplayName: limits.displayName,
     subscriptionStatus: sub.status,
+    accessAllowed,
+    isTrialing: sub.isTrialing,
+    trialExpired: !accessAllowed && sub.trialExpired,
+    trialEndsAt: sub.trialEndsAt,
+    trialDaysRemaining: sub.trialDaysRemaining,
+    blockReason: accessAllowed ? null : sub.blockReason,
     periodStart: periodStart.toISOString(),
     dailyEmailLimit: limits.dailyEmailLimit,
     maxBusinesses: limits.maxBusinesses,

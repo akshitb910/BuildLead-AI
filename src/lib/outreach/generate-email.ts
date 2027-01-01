@@ -242,6 +242,12 @@ export async function generateOutreachEmailDraft(params: {
   modelUsed: string;
 }> {
   const usage = await getBusinessUsageSummary(params.businessId, params.userId);
+  if (!usage.accessAllowed) {
+    throw new Error(
+      usage.blockReason ||
+        "Your 3-day free preview has ended. Subscribe on Plans & Billing to generate AI emails."
+    );
+  }
   if (usage.aiEmails.exceeded) {
     throw new Error(
       `Monthly AI email generation quota reached (${usage.aiEmails.used}/${usage.aiEmails.limit} on ${usage.plan} plan).`

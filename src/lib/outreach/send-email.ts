@@ -242,6 +242,12 @@ export async function sendApprovedEmailDraft(params: {
   }
 
   const dailyQuota = await getUserDailyEmailQuota(params.userId);
+  if (!dailyQuota.accessAllowed) {
+    throw new Error(
+      dailyQuota.blockReason ||
+        "Your 3-day free preview has ended. Subscribe on Plans & Billing to send outreach emails."
+    );
+  }
   if (dailyQuota.dailyEmailsSent.exceeded) {
     throw new Error(
       `Daily email limit reached (${dailyQuota.dailyEmailsSent.used}/${dailyQuota.dailyEmailsSent.limit} emails today on ${dailyQuota.limits.displayName} plan). Upgrade your plan for 50 or 100 emails/day.`

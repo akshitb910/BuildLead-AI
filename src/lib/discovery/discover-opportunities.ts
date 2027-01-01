@@ -405,6 +405,12 @@ export async function runProjectDiscovery(
   }
 
   const usage = await getBusinessUsageSummary(options.businessId, options.userId);
+  if (!usage.accessAllowed) {
+    throw new Error(
+      usage.blockReason ||
+        "Your 3-day free preview has ended. Subscribe on Plans & Billing to continue discovering projects."
+    );
+  }
   if (usage.discoveryRuns.exceeded) {
     throw new Error(
       `Monthly project discovery quota reached (${usage.discoveryRuns.used}/${usage.discoveryRuns.limit} on ${usage.plan} plan).`

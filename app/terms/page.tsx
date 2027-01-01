@@ -23,14 +23,13 @@ export default function TermsPage() {
           Terms of Service
         </h1>
         <p className="mt-2 text-xs text-[#718096]">
-          Last updated: December 27, 2026
+          Last updated: January 1, 2027
         </p>
 
         <div className="mt-6 rounded-xl border border-[#FBBF24]/30 bg-[#FBBF24]/10 p-4 text-xs leading-6 text-[#FDE68A]">
-          <strong>Operator Details Pending Confirmation:</strong> Bracketed
-          fields below mark legal entity, registered address, governing
-          jurisdiction, and paid refund terms to be confirmed by the platform
-          owner prior to paid commercial billing.
+          <strong>Address &amp; Jurisdiction Pending Confirmation:</strong>{" "}
+          Registered business address and governing jurisdiction below are
+          marked for final owner confirmation prior to paid commercial billing.
         </div>
 
         <div className="surface-card mt-6 space-y-7 p-6 text-sm leading-7 text-[#A1AEC2] sm:p-8">
@@ -40,9 +39,7 @@ export default function TermsPage() {
             </h2>
             <p className="mt-2">
               BuildLead AI (<code className="text-[#38BDF8]">https://buildlead.akshitb.com</code>) is operated by{" "}
-              <span className="text-[#F1F5F9]">
-                [Legal Entity / Operator Name — Owner to confirm]
-              </span>
+              <span className="font-medium text-[#F1F5F9]">Akshit Bansal</span>
               , located at{" "}
               <span className="text-[#F1F5F9]">
                 [Registered Business Address — Owner to confirm]
@@ -80,16 +77,21 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-base font-semibold text-[#F1F5F9]">
-              4. Beta Access, Subscriptions &amp; Refunds
+              4. Subscriptions, Cancellation &amp; Refunds
             </h2>
             <p className="mt-2">
-              BuildLead AI is currently offered in Free Beta with no payment
-              collection. When paid subscriptions launch, renewal, cancellation,
-              and refund rules will be governed by{" "}
-              <span className="text-[#F1F5F9]">
-                [Refund Policy — Owner to confirm]
-              </span>
-              .
+              Paid subscription plans renew monthly and may be canceled at any
+              time prior to the next billing date to stop future charges.
+              Subscribers are eligible for a full refund within a{" "}
+              <span className="font-medium text-[#F1F5F9]">
+                24-hour refund window
+              </span>{" "}
+              from the time of purchase by contacting support via{" "}
+              <Link href="/contact" className="text-[#5B8CFF] hover:underline">
+                /contact
+              </Link>
+              . Requests submitted after 24 hours are non-refundable, though
+              plan access continues through the end of the active billing cycle.
             </p>
           </section>
 

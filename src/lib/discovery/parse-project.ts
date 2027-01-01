@@ -103,6 +103,39 @@ const NOISE_BODY_SIGNALS = [
   /request sample report/i,
 ];
 
+/**
+ * Checks whether an existing saved opportunity looks like a directory,
+ * tender portal, aggregator, job board, or market-research article rather
+ * than a real project lead.
+ */
+export function isNoiseOpportunityRecord(
+  projectName: string | null | undefined,
+  sourceUrl: string | null | undefined
+): boolean {
+  const name = (projectName ?? "").trim();
+  if (name && NOISE_TITLE_PATTERNS.some((pattern) => pattern.test(name))) {
+    return true;
+  }
+
+  const rawUrl = (sourceUrl ?? "").trim();
+  if (rawUrl) {
+    try {
+      const host = new URL(rawUrl).hostname.toLowerCase();
+      if (
+        BLOCKED_NOISE_DOMAINS.some(
+          (domain) => host === domain || host.endsWith(`.${domain}`)
+        )
+      ) {
+        return true;
+      }
+    } catch {
+      // Non-URL strings ignored
+    }
+  }
+
+  return false;
+}
+
 const KNOWN_LOCATIONS = [
   "Bengaluru",
   "Bangalore",

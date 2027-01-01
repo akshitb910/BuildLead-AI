@@ -74,6 +74,17 @@ export default function OpportunitiesPage() {
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [sortBy, setSortBy] = useState("SCORE_DESC");
+  const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [cleanupLoading, setCleanupLoading] = useState(false);
+  const [cleanupBusy, setCleanupBusy] = useState<"noise" | "all" | null>(null);
+  const [cleanupPreview, setCleanupPreview] = useState<{
+    totalOpportunities: number;
+    noiseOpportunities: number;
+    sampleNoiseNames: string[];
+    blockedDraftEmails: number;
+    totalEmails: number;
+  } | null>(null);
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
 
   const fetchOpportunities = useCallback(async () => {
     try {
@@ -232,6 +243,61 @@ export default function OpportunitiesPage() {
     }
   }
 
+  async function openCleanupModal() {
+    setCleanupOpen(true);
+    setConfirmResetAll(false);
+    setCleanupLoading(true);
+    setError("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/opportunities/cleanup`,
+        { cache: "no-store" }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Failed to scan leads");
+      setCleanupPreview(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to scan leads");
+      setCleanupOpen(false);
+    } finally {
+      setCleanupLoading(false);
+    }
+  }
+
+  async function runCleanup(mode: "noise" | "all") {
+    setCleanupBusy(mode);
+    setError("");
+    setActionNotice("");
+    try {
+      const res = await fetch(
+        `/api/businesses/${businessId}/opportunities/cleanup`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(
+            mode === "all"
+              ? { mode: "all", confirm: "DELETE_ALL_LEADS" }
+              : { mode: "noise" }
+          ),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Cleanup failed");
+      setCleanupOpen(false);
+      setConfirmResetAll(false);
+      setActionNotice(
+        mode === "all"
+          ? `Clean slate ready — removed ${data.deletedOpportunities} test leads and ${data.deletedEmails} emails. Your business profile, products, and Autopilot settings are intact.`
+          : `Cleaned up ${data.deletedOpportunities} directory/noise leads and ${data.deletedEmails} blocked HR/directory drafts.`
+      );
+      await fetchOpportunities();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Cleanup failed");
+    } finally {
+      setCleanupBusy(null);
+    }
+  }
+
   return (
     <div className="min-h-screen text-slate-100">
       <BusinessHeader
@@ -240,6 +306,13 @@ export default function OpportunitiesPage() {
         subtitle="Discover high-fit B2B opportunities & projects, auto-enrich verified decision-maker emails, and run personalized AI outreach."
         action={
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={openCleanupModal}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#263247] bg-[#111827] px-3.5 py-2.5 text-sm font-semibold text-[#A1AEC2] transition hover:border-[#FB7185]/40 hover:text-[#FDA4AF]"
+            >
+              Clean Up Leads
+            </button>
             <a
               href={`/api/businesses/${businessId}/opportunities/export?status=${encodeURIComponent(statusFilter)}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-slate-800/80 px-4 py-2.5 text-sm font-semibold text-slate-200 transition hover:bg-slate-700/80"
@@ -255,6 +328,147 @@ export default function OpportunitiesPage() {
           </div>
         }
       />
+
+      {cleanupOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Clean up leads"
+        >
+          <div className="surface-card w-full max-w-lg space-y-5 p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-semibold text-[#F1F5F9]">
+                  Clean Up Noise &amp; Test Leads
+                </h2>
+                <p className="mt-1 text-xs text-[#A1AEC2]">
+                  Remove pre-filter directory sites (e.g. Projects Today) and
+                  HR/careers drafts, or reset all test leads for a fresh start.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCleanupOpen(false)}
+                className="rounded-lg border border-[#263247] px-2.5 py-1 text-xs text-[#A1AEC2] hover:text-[#F1F5F9]"
+              >
+                Close
+              </button>
+            </div>
+
+            {cleanupLoading || !cleanupPreview ? (
+              <p className="py-6 text-center text-sm text-[#A1AEC2]">
+                Scanning your workspace leads...
+              </p>
+            ) : (
+              <>
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-xl border border-[#263247] bg-[#0D1220] p-3">
+                    <p className="text-[10px] font-semibold uppercase text-[#718096]">
+                      Noise Leads
+                    </p>
+                    <p className="mt-1 text-xl font-semibold text-[#FBBF24]">
+                      {cleanupPreview.noiseOpportunities}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#263247] bg-[#0D1220] p-3">
+                    <p className="text-[10px] font-semibold uppercase text-[#718096]">
+                      Bad Drafts
+                    </p>
+                    <p className="mt-1 text-xl font-semibold text-[#FB7185]">
+                      {cleanupPreview.blockedDraftEmails}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-[#263247] bg-[#0D1220] p-3">
+                    <p className="text-[10px] font-semibold uppercase text-[#718096]">
+                      Total Leads
+                    </p>
+                    <p className="mt-1 text-xl font-semibold text-[#F1F5F9]">
+                      {cleanupPreview.totalOpportunities}
+                    </p>
+                  </div>
+                </div>
+
+                {cleanupPreview.sampleNoiseNames.length > 0 && (
+                  <div className="rounded-xl border border-[#FBBF24]/25 bg-[#FBBF24]/5 p-3 text-xs text-[#FDE68A]">
+                    <p className="font-semibold">Detected noise examples:</p>
+                    <ul className="mt-1 list-disc pl-4 space-y-0.5 text-[#A1AEC2]">
+                      {cleanupPreview.sampleNoiseNames.map((n) => (
+                        <li key={n}>{n}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                <div className="space-y-3 border-t border-[#263247] pt-4">
+                  <button
+                    type="button"
+                    disabled={
+                      cleanupBusy !== null ||
+                      (cleanupPreview.noiseOpportunities === 0 &&
+                        cleanupPreview.blockedDraftEmails === 0)
+                    }
+                    onClick={() => runCleanup("noise")}
+                    className="btn-primary w-full py-2.5 text-xs disabled:opacity-50"
+                  >
+                    {cleanupBusy === "noise"
+                      ? "Cleaning noise leads..."
+                      : cleanupPreview.noiseOpportunities === 0 &&
+                          cleanupPreview.blockedDraftEmails === 0
+                        ? "No Noise Leads or Bad Drafts Found"
+                        : `Remove ${cleanupPreview.noiseOpportunities} Noise Leads & ${cleanupPreview.blockedDraftEmails} Bad Drafts`}
+                  </button>
+
+                  {!confirmResetAll ? (
+                    <button
+                      type="button"
+                      disabled={
+                        cleanupBusy !== null ||
+                        (cleanupPreview.totalOpportunities === 0 &&
+                          cleanupPreview.totalEmails === 0)
+                      }
+                      onClick={() => setConfirmResetAll(true)}
+                      className="w-full rounded-xl border border-[#FB7185]/35 bg-[#FB7185]/10 py-2.5 text-xs font-semibold text-[#FDA4AF] transition hover:bg-[#FB7185]/20 disabled:opacity-50"
+                    >
+                      Reset All Test Leads ({cleanupPreview.totalOpportunities}{" "}
+                      leads · {cleanupPreview.totalEmails} emails) — Clean Slate
+                    </button>
+                  ) : (
+                    <div className="space-y-2 rounded-xl border border-[#FB7185]/45 bg-[#FB7185]/10 p-3">
+                      <p className="text-xs font-medium text-[#FDA4AF]">
+                        This permanently deletes all{" "}
+                        {cleanupPreview.totalOpportunities} leads and{" "}
+                        {cleanupPreview.totalEmails} emails for this business.
+                        Your business profile, products, verification, and
+                        Autopilot stay intact.
+                      </p>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          disabled={cleanupBusy !== null}
+                          onClick={() => runCleanup("all")}
+                          className="flex-1 rounded-lg bg-[#FB7185] px-3 py-2 text-xs font-semibold text-[#080B14] hover:brightness-110 disabled:opacity-50"
+                        >
+                          {cleanupBusy === "all"
+                            ? "Resetting..."
+                            : "Yes, Delete All Test Leads"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setConfirmResetAll(false)}
+                          className="btn-secondary px-3 py-2 text-xs"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
         {/* Discovery & Matching Command Dock */}

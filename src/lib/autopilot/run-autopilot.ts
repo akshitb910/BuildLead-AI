@@ -357,6 +357,12 @@ export async function runAutopilotForBusiness(params: {
     const isContinuation = trigger === "CRON" && Boolean(lastRunRes.rows[0]?.recent);
 
     const usage = await getBusinessUsageSummary(business.id, params.userId);
+    if (!usage.accessAllowed) {
+      throw new Error(
+        usage.blockReason ||
+          "Your 3-day free preview has ended. Subscribe on Plans & Billing to keep Autopilot running."
+      );
+    }
     let dailySendRemaining = usage.dailyEmailsSent.remaining;
     const fullAutoSend =
       blueprint.autopilotMode === "FULL_AUTOPILOT" &&
