@@ -27,6 +27,26 @@ export type MatchedProductSummary = {
   matchedVia: string[];
 };
 
+export type MatchTier =
+  | "EXCELLENT"
+  | "STRONG"
+  | "POSSIBLE"
+  | "LOW"
+  | "UNSCORED";
+
+export function classifyMatchScore(score: number | null | undefined): {
+  tier: MatchTier;
+  label: string;
+} {
+  if (score == null || !Number.isFinite(score)) {
+    return { tier: "UNSCORED", label: "Pending" };
+  }
+  if (score >= 80) return { tier: "EXCELLENT", label: "Excellent match" };
+  if (score >= 60) return { tier: "STRONG", label: "Strong match" };
+  if (score >= 40) return { tier: "POSSIBLE", label: "Possible match" };
+  return { tier: "LOW", label: "Low relevance" };
+}
+
 export type MatchResult = {
   score: number | null;
   matchedPoints: number;

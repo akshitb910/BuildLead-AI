@@ -40,10 +40,10 @@ function OnboardingContent() {
   const [location, setLocation] = useState("Worldwide & Pan-India");
   const [targetSummary, setTargetSummary] = useState("");
 
-  // Fully automatic Email + Explicit Ethical WhatsApp Permission
-  const [autoSendOn, setAutoSendOn] = useState(true);
+  // Safe approval-first defaults: user must explicitly opt in to auto-send or WhatsApp
+  const [autoSendOn, setAutoSendOn] = useState(false);
   const [whatsappNumber, setWhatsappNumber] = useState("");
-  const [whatsappPermitted, setWhatsappPermitted] = useState(true);
+  const [whatsappPermitted, setWhatsappPermitted] = useState(false);
 
   // Optional collapsed advanced details
   const [website, setWebsite] = useState("");
@@ -54,6 +54,54 @@ function OnboardingContent() {
   const [targetRoles, setTargetRoles] = useState(
     "Head of Procurement, Purchase Manager, Project Director"
   );
+
+  const DRAFT_STORAGE_KEY = "buildlead_onboarding_draft_v1";
+
+  // Restore saved onboarding draft for new business setup
+  useEffect(() => {
+    if (existingBusinessId) return;
+    queueMicrotask(() => {
+      try {
+        const raw = window.localStorage.getItem(DRAFT_STORAGE_KEY);
+        if (!raw) return;
+        const draft = JSON.parse(raw) as Record<string, string>;
+        if (draft.name) setName((prev) => prev || draft.name);
+        if (draft.industry) setIndustry((prev) => prev || draft.industry);
+        if (draft.location) setLocation(draft.location);
+        if (draft.targetSummary) {
+          setTargetSummary((prev) => prev || draft.targetSummary);
+        }
+        if (draft.productName) {
+          setProductName((prev) => prev || draft.productName);
+        }
+        if (draft.targetClients) {
+          setTargetClients((prev) => prev || draft.targetClients);
+        }
+      } catch {
+        // Ignore unavailable storage
+      }
+    });
+  }, [existingBusinessId]);
+
+  // Auto-save onboarding draft progress so users can return without starting over
+  useEffect(() => {
+    if (loading || existingBusinessId) return;
+    try {
+      window.localStorage.setItem(
+        DRAFT_STORAGE_KEY,
+        JSON.stringify({
+          name,
+          industry,
+          location,
+          targetSummary,
+          productName,
+          targetClients,
+        })
+      );
+    } catch {
+      // Ignore unavailable storage
+    }
+  }, [loading, existingBusinessId, name, industry, location, targetSummary, productName, targetClients]);
 
   useEffect(() => {
     let active = true;
@@ -254,14 +302,17 @@ function OnboardingContent() {
         throw new Error(data.error || "Could not save business setup");
       }
 
-      // Immediately kick off the first hands-free worldwide discovery + email & WhatsApp
-      // cycle in the background so the customer never needs to click Run manually!
+      try {
+        window.localStorage.removeItem(DRAFT_STORAGE_KEY);
+      } catch {
+        // Ignore unavailable storage
+      }
+
+      // Queue safe background discovery (strictly no automatic prospect email sending)
       const savedId = existingBusinessId || data.business?.id;
-      if (savedId && autoSendOn) {
-        void fetch(`/api/businesses/${savedId}/autopilot`, {
+      if (savedId && !existingBusinessId) {
+        void fetch(`/api/businesses/${savedId}/schedule`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ enableAutoSend: true, confirmed: true }),
           keepalive: true,
         }).catch(() => {});
       }

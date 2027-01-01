@@ -27,6 +27,14 @@ export async function ensureEmailSuppressionTable(): Promise<void> {
     CREATE INDEX IF NOT EXISTS "idx_emailSuppression_biz_email"
       ON "emailSuppression" ("businessId", "email");
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS "retainedEmailSuppression" (
+      "id" serial PRIMARY KEY,
+      "email" text NOT NULL UNIQUE,
+      "reason" text NOT NULL DEFAULT 'UNSUBSCRIBED',
+      "retainedAt" timestamptz NOT NULL DEFAULT now()
+    );
+  `);
   suppressionTableReady = true;
 }
 
@@ -107,6 +115,10 @@ export async function isEmailSuppressed(
     SELECT "reason"
     FROM "emailSuppression"
     WHERE "businessId" = $1 AND "email" = $2
+    UNION ALL
+    SELECT "reason"
+    FROM "retainedEmailSuppression"
+    WHERE "email" = $2
     LIMIT 1
     `,
     [businessId, normalized]
@@ -134,4 +146,29 @@ export async function suppressEmailAddress(params: {
     `,
     [params.businessId, normalized, params.reason || "UNSUBSCRIBED"]
   );
+}
+
+/**
+ * Copies all recipient opt-out, bounce, and complaint suppressions owned by
+ * `userId`'s businesses into the non-cascading `retainedEmailSuppression`
+ * table before account deletion so opt-outs remain permanently honored.
+ */
+export async function archiveUserSuppressionsBeforeDelete(
+  userId: number,
+  queryFn: typeof pool.query = pool.query.bind(pool)
+): Promise<number> {
+  await ensureEmailSuppressionTable();
+  const res = await queryFn(
+    `
+    INSERT INTO "retainedEmailSuppression" ("email", "reason")
+    SELECT DISTINCT lower(es."email"), es."reason"
+    FROM "emailSuppression" es
+    INNER JOIN "business" b ON b."id" = es."businessId"
+    WHERE b."userId" = $1
+    ON CONFLICT ("email")
+    DO UPDATE SET "reason" = EXCLUDED."reason", "retainedAt" = NOW()
+    `,
+    [userId]
+  );
+  return res.rowCount ?? 0;
 }

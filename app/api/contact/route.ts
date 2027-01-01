@@ -2,6 +2,10 @@ import { NextResponse } from "next/server";
 import { pool } from "@/src/lib/db/pool";
 import { sendViaResendWithFallback } from "@/src/lib/outreach/resend-from";
 import { isEmailDeliveryConfigured } from "@/src/lib/outreach/send-email";
+import {
+  getConfiguredSupportInbox,
+  isHoneypotTriggered,
+} from "@/src/lib/security/beta-helpers";
 import { isValidEmailAddress } from "@/src/lib/security/validation";
 
 let supportTableReady = false;
@@ -59,6 +63,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
     }
 
+    // Silent honeypot rejection for automated spam bots
+    if (isHoneypotTriggered(body)) {
+      return NextResponse.json(
+        {
+          received: true,
+          emailDelivered: false,
+          message: "Thanks for reaching out.",
+        },
+        { status: 200 }
+      );
+    }
+
     const name = typeof body.name === "string" ? body.name.trim() : "";
     const email =
       typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
@@ -103,10 +119,10 @@ export async function POST(request: Request) {
 
     const inquiryId = inserted.rows[0]?.id;
 
-    // Best-effort notification to the BuildLead AI support inbox if Resend is configured
-    const supportInbox =
-      process.env.SUPPORT_EMAIL?.trim() || "akshit.bansal0910@gmail.com";
-    if (isEmailDeliveryConfigured() && isValidEmailAddress(supportInbox)) {
+    // Notify configured support inbox only when SUPPORT_EMAIL (or CONTACT_NOTIFICATION_EMAIL) is explicitly configured
+    const supportInbox = getConfiguredSupportInbox();
+    let emailDelivered = false;
+    if (supportInbox && isEmailDeliveryConfigured()) {
       try {
         await sendViaResendWithFallback({
           to: supportInbox,
@@ -125,8 +141,9 @@ export async function POST(request: Request) {
             .filter(Boolean)
             .join("\n"),
         });
+        emailDelivered = true;
       } catch {
-        // Inquiry is already persisted in PostgreSQL
+        // Inquiry is safely persisted in PostgreSQL
       }
     }
 
@@ -134,6 +151,7 @@ export async function POST(request: Request) {
       {
         received: true,
         inquiryId,
+        emailDelivered,
         message:
           "Thanks for reaching out. Your request has been recorded and our team will reply to your email.",
       },

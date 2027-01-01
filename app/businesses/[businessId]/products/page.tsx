@@ -42,6 +42,22 @@ export default function ProductsPage() {
     customerSegments: "",
   });
   const [saving, setSaving] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const filteredProducts = products.filter((p) => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return true;
+    const hay = [
+      p.name,
+      p.category || "",
+      p.description || "",
+      ...(p.applications || []),
+      ...(p.customerSegments || []),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return hay.includes(q);
+  });
 
   const loadProducts = useCallback(async () => {
     try {
@@ -142,7 +158,7 @@ export default function ProductsPage() {
   }
 
   return (
-    <div className="min-h-screen text-slate-100">
+    <div className="min-h-screen text-[#F1F5F9]">
       <BusinessHeader
         businessId={businessId}
         title="Products & Customer Segments"
@@ -150,46 +166,76 @@ export default function ProductsPage() {
         action={
           <Link
             href={`/businesses/${businessId}/products/new`}
-            className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
+            className="btn-primary px-5 py-2.5 text-sm"
           >
             + Add Product
           </Link>
         }
       />
 
-      <main className="mx-auto max-w-7xl px-5 py-8 sm:px-8">
+      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
         {error && (
           <div
             role="alert"
-            className="mb-6 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300"
+            className="mb-6 rounded-xl border border-[#FB7185]/35 bg-[#FB7185]/10 px-4 py-3 text-sm text-[#FDA4AF]"
           >
             {error}
           </div>
         )}
 
+        {!loading && products.length > 0 && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search products by name, category, application, or customer segment..."
+              aria-label="Search products"
+              className="field-input w-full max-w-md px-3.5 py-2 text-sm"
+            />
+            <span className="text-xs text-[#718096]">
+              Showing {filteredProducts.length} of {products.length} product
+              {products.length === 1 ? "" : "s"}
+            </span>
+          </div>
+        )}
+
         {loading ? (
-          <p className="py-12 text-center text-sm text-slate-400">
+          <p className="py-12 text-center text-sm text-[#A1AEC2]">
             Loading products...
           </p>
         ) : products.length === 0 ? (
-          <div className="card-elevated rounded-2xl border-dashed border-slate-700 p-12 text-center">
-            <h2 className="text-lg font-bold text-white">
+          <div className="surface-card border-dashed p-12 text-center">
+            <h2 className="text-lg font-semibold text-[#F1F5F9]">
               No products added yet
             </h2>
-            <p className="mx-auto mt-2 max-w-md text-sm text-slate-400">
+            <p className="mx-auto mt-2 max-w-md text-sm text-[#A1AEC2]">
               Add your first product with its applications and target customer
               segments to unlock product-to-project matching.
             </p>
             <Link
               href={`/businesses/${businessId}/products/new`}
-              className="mt-6 inline-block rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
+              className="btn-primary mt-6 px-5 py-3 text-sm"
             >
               + Add Your First Product
             </Link>
           </div>
+        ) : filteredProducts.length === 0 ? (
+          <div className="surface-card p-10 text-center">
+            <p className="text-sm font-medium text-[#F1F5F9]">
+              No products match &ldquo;{searchQuery}&rdquo;
+            </p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery("")}
+              className="btn-secondary mt-3 px-4 py-1.5 text-xs"
+            >
+              Clear Search
+            </button>
+          </div>
         ) : (
           <div className="grid gap-5 md:grid-cols-2">
-            {products.map((product) => {
+            {filteredProducts.map((product) => {
               const isEditing = editingId === product.id;
 
               return (

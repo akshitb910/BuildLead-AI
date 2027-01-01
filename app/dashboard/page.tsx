@@ -5,6 +5,7 @@ import BrandMark from "@/components/ui/BrandMark";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
 import { pool } from "@/src/lib/db/pool";
 import { ensureBackgroundWorkerSchema } from "@/src/lib/jobs/schema";
+import { classifyMatchScore } from "@/src/lib/matching/score-opportunity";
 import {
   getUserDailyEmailQuota,
   getUserEffectivePlan,
@@ -595,11 +596,31 @@ export default async function DashboardPage() {
                           {opp.projectStage || opp.status}
                         </td>
                         <td className="px-5 py-3">
-                          <span className="rounded-md border border-[#2DD4BF]/30 bg-[#2DD4BF]/10 px-2 py-0.5 text-xs font-semibold text-[#2DD4BF]">
-                            {opp.relevanceScore != null
-                              ? `${opp.relevanceScore}/100`
-                              : "Pending"}
-                          </span>
+                          {(() => {
+                            const match = classifyMatchScore(opp.relevanceScore);
+                            const badgeTone =
+                              match.tier === "EXCELLENT"
+                                ? "border-[#34D399]/35 bg-[#34D399]/10 text-[#6EE7B7]"
+                                : match.tier === "STRONG"
+                                  ? "border-[#2DD4BF]/35 bg-[#2DD4BF]/10 text-[#5EEAD4]"
+                                  : match.tier === "POSSIBLE"
+                                    ? "border-[#5B8CFF]/35 bg-[#5B8CFF]/10 text-[#93C5FD]"
+                                    : "border-[#263247] bg-[#0D1220] text-[#A1AEC2]";
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium ${badgeTone}`}
+                              >
+                                {opp.relevanceScore != null && (
+                                  <span className="font-semibold">
+                                    {opp.relevanceScore}/100
+                                  </span>
+                                )}
+                                <span className="text-[11px] opacity-90">
+                                  {match.label}
+                                </span>
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="px-5 py-3 text-right text-xs">
                           {opp.sourceUrl ? (

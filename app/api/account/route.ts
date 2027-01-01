@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireAuthenticatedUser } from "@/src/lib/auth/require-business";
-import { pool } from "@/src/lib/db/pool";
+import { pool, withTransaction } from "@/src/lib/db/pool";
+import { archiveUserSuppressionsBeforeDelete } from "@/src/lib/outreach/suppression";
+import { isAccountDeleteConfirmed } from "@/src/lib/security/beta-helpers";
 
 /**
  * Authenticated profile editing endpoint (display name).
@@ -56,6 +58,8 @@ export async function PATCH(request: Request) {
  * Self-service account & user data deletion endpoint.
  * Requires authenticated session and explicit confirmation payload
  * `{ confirmDelete: "DELETE_MY_ACCOUNT" }`.
+ * Preserves legally required email opt-out/bounce/complaint suppressions
+ * in `retainedEmailSuppression` before deleting the user record.
  */
 export async function DELETE(request: Request) {
   try {
@@ -67,11 +71,9 @@ export async function DELETE(request: Request) {
       );
     }
 
-    const body = (await request.json().catch(() => ({}))) as {
-      confirmDelete?: string;
-    };
+    const body = await request.json().catch(() => ({}));
 
-    if (body.confirmDelete !== "DELETE_MY_ACCOUNT") {
+    if (!isAccountDeleteConfirmed(body)) {
       return NextResponse.json(
         {
           error:
@@ -81,11 +83,21 @@ export async function DELETE(request: Request) {
       );
     }
 
-    await pool.query(`DELETE FROM "user" WHERE "id" = $1`, [authResult.user.id]);
+    const retainedSuppressions = await withTransaction(async (client) => {
+      const archived = await archiveUserSuppressionsBeforeDelete(
+        authResult.user.id,
+        client.query.bind(client)
+      );
+      await client.query(`DELETE FROM "user" WHERE "id" = $1`, [
+        authResult.user.id,
+      ]);
+      return archived;
+    });
 
     return NextResponse.json({
       deleted: true,
       email: authResult.user.email,
+      retainedSuppressions,
     });
   } catch (error) {
     console.error("Account deletion failed:", error);

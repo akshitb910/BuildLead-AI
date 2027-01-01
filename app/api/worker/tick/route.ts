@@ -32,8 +32,8 @@ async function handleWorkerTick(request: Request) {
     const batch = await processQueuedJobsBatch({
       workerId: "vercel-scheduler-tick",
       mode: "SERVERLESS_TICK",
-      maxJobs: 4,
-      timeBudgetMs: 38_000,
+      maxJobs: 2,
+      timeBudgetMs: 22_000,
     });
 
     return NextResponse.json({
