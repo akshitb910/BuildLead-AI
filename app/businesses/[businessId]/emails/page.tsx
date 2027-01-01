@@ -740,8 +740,8 @@ export default function EmailsAnalyticsBoardPage() {
                       onClick={() => setFilterTab(val)}
                       className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                         filterTab === val
-                          ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white"
-                          : "border border-slate-800 bg-slate-900/70 text-slate-400 hover:text-white"
+                          ? "bg-[#5B8CFF]/20 text-[#93C5FD] ring-1 ring-inset ring-[#5B8CFF]/40"
+                          : "border border-[#263247] bg-[#0D1220] text-[#A1AEC2] hover:text-[#F1F5F9]"
                       }`}
                     >
                       {label}
@@ -755,41 +755,80 @@ export default function EmailsAnalyticsBoardPage() {
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search by recipient email, subject, email body text, company, or project..."
-                  className="input-dark w-full rounded-xl px-4 py-2.5 text-sm"
+                  className="field-input w-full px-4 py-2.5 text-sm"
                 />
               </div>
 
               {filteredEmails.length === 0 ? (
-                <div className="mt-6 rounded-xl border border-dashed border-slate-700 p-10 text-center">
-                  <p className="font-semibold text-white">
+                <div className="mt-6 rounded-xl border border-dashed border-[#263247] p-10 text-center">
+                  <p className="font-semibold text-[#F1F5F9]">
                     No emails match this filter yet
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-[#A1AEC2]">
                     Run AI Autopilot from your Dashboard or open an Opportunity
                     to generate and send customized emails.
                   </p>
                 </div>
               ) : (
                 <div className="mt-5 space-y-4">
-                  {filteredEmails.map((email) => (
+                  {filteredEmails.map((email) => {
+                    const lowerTo = (email.toEmail || "").trim().toLowerCase();
+                    const isMissingEmail =
+                      !lowerTo ||
+                      !lowerTo.includes("@") ||
+                      lowerTo === "recipient@example.com";
+                    const isBlockedNonBuyer =
+                      !isMissingEmail &&
+                      (/^(careers?|jobs?|hr|recruit\w*|talent|hiring|support|helpdesk|noreply|no-reply|privacy|legal|press|media|editor\w*|billing|accounts)[.\-_@]/i.test(
+                        lowerTo
+                      ) ||
+                        /@(.*\.)?(opengov|projectstoday|tendersontime|indiamart|justdial|reuters|bloomberg|indiatimes|moneycontrol|livemint)\./i.test(
+                          lowerTo
+                        ));
+                    const draftReason =
+                      email.status !== "DRAFT"
+                        ? null
+                        : isMissingEmail
+                          ? {
+                              label: "Waiting: Missing contact email",
+                              cls: "border-[#FBBF24]/35 bg-[#FBBF24]/10 text-[#FDE68A]",
+                            }
+                          : isBlockedNonBuyer
+                            ? {
+                                label: "Blocked: HR / directory inbox",
+                                cls: "border-[#FB7185]/35 bg-[#FB7185]/10 text-[#FDA4AF]",
+                              }
+                            : {
+                                label: "Ready for next auto-send",
+                                cls: "border-[#2DD4BF]/35 bg-[#2DD4BF]/10 text-[#5EEAD4]",
+                              };
+
+                    return (
                     <article
                       key={email.id}
-                      className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5"
+                      className="rounded-xl border border-[#263247] bg-[#0D1220] p-5"
                     >
                       {/* Email Header Metadata */}
-                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-800/80 pb-3.5">
+                      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#263247]/80 pb-3.5">
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
                                 email.status === "SENT"
-                                  ? "border border-emerald-500/30 bg-emerald-500/15 text-emerald-300"
-                                  : "border border-amber-500/30 bg-amber-500/15 text-amber-300"
+                                  ? "border border-[#34D399]/35 bg-[#34D399]/10 text-[#6EE7B7]"
+                                  : "border border-[#FBBF24]/35 bg-[#FBBF24]/10 text-[#FDE68A]"
                               }`}
                             >
                               {email.status}
                             </span>
-                            <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-2.5 py-0.5 text-[10px] font-bold text-blue-300">
+                            {draftReason && (
+                              <span
+                                className={`rounded-full border px-2.5 py-0.5 text-[10px] font-semibold ${draftReason.cls}`}
+                              >
+                                {draftReason.label}
+                              </span>
+                            )}
+                            <span className="rounded-full border border-[#5B8CFF]/35 bg-[#5B8CFF]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#93C5FD]">
                               {email.isFollowUp
                                 ? `Follow-Up #${email.sequenceStep} · Day ${email.dayNumber}`
                                 : "Initial Outreach · Day 1"}
@@ -975,7 +1014,8 @@ export default function EmailsAnalyticsBoardPage() {
                         </form>
                       )}
                     </article>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </section>

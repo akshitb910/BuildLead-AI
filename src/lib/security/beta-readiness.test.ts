@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { parseProjectFromSource } from "@/src/lib/discovery/parse-project";
+import { isNonBuyerEmailAddress } from "@/src/lib/intelligence/find-contacts";
 import { classifyMatchScore } from "@/src/lib/matching/score-opportunity";
+import { verifyAndPolishEmailContent } from "@/src/lib/outreach/email-quality";
 import { PLAN_LIMITS } from "@/src/lib/quotas/usage";
 import {
   getConfiguredSupportInbox,
@@ -10,6 +13,63 @@ import { isValidEmailAddress } from "@/src/lib/security/validation";
 import { isAuthorizedWorkerRequest } from "@/src/lib/jobs/queue";
 
 describe("BuildLead AI beta readiness & security invariants", () => {
+  describe("lead & contact quality guards", () => {
+    it("rejects directory and tender-aggregator portals as fake projects", () => {
+      expect(
+        parseProjectFromSource({
+          url: "https://www.projectstoday.com/",
+          title: "Projects Today: Project Leads & Tender Intelligence India",
+          markdown:
+            "Projects Today tracks upcoming tenders and project leads across India.",
+        })
+      ).toBeNull();
+
+      expect(
+        parseProjectFromSource({
+          url: "https://www.indiamart.com/proddetail/porcelain-tiles.html",
+          title: "Verified Suppliers of Porcelain Tiles in India",
+          markdown: "Find verified suppliers and dealers across India.",
+        })
+      ).toBeNull();
+    });
+
+    it("blocks HR, careers, support, press, and unrelated aggregator/news emails while allowing real buyers", () => {
+      expect(isNonBuyerEmailAddress("careers@juniperhotels.com")).toBe(true);
+      expect(isNonBuyerEmailAddress("hr@builderco.in")).toBe(true);
+      expect(isNonBuyerEmailAddress("jobs@hospitalgroup.org")).toBe(true);
+      expect(isNonBuyerEmailAddress("procurement-support@opengov.com")).toBe(
+        true
+      );
+      expect(isNonBuyerEmailAddress("editor@economictimes.indiatimes.com")).toBe(
+        true
+      );
+      expect(isNonBuyerEmailAddress("noreply@hotel.com")).toBe(true);
+
+      // Legitimate B2B procurement & leadership contacts must pass
+      expect(isNonBuyerEmailAddress("procurement@juniperhotels.com")).toBe(
+        false
+      );
+      expect(isNonBuyerEmailAddress("purchase@tajhotels.com")).toBe(false);
+      expect(isNonBuyerEmailAddress("rajesh.sharma@lodhagroup.com")).toBe(
+        false
+      );
+    });
+
+    it("rewrites awkward informal keyword subjects into crisp executive B2B subjects", () => {
+      const cleaned = verifyAndPolishEmailContent({
+        subject:
+          "Re: all sizes best quality supply for Projects Today: Project Leads",
+        body: "Hello Team,\n\nWe manufacture vitrified porcelain tiles for hospitality projects.",
+        businessName: "Elgres",
+        organizationName: "Juniper Hotels",
+      });
+      expect(cleaned.subject).toBe(
+        "Re: Supply partnership inquiry — Elgres x Juniper Hotels"
+      );
+      expect(cleaned.subject.toLowerCase()).not.toContain("all sizes");
+    });
+  });
+
   describe("classifyMatchScore", () => {
     it("classifies transparent match tiers accurately", () => {
       expect(classifyMatchScore(92)).toEqual({

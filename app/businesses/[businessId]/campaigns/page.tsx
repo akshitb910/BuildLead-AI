@@ -223,7 +223,7 @@ export default function CampaignsPage() {
             <button
               type="submit"
               disabled={creating}
-              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
+              className="rounded-xl btn-primary px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
             >
               {creating ? "Creating..." : "Create Campaign"}
             </button>

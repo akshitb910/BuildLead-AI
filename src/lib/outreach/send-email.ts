@@ -2,6 +2,7 @@ import { recordAuditLog } from "@/src/lib/audit/log";
 import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import { isNonBuyerEmailAddress } from "@/src/lib/intelligence/find-contacts";
 import {
   convertPlainEmailToCleanHtml,
   verifyAndPolishEmailContent,
@@ -321,6 +322,14 @@ export async function sendApprovedEmailDraft(params: {
   }
 
   const normalizedTo = draft.toEmail.trim().toLowerCase();
+
+  // Quality guard: never send B2B sales outreach to HR/careers, support, legal, or aggregator/news domains
+  if (isNonBuyerEmailAddress(normalizedTo)) {
+    await revertToDraft();
+    throw new Error(
+      `Blocked non-buyer inbox (${normalizedTo}): HR, careers, support, and directory/news addresses are excluded to protect deliverability.`
+    );
+  }
 
   // Suppression guard 1: per-business permanent opt-out / unsubscribe list
   const optOutCheck = await isEmailSuppressed(

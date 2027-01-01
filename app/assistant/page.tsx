@@ -32,7 +32,7 @@ export default async function AssistantPage({
 
   return (
     <main className="animate-page-in relative flex min-h-screen flex-col text-[#F1F5F9]">
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050811]/80 backdrop-blur-xl">
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0A0F1B]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
           <Link href="/dashboard" className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-sky-400 text-white shadow-md shadow-blue-500/25">

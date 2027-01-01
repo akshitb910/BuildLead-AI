@@ -311,7 +311,7 @@ export default function ProductsPage() {
                           type="button"
                           onClick={() => saveEdit(product.id)}
                           disabled={saving}
-                          className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
+                          className="rounded-xl btn-primary px-4 py-2 text-xs font-semibold text-white transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
                         >
                           {saving ? "Saving..." : "Save changes"}
                         </button>

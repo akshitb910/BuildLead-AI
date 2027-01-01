@@ -64,10 +64,32 @@ export default async function SettingsPage() {
         : "Requires RESEND_API_KEY in server environment variables.",
     },
     {
+      name: "Inbound Reply & Bounce Webhooks (Resend)",
+      state: process.env.RESEND_WEBHOOK_SECRET?.trim()
+        ? "Active"
+        : "Not Configured",
+      detail: process.env.RESEND_WEBHOOK_SECRET?.trim()
+        ? "Automatic reply stop-on-reply and hard-bounce permanent suppression active."
+        : "Set RESEND_WEBHOOK_SECRET in Vercel and point Resend webhooks to https://buildlead.akshitb.com/api/webhooks/resend.",
+    },
+    {
+      name: "Contact Form Support Inbox",
+      state:
+        process.env.SUPPORT_EMAIL?.trim() ||
+        process.env.CONTACT_NOTIFICATION_EMAIL?.trim()
+          ? "Active"
+          : "Fallback Active",
+      detail:
+        process.env.SUPPORT_EMAIL?.trim() ||
+        process.env.CONTACT_NOTIFICATION_EMAIL?.trim()
+          ? "Contact page submissions save to PostgreSQL and forward straight to your configured support inbox."
+          : "Submissions save to PostgreSQL; set SUPPORT_EMAIL in Vercel to receive instant email notifications.",
+    },
+    {
       name: "Background Scheduled Worker (Cron)",
       state: cronActive ? "Active" : "Not Configured",
       detail: cronActive
-        ? "CRON_SECRET configured for 30-minute scheduled worker ticks."
+        ? "CRON_SECRET configured for 15-minute scheduled discovery, outreach, and 30-day follow-up ticks."
         : "Set CRON_SECRET in Vercel and GitHub Actions Secrets.",
     },
     {

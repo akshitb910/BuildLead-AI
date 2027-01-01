@@ -417,7 +417,7 @@ export default function AnalyticsPage() {
                     type="button"
                     onClick={saveSchedule}
                     disabled={savingSchedule}
-                    className="w-full rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
+                    className="w-full rounded-xl btn-primary px-4 py-2.5 text-sm font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
                   >
                     {savingSchedule ? "Saving..." : "Save Schedule"}
                   </button>

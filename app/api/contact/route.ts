@@ -6,6 +6,10 @@ import {
   getConfiguredSupportInbox,
   isHoneypotTriggered,
 } from "@/src/lib/security/beta-helpers";
+import {
+  checkPersistentRateLimit,
+  extractClientIp,
+} from "@/src/lib/security/rate-limit";
 import { isValidEmailAddress } from "@/src/lib/security/validation";
 
 let supportTableReady = false;
@@ -26,26 +30,16 @@ async function ensureSupportInquiryTable(): Promise<void> {
   supportTableReady = true;
 }
 
-const ipRateWindow = new Map<string, { count: number; resetAt: number }>();
-
-function checkContactRateLimit(key: string, maxPerHour = 8): boolean {
-  const now = Date.now();
-  const entry = ipRateWindow.get(key);
-  if (!entry || now > entry.resetAt) {
-    ipRateWindow.set(key, { count: 1, resetAt: now + 3_600_000 });
-    return true;
-  }
-  if (entry.count >= maxPerHour) return false;
-  entry.count += 1;
-  return true;
-}
-
 export async function POST(request: Request) {
   try {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      "anonymous";
-    if (!checkContactRateLimit(ip)) {
+    const ip = extractClientIp(request);
+    const rate = await checkPersistentRateLimit({
+      namespace: "contact_form",
+      key: ip,
+      maxRequests: 8,
+      windowSeconds: 3600,
+    });
+    if (!rate.allowed) {
       return NextResponse.json(
         { error: "Too many submissions. Please try again later." },
         { status: 429 }

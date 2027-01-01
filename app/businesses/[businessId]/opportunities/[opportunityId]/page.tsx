@@ -479,7 +479,7 @@ export default function OpportunityDetailsPage() {
               type="button"
               onClick={handleEnrich}
               disabled={enriching}
-              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
+              className="rounded-xl btn-primary px-4 py-2 text-xs font-semibold text-white shadow-md shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
             >
               {enriching ? "Enriching..." : "Run AI Lead Intelligence"}
             </button>
@@ -888,7 +888,7 @@ export default function OpportunityDetailsPage() {
                 <button
                   type="submit"
                   disabled={savingContact}
-                  className="rounded-lg bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
+                  className="rounded-lg btn-primary px-4 py-2 text-xs font-semibold text-white transition hover:from-blue-500 hover:to-indigo-500 disabled:opacity-50"
                 >
                   {savingContact ? "Saving..." : "Save & Link Contact"}
                 </button>

@@ -248,7 +248,7 @@ export default function OpportunitiesPage() {
             </a>
             <Link
               href={`/businesses/${businessId}/opportunities/new`}
-              className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
+              className="rounded-xl btn-primary px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
             >
               + Add Manually
             </Link>
@@ -302,7 +302,7 @@ export default function OpportunitiesPage() {
                   onClick={() => setStatusFilter(tab)}
                   className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-sm shadow-blue-600/30"
+                      ? "btn-primary text-white shadow-sm shadow-blue-600/30"
                       : "border border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-700 hover:text-slate-200"
                   }`}
                 >
@@ -543,7 +543,7 @@ export default function OpportunitiesPage() {
                       </button>
                       <Link
                         href={`/businesses/${businessId}/opportunities/${opportunity.id}`}
-                        className="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
+                        className="rounded-xl btn-primary px-4 py-2 text-xs font-semibold text-white shadow-sm shadow-blue-600/25 transition hover:from-blue-500 hover:to-indigo-500"
                       >
                         AI Intelligence &amp; Email →
                       </Link>

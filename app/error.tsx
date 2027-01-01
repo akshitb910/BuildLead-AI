@@ -14,6 +14,17 @@ export default function GlobalAppError({
 }) {
   useEffect(() => {
     console.error("BuildLead AI route error:", error);
+    void fetch("/api/monitoring/client-error", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        message: error?.message || "Client route error",
+        digest: error?.digest || null,
+        route:
+          typeof window !== "undefined" ? window.location.pathname : null,
+      }),
+      keepalive: true,
+    }).catch(() => undefined);
   }, [error]);
 
   return (

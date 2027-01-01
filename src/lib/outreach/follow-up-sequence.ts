@@ -3,6 +3,7 @@ import { recordAuditLog } from "@/src/lib/audit/log";
 import { getUserContactProfile } from "@/src/lib/auth/verify-contact";
 import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
+import { isNonBuyerEmailAddress } from "@/src/lib/intelligence/find-contacts";
 import {
   buildCleanGreeting,
   cleanProjectTitleForEmail,
@@ -364,8 +365,14 @@ export async function runDailyFollowUpSequence(params: {
 
   for (const lead of leadsRes.rows) {
     if (followUpsGenerated >= maxThisCycle) break;
-    // Skip if a follow-up draft is already queued or address bounced/complained
-    if (lead.draftCount > 0 || lead.bounceCount > 0) continue;
+    // Skip if a follow-up draft is already queued, address bounced, or address is a non-buyer HR/aggregator inbox
+    if (
+      lead.draftCount > 0 ||
+      lead.bounceCount > 0 ||
+      isNonBuyerEmailAddress(lead.toEmail)
+    ) {
+      continue;
+    }
 
     const check = evaluateFollowUpEligibility({
       opportunityStatus: lead.status,

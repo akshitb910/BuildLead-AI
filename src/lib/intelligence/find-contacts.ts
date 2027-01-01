@@ -37,6 +37,33 @@ const IGNORED_EMAIL_DOMAINS = new Set([
   "twitter.com",
   "instagram.com",
   "google.com",
+  // Aggregators, tender portals, SaaS directories & news publishers (not project buyers)
+  "opengov.com",
+  "projectstoday.com",
+  "tendersontime.com",
+  "tenderdetail.com",
+  "tendersinfo.com",
+  "indiamart.com",
+  "tradeindia.com",
+  "justdial.com",
+  "sulekha.com",
+  "naukri.com",
+  "indeed.com",
+  "glassdoor.com",
+  "reuters.com",
+  "bloomberg.com",
+  "indiatimes.com",
+  "economictimes.indiatimes.com",
+  "moneycontrol.com",
+  "livemint.com",
+  "business-standard.com",
+  "thehindu.com",
+  "ndtv.com",
+  "hindustantimes.com",
+  "indianexpress.com",
+  "constructionweekonline.in",
+  "constructionweekonline.com",
+  "realtyplusmag.com",
 ]);
 
 const IGNORED_EMAIL_PREFIXES = [
@@ -45,12 +72,85 @@ const IGNORED_EMAIL_PREFIXES = [
   "donotreply",
   "mailer-daemon",
   "postmaster",
+  "hostmaster",
+  "webmaster",
   "abuse",
   "privacy",
   "gdpr",
+  "dpo",
   "legal",
+  "compliance",
+  "security",
   "unsubscribe",
+  // Non-buyer HR, recruiting, support, press & billing inboxes
+  "careers",
+  "career",
+  "jobs",
+  "job",
+  "hr",
+  "humanresources",
+  "recruit",
+  "recruiting",
+  "recruitment",
+  "talent",
+  "hiring",
+  "internship",
+  "internships",
+  "support",
+  "help",
+  "helpdesk",
+  "customersupport",
+  "customercare",
+  "care",
+  "billing",
+  "accounts",
+  "invoice",
+  "press",
+  "media",
+  "pr",
+  "editor",
+  "editorial",
+  "newsroom",
+  "ads",
+  "advertising",
+  "feedback",
+  "complaints",
+  "grievance",
+  "investor",
+  "investors",
 ];
+
+/**
+ * Returns true if an email belongs to an HR/recruiting, support, legal,
+ * automated mailer, or news/aggregator domain that should NEVER receive B2B
+ * sales outreach.
+ */
+export function isNonBuyerEmailAddress(email: string | null | undefined): boolean {
+  if (!email || typeof email !== "string") return true;
+  const trimmed = email.trim().toLowerCase();
+  const atIdx = trimmed.indexOf("@");
+  if (atIdx <= 0 || atIdx === trimmed.length - 1) return true;
+
+  const local = trimmed.slice(0, atIdx);
+  const domain = trimmed.slice(atIdx + 1);
+
+  if (
+    IGNORED_EMAIL_DOMAINS.has(domain) ||
+    Array.from(IGNORED_EMAIL_DOMAINS).some((d) => domain.endsWith(`.${d}`))
+  ) {
+    return true;
+  }
+
+  return IGNORED_EMAIL_PREFIXES.some(
+    (prefix) =>
+      local === prefix ||
+      local.startsWith(`${prefix}.`) ||
+      local.startsWith(`${prefix}-`) ||
+      local.startsWith(`${prefix}_`) ||
+      local.endsWith(`-${prefix}`) ||
+      local.endsWith(`_${prefix}`)
+  );
+}
 
 function inferRoleFromEmail(email: string): { fullName: string; role: string } {
   const local = email.split("@")[0].toLowerCase();
@@ -442,11 +542,8 @@ export function extractPublishedContactsFromText(params: {
     .filter((email) => {
       const [local, domain] = email.split("@");
       if (!local || !domain) return false;
-      if (IGNORED_EMAIL_DOMAINS.has(domain)) return false;
       if (/\.(png|jpg|jpeg|svg|webp|gif|css|js)$/i.test(domain)) return false;
-      if (IGNORED_EMAIL_PREFIXES.some((prefix) => local.startsWith(prefix))) {
-        return false;
-      }
+      if (isNonBuyerEmailAddress(email)) return false;
       return true;
     })
     .sort(

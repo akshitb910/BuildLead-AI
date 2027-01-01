@@ -1,8 +1,26 @@
 import { NextResponse } from "next/server";
 import { requestLoginOtp } from "@/src/lib/auth/verify-contact";
+import {
+  checkPersistentRateLimit,
+  extractClientIp,
+} from "@/src/lib/security/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    const ip = extractClientIp(request);
+    const rate = await checkPersistentRateLimit({
+      namespace: "otp_request_ip",
+      key: ip,
+      maxRequests: 12,
+      windowSeconds: 900,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many verification code requests. Please wait a few minutes." },
+        { status: 429 }
+      );
+    }
+
     let body: Record<string, unknown>;
     try {
       const parsed = await request.json();

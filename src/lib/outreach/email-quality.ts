@@ -79,6 +79,9 @@ export function cleanProjectTitleForEmail(rawTitle: string): {
  * - Replaces unresolved placeholders ([Your Name], [Company], etc.)
  * - Strips hollow spam clichés ("I hope this email finds you well.")
  */
+const INFORMAL_SUBJECT_PATTERN =
+  /\b(all sizes|best quality|best price|cheapest|lowest price|100% quality|super quality|good quality|top quality supply|all types of)\b/i;
+
 export function verifyAndPolishEmailContent(params: {
   subject: string;
   body: string;
@@ -97,10 +100,25 @@ export function verifyAndPolishEmailContent(params: {
     .trim()
     .slice(0, 140);
 
-  if (!subject) {
-    subject = params.businessName
-      ? `Partnership inquiry — ${params.businessName}`
-      : "B2B Partnership Inquiry";
+  const isReplyThread = /^re:\s*/i.test(subject);
+  const subjectCore = subject.replace(/^re:\s*/i, "").trim();
+
+  if (
+    !subjectCore ||
+    INFORMAL_SUBJECT_PATTERN.test(subjectCore) ||
+    subjectCore.length < 6
+  ) {
+    const cleanOrg = params.organizationName?.trim();
+    const cleanBiz = params.businessName?.trim();
+    const base =
+      cleanOrg && cleanBiz
+        ? `Supply partnership inquiry — ${cleanBiz} x ${cleanOrg}`
+        : cleanOrg
+          ? `Project supply inquiry — ${cleanOrg}`
+          : cleanBiz
+            ? `Supply partnership inquiry — ${cleanBiz}`
+            : "B2B Supply Partnership Inquiry";
+    subject = isReplyThread ? `Re: ${base}` : base;
   }
 
   let body = (params.body || "").replace(/\r\n/g, "\n").trim();

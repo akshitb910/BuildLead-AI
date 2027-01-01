@@ -5,6 +5,7 @@ import {
   processQueuedJobsBatch,
   runOptedInOutreachAndFollowUpCycle,
 } from "@/src/lib/jobs/processor";
+import { recordRuntimeError } from "@/src/lib/monitoring/report-error";
 import { timingSafeStringEqual } from "@/src/lib/security/validation";
 
 /**
@@ -53,6 +54,11 @@ async function handleWorkerTick(request: Request) {
     });
   } catch (error) {
     console.error("Worker tick failed:", error);
+    await recordRuntimeError({
+      source: "WORKER",
+      route: "/api/worker/tick",
+      message: error instanceof Error ? error.message : "Worker tick failed",
+    });
     return NextResponse.json(
       { error: "Background worker tick failed" },
       { status: 500 }

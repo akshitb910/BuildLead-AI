@@ -353,7 +353,7 @@ export default function AutoSendPeoplePage() {
             <button
               type="submit"
               disabled={Boolean(sendingBrand) || !brandName.trim()}
-              className="shrink-0 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-3 text-sm font-bold text-white shadow-md transition hover:brightness-110 disabled:opacity-50"
+              className="shrink-0 rounded-xl btn-primary px-6 py-3 text-sm font-bold text-white shadow-md transition hover:brightness-110 disabled:opacity-50"
             >
               {sendingBrand === brandName && brandName
                 ? "Finding & Sending..."

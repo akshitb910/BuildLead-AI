@@ -287,7 +287,7 @@ function BillingContent() {
                           Current Plan
                         </span>
                       ) : tier === "PRO" ? (
-                        <span className="rounded-full bg-gradient-to-r from-blue-600 to-indigo-600 px-3 py-1 text-xs font-bold text-white">
+                        <span className="rounded-full btn-primary px-3 py-1 text-xs font-bold text-white">
                           Most Popular
                         </span>
                       ) : tier === "ENTERPRISE" ? (
@@ -373,7 +373,7 @@ function BillingContent() {
                         onClick={() => startCheckout(tier)}
                         className={`mt-6 rounded-xl px-4 py-3 text-sm font-semibold transition disabled:opacity-50 ${
                           tier === "PRO"
-                            ? "bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-600/25 hover:from-blue-500 hover:to-indigo-500"
+                            ? "btn-primary text-white shadow-lg shadow-blue-600/25 hover:from-blue-500 hover:to-indigo-500"
                             : "bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg shadow-cyan-600/20 hover:brightness-110"
                         }`}
                       >
