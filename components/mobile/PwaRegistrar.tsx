@@ -21,17 +21,9 @@ export default function PwaRegistrar() {
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    let refreshing = false;
-
     if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.addEventListener("controllerchange", () => {
-        if (refreshing) return;
-        refreshing = true;
-        window.location.reload();
-      });
-
       navigator.serviceWorker
-        .register("/sw.js", { scope: "/" })
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
         .then((registration) => {
           if (registration.waiting) {
             setWaitingWorker(registration.waiting);

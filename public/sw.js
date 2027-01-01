@@ -1,9 +1,8 @@
-// BuildLead AI Production PWA Service Worker (v2)
-// - Precaches only safe public shell assets (/offline + brand icons).
-// - Caches immutable Next.js static bundles & fonts safely.
-// - NEVER caches /api/*, auth/OTP endpoints, or authenticated HTML pages.
-// - Serves /offline gracefully when navigation fails offline.
-const CACHE_VERSION = "buildlead-ai-v2";
+// BuildLead AI Production PWA Service Worker (v3)
+// - Auto-activates immediately (skipWaiting + clients.claim) to evict stale caches.
+// - Never interferes with redirects, /api/*, auth, or authenticated pages.
+// - Only serves /offline when a navigation request genuinely fails while offline.
+const CACHE_VERSION = "buildlead-ai-v3";
 const OFFLINE_URL = "/offline";
 const PRECACHE_URLS = [
   OFFLINE_URL,
@@ -15,6 +14,7 @@ const PRECACHE_URLS = [
 ];
 
 self.addEventListener("install", (event) => {
+  self.skipWaiting();
   event.waitUntil(
     caches
       .open(CACHE_VERSION)
@@ -51,7 +51,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Strictly NEVER cache APIs, auth, OTP, or downloads
+  // Strictly NEVER intercept APIs, auth, OTP, or binary downloads
   if (
     url.pathname.startsWith("/api/") ||
     url.pathname.startsWith("/downloads/")
@@ -59,18 +59,27 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: always network-first, fall back to /offline if unreachable
+  // Navigation requests: network-first; follow redirects cleanly and only show /offline on real network failure
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req).catch(async () => {
-        const cached = await caches.match(OFFLINE_URL);
-        return (
-          cached ||
-          new Response(
-            "<!doctype html><html><body style='background:#050811;color:#fff;font-family:sans-serif;padding:2rem;text-align:center'><h1>BuildLead AI — Offline</h1><p>Please check your internet connection and reload.</p></body></html>",
-            { headers: { "Content-Type": "text/html; charset=utf-8" } }
-          )
-        );
+        // Retry once with standard fetch before falling back to /offline
+        try {
+          return await fetch(req.url, {
+            credentials: "same-origin",
+            cache: "no-store",
+            redirect: "follow",
+          });
+        } catch {
+          const cached = await caches.match(OFFLINE_URL);
+          return (
+            cached ||
+            new Response(
+              "<!doctype html><html><body style='background:#080B14;color:#F1F5F9;font-family:sans-serif;padding:2rem;text-align:center'><h1>BuildLead AI — Offline</h1><p>Please check your internet connection and reload.</p></body></html>",
+              { headers: { "Content-Type": "text/html; charset=utf-8" } }
+            )
+          );
+        }
       })
     );
     return;

@@ -9,7 +9,7 @@ function createPool(): Pool {
 
   const pgPool = new Pool({
     connectionString,
-    max: process.env.NODE_ENV === "production" ? 5 : 10,
+    max: 10,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 12_000,
     statement_timeout: 25_000,
@@ -24,10 +24,7 @@ function createPool(): Pool {
 }
 
 export const pool: Pool = globalForPool.__buildleadPgPool ?? createPool();
-
-if (process.env.NODE_ENV !== "production") {
-  globalForPool.__buildleadPgPool = pool;
-}
+globalForPool.__buildleadPgPool = pool;
 
 export async function query<T extends QueryResultRow = QueryResultRow>(
   text: string,

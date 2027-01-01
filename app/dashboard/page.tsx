@@ -4,12 +4,8 @@ import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
 import BrandMark from "@/components/ui/BrandMark";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
 import { pool } from "@/src/lib/db/pool";
-import { ensureBackgroundWorkerSchema } from "@/src/lib/jobs/schema";
 import { classifyMatchScore } from "@/src/lib/matching/score-opportunity";
-import {
-  getUserDailyEmailQuota,
-  getUserEffectivePlan,
-} from "@/src/lib/quotas/usage";
+import { getUserEffectivePlan } from "@/src/lib/quotas/usage";
 import {
   ArrowRight,
   ExternalLink,
@@ -64,34 +60,50 @@ export default async function DashboardPage() {
   const user = await getUserByEmail(session.user.email);
   if (!user) redirect("/login");
 
-  await ensureBackgroundWorkerSchema().catch(() => undefined);
+  const now = new Date();
+  const dayStartIso = new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0)
+  ).toISOString();
 
-  const [businessesRes, userPlan, dailyQuota] = await Promise.all([
-    pool.query<Business>(
+  // Execute all dashboard queries in ONE parallel wave (zero DDL on page load, zero duplicate plan lookups)
+  const [
+    businessesRes,
+    userPlan,
+    opportunitiesRes,
+    contactsRes,
+    summaryCountsRes,
+    workerRes,
+  ] = await Promise.all([
+    pool.query<
+      Business & {
+        productCount: number;
+        scheduleEnabled: boolean | null;
+        scheduleInterval: number | null;
+        scheduleLastSuccessAt: string | null;
+        scheduleNextRunAt: string | null;
+        scheduleLastError: string | null;
+      }
+    >(
       `
-      SELECT "id", "name", "industry", "location"
-      FROM "business"
-      WHERE "userId" = $1
-      ORDER BY "createdAt" DESC, "id" DESC
+      SELECT
+        b."id",
+        b."name",
+        b."industry",
+        b."location",
+        (SELECT COUNT(*)::int FROM "product" p WHERE p."businessId" = b."id") AS "productCount",
+        ds."enabled" AS "scheduleEnabled",
+        ds."intervalMinutes" AS "scheduleInterval",
+        ds."lastSuccessAt" AS "scheduleLastSuccessAt",
+        ds."nextRunAt" AS "scheduleNextRunAt",
+        ds."lastError" AS "scheduleLastError"
+      FROM "business" b
+      LEFT JOIN "discoverySchedule" ds ON ds."businessId" = b."id"
+      WHERE b."userId" = $1
+      ORDER BY b."createdAt" DESC, b."id" DESC
       `,
       [user.id]
     ),
     getUserEffectivePlan(user.id),
-    getUserDailyEmailQuota(user.id),
-  ]);
-
-  const businesses = businessesRes.rows;
-  const primaryBusiness = businesses[0] ?? null;
-  const canAddBusiness = businesses.length < userPlan.limits.maxBusinesses;
-
-  const [
-    opportunitiesRes,
-    contactsRes,
-    outreachRes,
-    productsCountRes,
-    scheduleRes,
-    workerRes,
-  ] = await Promise.all([
     pool.query<OpportunityRow>(
       `
       SELECT
@@ -118,7 +130,7 @@ export default async function DashboardPage() {
       ) s ON TRUE
       WHERE b."userId" = $1
       ORDER BY o."relevanceScore" DESC NULLS LAST, o."discoveredAt" DESC, o."id" DESC
-      LIMIT 30
+      LIMIT 25
       `,
       [user.id]
     ),
@@ -141,7 +153,12 @@ export default async function DashboardPage() {
       `,
       [user.id]
     ),
-    pool.query<{ drafts: number; sent: number; totalContacts: number }>(
+    pool.query<{
+      drafts: number;
+      sent: number;
+      sentToday: number;
+      totalContacts: number;
+    }>(
       `
       SELECT
         (
@@ -157,33 +174,21 @@ export default async function DashboardPage() {
           WHERE b."userId" = $1 AND e."status" = 'SENT'
         ) AS sent,
         (
+          SELECT COUNT(*)::int FROM "email" e
+          INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+          INNER JOIN "business" b ON b."id" = ea."businessId"
+          WHERE b."userId" = $1
+            AND e."status" IN ('SENT', 'SENDING')
+            AND COALESCE(e."sentAt", e."createdAt") >= $2
+        ) AS "sentToday",
+        (
           SELECT COUNT(DISTINCT o."contactId")::int FROM "opportunity" o
           INNER JOIN "business" b ON b."id" = o."businessId"
           WHERE b."userId" = $1 AND o."contactId" IS NOT NULL
         ) AS "totalContacts"
       `,
-      [user.id]
+      [user.id, dayStartIso]
     ),
-    primaryBusiness
-      ? pool.query<{ count: number }>(
-          `SELECT COUNT(*)::int AS count FROM "product" WHERE "businessId" = $1`,
-          [primaryBusiness.id]
-        )
-      : Promise.resolve({ rows: [{ count: 0 }] }),
-    primaryBusiness
-      ? pool
-          .query<{
-            enabled: boolean;
-            intervalMinutes: number;
-            lastSuccessAt: string | null;
-            nextRunAt: string | null;
-            lastError: string | null;
-          }>(
-            `SELECT "enabled", "intervalMinutes", "lastSuccessAt", "nextRunAt", "lastError" FROM "discoverySchedule" WHERE "businessId" = $1 LIMIT 1`,
-            [primaryBusiness.id]
-          )
-          .catch(() => ({ rows: [] }))
-      : Promise.resolve({ rows: [] }),
     pool
       .query<{ status: string; lastHeartbeatAt: string; isAlive: boolean }>(
         `SELECT "status", "lastHeartbeatAt", ("lastHeartbeatAt" > NOW() - INTERVAL '45 minutes') AS "isAlive" FROM "workerHeartbeat" ORDER BY "lastHeartbeatAt" DESC LIMIT 1`
@@ -191,11 +196,34 @@ export default async function DashboardPage() {
       .catch(() => ({ rows: [] })),
   ]);
 
+  const businesses = businessesRes.rows;
+  const primaryBusiness = businesses[0] ?? null;
+  const canAddBusiness = businesses.length < userPlan.limits.maxBusinesses;
+
   const opportunities = opportunitiesRes.rows;
   const contacts = contactsRes.rows;
-  const counts = outreachRes.rows[0] ?? { drafts: 0, sent: 0, totalContacts: 0 };
-  const productCount = productsCountRes.rows[0]?.count ?? 0;
-  const schedule = scheduleRes.rows[0] ?? null;
+  const counts = summaryCountsRes.rows[0] ?? {
+    drafts: 0,
+    sent: 0,
+    sentToday: 0,
+    totalContacts: 0,
+  };
+  const dailyQuota = {
+    dailyEmailsSent: {
+      used: counts.sentToday,
+      limit: userPlan.limits.dailyEmailLimit,
+    },
+  };
+  const productCount = primaryBusiness?.productCount ?? 0;
+  const schedule = primaryBusiness
+    ? {
+        enabled: Boolean(primaryBusiness.scheduleEnabled),
+        intervalMinutes: primaryBusiness.scheduleInterval ?? 30,
+        lastSuccessAt: primaryBusiness.scheduleLastSuccessAt,
+        nextRunAt: primaryBusiness.scheduleNextRunAt,
+        lastError: primaryBusiness.scheduleLastError,
+      }
+    : null;
   const latestWorker = workerRes.rows[0] ?? null;
 
   const highMatches = opportunities.filter(
