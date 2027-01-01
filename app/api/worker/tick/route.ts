@@ -3,15 +3,17 @@ import { isCronSecretConfigured } from "@/src/lib/autopilot/diagnostics";
 import {
   enqueueDueDiscoveryJobs,
   processQueuedJobsBatch,
+  runOptedInOutreachAndFollowUpCycle,
 } from "@/src/lib/jobs/processor";
 import { timingSafeStringEqual } from "@/src/lib/security/validation";
 
 /**
  * Protected serverless queue scheduler & worker tick endpoint.
- * Triggered by Vercel Schedules / GitHub Actions every 15-30 minutes with `CRON_SECRET`.
+ * Triggered by Vercel Schedules / GitHub Actions every 30 minutes with `CRON_SECRET`.
  * 1. Enqueues due opted-in discovery schedules into `backgroundJob` (idempotent).
- * 2. Claims & executes queued jobs atomically (`FOR UPDATE SKIP LOCKED`) within the serverless budget.
- * 3. Records live `workerHeartbeat` telemetry.
+ * 2. Claims & executes queued discovery & contact research jobs atomically.
+ * 3. Runs opted-in FULL_AUTOPILOT draft sweeps, new opportunity emails, and 30-day daily follow-ups.
+ * 4. Records live `workerHeartbeat` telemetry.
  */
 export const maxDuration = 60;
 
@@ -33,7 +35,13 @@ async function handleWorkerTick(request: Request) {
       workerId: "vercel-scheduler-tick",
       mode: "SERVERLESS_TICK",
       maxJobs: 2,
-      timeBudgetMs: 22_000,
+      timeBudgetMs: 18_000,
+    });
+
+    const elapsed = Date.now() - startedAt;
+    const outreachBudgetMs = Math.max(8_000, 38_000 - elapsed);
+    const outreach = await runOptedInOutreachAndFollowUpCycle({
+      timeBudgetMs: outreachBudgetMs,
     });
 
     return NextResponse.json({
@@ -41,6 +49,7 @@ async function handleWorkerTick(request: Request) {
       elapsedMs: Date.now() - startedAt,
       scheduled,
       batch,
+      outreach,
     });
   } catch (error) {
     console.error("Worker tick failed:", error);

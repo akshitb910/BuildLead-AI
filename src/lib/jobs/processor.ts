@@ -17,8 +17,13 @@ import {
   type BackgroundJobRecord,
 } from "@/src/lib/jobs/queue";
 import { ensureBackgroundWorkerSchema } from "@/src/lib/jobs/schema";
+import { runDailyFollowUpSequence } from "@/src/lib/outreach/follow-up-sequence";
+import { generateOutreachEmailDraft } from "@/src/lib/outreach/generate-email";
 import { sendViaResendWithFallback } from "@/src/lib/outreach/resend-from";
-import { isEmailDeliveryConfigured } from "@/src/lib/outreach/send-email";
+import {
+  isEmailDeliveryConfigured,
+  sendApprovedEmailDraft,
+} from "@/src/lib/outreach/send-email";
 
 type ScheduleConfig = {
   businessId: number;
@@ -658,4 +663,218 @@ export async function processQueuedJobsBatch(params: {
   }
 
   return { processed, succeeded, failed, retrying, details };
+}
+
+/**
+ * Runs autonomous outreach & 30-day daily follow-ups ONLY for businesses whose
+ * owner explicitly opted into FULL_AUTOPILOT + autoSendAuthorized.
+ * 1. Recovers any stale SENDING emails (>5m old) back to DRAFT.
+ * 2. Sweeps ready DRAFT emails (respecting daily quota & suppression).
+ * 3. Drafts & sends emails for newly discovered opportunities with valid contacts.
+ * 4. Runs the 30-day daily follow-up sequence until reply or Day 30.
+ */
+export async function runOptedInOutreachAndFollowUpCycle(params?: {
+  timeBudgetMs?: number;
+}): Promise<{
+  staleRecovered: number;
+  businessesChecked: number;
+  draftsSweptSent: number;
+  newEmailsSent: number;
+  followUpsSent: number;
+  errors: string[];
+}> {
+  const startedAt = Date.now();
+  const timeBudgetMs = Math.max(5_000, params?.timeBudgetMs ?? 18_000);
+
+  // 1. Recover any emails left stuck in SENDING after an earlier timeout
+  const recoveredRes = await pool
+    .query(
+      `
+      UPDATE "email"
+      SET "status" = 'DRAFT'
+      WHERE "status" = 'SENDING'
+        AND "createdAt" < NOW() - INTERVAL '5 minutes'
+      `
+    )
+    .catch(() => ({ rowCount: 0 }));
+  const staleRecovered = recoveredRes.rowCount ?? 0;
+
+  if (!isEmailDeliveryConfigured()) {
+    return {
+      staleRecovered,
+      businessesChecked: 0,
+      draftsSweptSent: 0,
+      newEmailsSent: 0,
+      followUpsSent: 0,
+      errors: [],
+    };
+  }
+
+  const bizRes = await pool.query<{
+    businessId: number;
+    userId: number;
+    userEmail: string;
+    userName: string | null;
+    businessName: string;
+    description: string | null;
+    scheduleEnabled: boolean | null;
+  }>(
+    `
+    SELECT
+      b."id" AS "businessId",
+      b."userId",
+      u."email" AS "userEmail",
+      u."name" AS "userName",
+      b."name" AS "businessName",
+      b."description",
+      ds."enabled" AS "scheduleEnabled"
+    FROM "business" b
+    INNER JOIN "user" u ON u."id" = b."userId"
+    LEFT JOIN "discoverySchedule" ds ON ds."businessId" = b."id"
+    WHERE ds."enabled" IS DISTINCT FROM false
+    ORDER BY b."id" ASC
+    LIMIT 20
+    `
+  );
+
+  let businessesChecked = 0;
+  let draftsSweptSent = 0;
+  let newEmailsSent = 0;
+  let followUpsSent = 0;
+  const errors: string[] = [];
+
+  for (const biz of bizRes.rows) {
+    if (Date.now() - startedAt >= timeBudgetMs) break;
+
+    const bp = parseBusinessBlueprint(biz.description);
+    // Strict safeguard: ONLY auto-send when owner explicitly opted into FULL_AUTOPILOT + autoSendAuthorized
+    if (
+      !bp.autopilotEnabled ||
+      bp.autopilotMode !== "FULL_AUTOPILOT" ||
+      bp.autoSendAuthorized !== true
+    ) {
+      continue;
+    }
+
+    businessesChecked += 1;
+
+    // A. Sweep ready DRAFT emails (up to 4 per tick per business)
+    try {
+      const draftsRes = await pool.query<{ id: number }>(
+        `
+        SELECT e."id"
+        FROM "email" e
+        INNER JOIN "emailAccount" ea ON ea."id" = e."emailAccountId"
+        WHERE ea."businessId" = $1
+          AND e."status" = 'DRAFT'
+          AND e."toEmail" IS NOT NULL
+          AND e."toEmail" LIKE '%@%.%'
+          AND lower(e."toEmail") <> 'recipient@example.com'
+        ORDER BY e."createdAt" ASC
+        LIMIT 4
+        `,
+        [biz.businessId]
+      );
+
+      for (const draft of draftsRes.rows) {
+        if (Date.now() - startedAt >= timeBudgetMs) break;
+        try {
+          await sendApprovedEmailDraft({
+            businessId: biz.businessId,
+            userId: biz.userId,
+            emailId: draft.id,
+            confirmed: true,
+          });
+          draftsSweptSent += 1;
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : "Draft send failed";
+          if (msg.toLowerCase().includes("daily email limit")) break;
+        }
+      }
+    } catch (err) {
+      errors.push(
+        `biz ${biz.businessId} draft sweep: ${err instanceof Error ? err.message : "error"}`
+      );
+    }
+
+    // B. Draft & send for newly discovered opportunities with valid contact email and no emails yet
+    if (Date.now() - startedAt < timeBudgetMs) {
+      try {
+        const newOppRes = await pool.query<{
+          opportunityId: number;
+          contactEmail: string;
+        }>(
+          `
+          SELECT o."id" AS "opportunityId", c."email" AS "contactEmail"
+          FROM "opportunity" o
+          INNER JOIN "contact" c ON c."id" = o."contactId"
+          WHERE o."businessId" = $1
+            AND o."status" IN ('DISCOVERED', 'QUALIFIED')
+            AND c."email" IS NOT NULL
+            AND c."email" LIKE '%@%.%'
+            AND lower(c."email") <> 'recipient@example.com'
+            AND NOT EXISTS (
+              SELECT 1 FROM "email" e WHERE e."opportunityId" = o."id"
+            )
+          ORDER BY o."relevanceScore" DESC NULLS LAST, o."discoveredAt" DESC
+          LIMIT 2
+          `,
+          [biz.businessId]
+        );
+
+        for (const opp of newOppRes.rows) {
+          if (Date.now() - startedAt >= timeBudgetMs) break;
+          try {
+            const generated = await generateOutreachEmailDraft({
+              businessId: biz.businessId,
+              opportunityId: opp.opportunityId,
+              userId: biz.userId,
+              userEmail: biz.userEmail,
+              userName: biz.userName,
+            });
+            await sendApprovedEmailDraft({
+              businessId: biz.businessId,
+              userId: biz.userId,
+              emailId: generated.email.id,
+              confirmed: true,
+            });
+            newEmailsSent += 1;
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : "New lead email failed";
+            if (msg.toLowerCase().includes("daily email limit")) break;
+          }
+        }
+      } catch (err) {
+        errors.push(
+          `biz ${biz.businessId} new outreach: ${err instanceof Error ? err.message : "error"}`
+        );
+      }
+    }
+
+    // C. Execute 30-day daily follow-ups for previously contacted leads (stops automatically on reply or Day 30)
+    if (Date.now() - startedAt < timeBudgetMs && bp.followUpEnabled) {
+      try {
+        const fu = await runDailyFollowUpSequence({
+          businessId: biz.businessId,
+          userId: biz.userId,
+          userEmail: biz.userEmail,
+          userName: biz.userName,
+        });
+        followUpsSent += fu.followUpsSent;
+      } catch (err) {
+        errors.push(
+          `biz ${biz.businessId} follow-up: ${err instanceof Error ? err.message : "error"}`
+        );
+      }
+    }
+  }
+
+  return {
+    staleRecovered,
+    businessesChecked,
+    draftsSweptSent,
+    newEmailsSent,
+    followUpsSent,
+    errors: errors.slice(0, 5),
+  };
 }

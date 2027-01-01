@@ -61,10 +61,9 @@ async function handleCronRun(request: Request) {
       WHERE (
         ds."id" IS NOT NULL
         AND ds."enabled" = true
-        AND (ds."nextRunAt" IS NULL OR ds."nextRunAt" <= NOW())
       )
       OR ds."id" IS NULL
-      ORDER BY ds."nextRunAt" ASC NULLS FIRST, b."id" ASC
+      ORDER BY ds."lastRunAt" ASC NULLS FIRST, b."id" ASC
       LIMIT 15
       `
     );
