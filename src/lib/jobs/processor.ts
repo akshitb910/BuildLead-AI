@@ -300,7 +300,7 @@ async function processDiscoveryJob(
           bucketMinutes: 24 * 60,
         }),
         payload: { opportunityId: cand.opportunityId },
-        priority: 15,
+        priority: 30,
         maxAttempts: 3,
       });
       if (enq.enqueued) contactJobsEnqueued += 1;
@@ -758,7 +758,7 @@ export async function runOptedInOutreachAndFollowUpCycle(params?: {
 
     businessesChecked += 1;
 
-    // A. Sweep ready DRAFT emails (up to 4 per tick per business)
+    // A. Sweep ready DRAFT emails (up to 6 per tick per business)
     try {
       const draftsRes = await pool.query<{ id: number }>(
         `
@@ -771,7 +771,7 @@ export async function runOptedInOutreachAndFollowUpCycle(params?: {
           AND e."toEmail" LIKE '%@%.%'
           AND lower(e."toEmail") <> 'recipient@example.com'
         ORDER BY e."createdAt" ASC
-        LIMIT 4
+        LIMIT 6
         `,
         [biz.businessId]
       );
@@ -788,7 +788,13 @@ export async function runOptedInOutreachAndFollowUpCycle(params?: {
           draftsSweptSent += 1;
         } catch (err) {
           const msg = err instanceof Error ? err.message : "Draft send failed";
-          if (msg.toLowerCase().includes("daily email limit")) break;
+          if (msg.toLowerCase().includes("daily email limit")) {
+            errors.push(`biz ${biz.businessId}: daily email quota reached`);
+            break;
+          }
+          if (errors.length < 5) {
+            errors.push(`biz ${biz.businessId} draft #${draft.id}: ${msg}`);
+          }
         }
       }
     } catch (err) {
@@ -817,7 +823,7 @@ export async function runOptedInOutreachAndFollowUpCycle(params?: {
               SELECT 1 FROM "email" e WHERE e."opportunityId" = o."id"
             )
           ORDER BY o."relevanceScore" DESC NULLS LAST, o."discoveredAt" DESC
-          LIMIT 2
+          LIMIT 3
           `,
           [biz.businessId]
         );
@@ -842,6 +848,9 @@ export async function runOptedInOutreachAndFollowUpCycle(params?: {
           } catch (err) {
             const msg = err instanceof Error ? err.message : "New lead email failed";
             if (msg.toLowerCase().includes("daily email limit")) break;
+            if (errors.length < 5) {
+              errors.push(`biz ${biz.businessId} opp #${opp.opportunityId}: ${msg}`);
+            }
           }
         }
       } catch (err) {

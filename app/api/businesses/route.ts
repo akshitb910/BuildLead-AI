@@ -10,6 +10,10 @@ import {
 } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import {
+  buildTimeBucketIdempotencyKey,
+  enqueueBackgroundJob,
+} from "@/src/lib/jobs/queue";
+import {
   getBusinessSubscription,
   getUserEffectivePlan,
 } from "@/src/lib/quotas/usage";
@@ -332,12 +336,20 @@ export async function POST(request: Request) {
       }
 
       let targetRule = null;
-      if (
-        body.targetRules &&
+      const rawTargetRules =
+        (body.targetRules &&
         typeof body.targetRules === "object" &&
         !Array.isArray(body.targetRules)
-      ) {
-        const tr = body.targetRules as Record<string, unknown>;
+          ? body.targetRules
+          : null) ??
+        (body.targetRule &&
+        typeof body.targetRule === "object" &&
+        !Array.isArray(body.targetRule)
+          ? body.targetRule
+          : null);
+
+      if (rawTargetRules) {
+        const tr = rawTargetRules as Record<string, unknown>;
         const locations = cleanList(tr.locations, 50);
         const companyTypes = cleanList(tr.companyTypes, 50);
         const projectTypes = cleanList(tr.projectTypes, 50);
@@ -370,8 +382,8 @@ export async function POST(request: Request) {
         targetRule = ruleRes.rows[0];
       }
 
-      const nextRunAt = new Date();
-      nextRunAt.setUTCHours(nextRunAt.getUTCHours() + 1);
+      // Start immediately (nextRunAt = NOW()) so new businesses don't wait 1+ hour
+      const immediateRunAt = new Date();
       await client.query(
         `
         INSERT INTO "discoverySchedule"
@@ -388,9 +400,9 @@ export async function POST(request: Request) {
         [
           business.id,
           blueprint.autopilotEnabled,
-          blueprint.autopilotFrequency,
+          "EVERY_30_MIN",
           blueprint.minAutopilotScore,
-          blueprint.autopilotEnabled ? nextRunAt.toISOString() : null,
+          blueprint.autopilotEnabled ? immediateRunAt.toISOString() : null,
         ]
       );
 
@@ -405,6 +417,22 @@ export async function POST(request: Request) {
       );
 
       await client.query("COMMIT");
+
+      // Immediately enqueue a high-priority background discovery job so hands-free mode starts right away
+      if (blueprint.autopilotEnabled) {
+        await enqueueBackgroundJob({
+          businessId: business.id,
+          userId: user.id,
+          jobType: "DISCOVERY",
+          idempotencyKey: buildTimeBucketIdempotencyKey({
+            jobType: "DISCOVERY",
+            businessId: business.id,
+            bucketMinutes: 15,
+          }),
+          priority: 25,
+          maxAttempts: 4,
+        }).catch(() => undefined);
+      }
 
       await recordAuditLog({
         userId: user.id,
@@ -423,6 +451,7 @@ export async function POST(request: Request) {
       return NextResponse.json(
         {
           ...business,
+          business,
           blueprint,
           products: createdProducts,
           product: createdProducts[0] ?? null,

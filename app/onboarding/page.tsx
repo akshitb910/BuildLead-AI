@@ -308,13 +308,22 @@ function OnboardingContent() {
         // Ignore unavailable storage
       }
 
-      // Queue safe background discovery (strictly no automatic prospect email sending)
-      const savedId = existingBusinessId || data.business?.id;
+      // Immediately kick off the first background discovery cycle (and opted-in outreach if explicitly checked)
+      const savedId = existingBusinessId || data.id || data.business?.id;
       if (savedId && !existingBusinessId) {
-        void fetch(`/api/businesses/${savedId}/schedule`, {
-          method: "POST",
-          keepalive: true,
-        }).catch(() => {});
+        if (autoSendOn) {
+          void fetch(`/api/businesses/${savedId}/autopilot`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ enableAutoSend: true, confirmed: true }),
+            keepalive: true,
+          }).catch(() => {});
+        } else {
+          void fetch(`/api/businesses/${savedId}/schedule`, {
+            method: "POST",
+            keepalive: true,
+          }).catch(() => {});
+        }
       }
 
       router.push("/dashboard");

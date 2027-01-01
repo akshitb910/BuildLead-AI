@@ -1,8 +1,10 @@
 import { auth, signOut } from "@/auth";
 import DiscoverProjectsButton from "@/components/dashboard/DiscoverProjectsButton";
+import HandsFreeAutopilotBanner from "@/components/dashboard/HandsFreeAutopilotBanner";
 import NotificationsPanel from "@/components/dashboard/NotificationsPanel";
 import BrandMark from "@/components/ui/BrandMark";
 import { getUserByEmail } from "@/src/lib/auth/sync-user";
+import { parseBusinessBlueprint } from "@/src/lib/business/blueprint";
 import { pool } from "@/src/lib/db/pool";
 import { classifyMatchScore } from "@/src/lib/matching/score-opportunity";
 import { getUserEffectivePlan } from "@/src/lib/quotas/usage";
@@ -28,6 +30,7 @@ type Business = {
   name: string;
   industry: string;
   location: string;
+  description?: string | null;
 };
 
 type OpportunityRow = {
@@ -90,6 +93,7 @@ export default async function DashboardPage() {
         b."name",
         b."industry",
         b."location",
+        b."description",
         (SELECT COUNT(*)::int FROM "product" p WHERE p."businessId" = b."id") AS "productCount",
         ds."enabled" AS "scheduleEnabled",
         ds."intervalMinutes" AS "scheduleInterval",
@@ -477,6 +481,25 @@ export default async function DashboardPage() {
               )}
             </div>
           </header>
+
+          {/* 1-CLICK HANDS-FREE AUTOPILOT COMMAND CARD */}
+          {primaryBusiness && (() => {
+            const bp = parseBusinessBlueprint(primaryBusiness.description);
+            const initialAutoSend =
+              bp.autopilotMode === "FULL_AUTOPILOT" &&
+              bp.autoSendAuthorized === true;
+            return (
+              <HandsFreeAutopilotBanner
+                businessId={primaryBusiness.id}
+                businessName={primaryBusiness.name}
+                initialEnabled={Boolean(schedule?.enabled)}
+                initialAutoSend={initialAutoSend}
+                emailsSentToday={dailyQuota.dailyEmailsSent.used}
+                dailyEmailLimit={dailyQuota.dailyEmailsSent.limit}
+                lastSuccessAt={schedule?.lastSuccessAt ?? null}
+              />
+            );
+          })()}
 
           {/* 4 NEUTRAL DARK METRIC CARDS WITH SUBTLE ACCENT DETAILS */}
           <section
